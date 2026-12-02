@@ -1,0 +1,12 @@
+const { createAuthModule } =
+    require('@aqsatahir650/practice-auth-node');
+
+const authConfig =
+    require('../auth.config.json');
+
+const auth = createAuthModule({
+    database,
+    features: authConfig.features
+});
+
+app.use('/auth', auth.router);

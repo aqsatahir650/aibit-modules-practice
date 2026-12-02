@@ -1,0 +1,26 @@
+
+{
+  "name": "@aqsatahir650/practice-module-cli",
+  "version": "1.0.0",
+  "description": "AiBit common interactive module installer",
+  "type": "commonjs",
+  "bin": {
+      "aibit-practice": "bin/cli.js"
+  },
+  "files": [
+      "bin",
+      "src",
+      "templates",
+      "README.md",
+      "LICENSE"
+  ],
+  "license": "MIT",
+  "repository": {
+      "type": "git",
+      "url": "git+https://github.com/aqsatahir650/aibit-modules-practice.git",
+      "directory": "packages/module-cli"
+  },
+  "publishConfig": {
+      "registry": "https://npm.pkg.github.com"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "@aqsatahir650/practice-auth-node",
+  "version": "1.0.0",
+  "description": "Reusable AiBit authentication backend",
+  "type": "commonjs",
+  "main": "index.js",
+  "files": [
+    "index.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "license": "MIT",
+  "peerDependencies": {
+    "express": "^4.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aqsatahir650/aibit-modules-practice.git",
+    "directory": "packages/auth-node"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3"
+  }
+}
