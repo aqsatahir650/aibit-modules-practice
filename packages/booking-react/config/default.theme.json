@@ -1,0 +1,80 @@
+{
+  "name": "default",
+  "mode": "light",
+  "lockedProperties": [],
+  "colors": {
+    "primary": "#4F46E5",
+    "primaryHover": "#4338CA",
+    "secondary": "#64748B",
+    "accent": "#0EA5E9",
+    "background": "#F8FAFC",
+    "surface": "#FFFFFF",
+    "surfaceMuted": "#F1F5F9",
+    "text": "#0F172A",
+    "textSecondary": "#64748B",
+    "border": "#E2E8F0",
+    "success": "#16A34A",
+    "warning": "#D97706",
+    "danger": "#DC2626",
+    "info": "#0284C7"
+  },
+  "typography": {
+    "fontFamily": "\"DM Sans\", \"Plus Jakarta Sans\", system-ui, sans-serif",
+    "headingFontFamily": "\"Plus Jakarta Sans\", system-ui, sans-serif",
+    "monoFontFamily": "\"JetBrains Mono\", ui-monospace, monospace",
+    "baseFontSize": "14px",
+    "smallFontSize": "12px",
+    "headingFontSize": "24px",
+    "fontWeightNormal": 400,
+    "fontWeightMedium": 500,
+    "fontWeightBold": 700,
+    "lineHeight": 1.5
+  },
+  "spacing": {
+    "xs": "4px",
+    "sm": "8px",
+    "md": "16px",
+    "lg": "24px",
+    "xl": "32px"
+  },
+  "radius": {
+    "button": "8px",
+    "input": "8px",
+    "card": "12px",
+    "modal": "14px",
+    "badge": "6px"
+  },
+  "shadows": {
+    "card": "0 1px 3px rgba(15, 23, 42, 0.05)",
+    "modal": "0 12px 36px rgba(15, 23, 42, 0.14)"
+  },
+  "layout": {
+    "sidebarWidth": "250px",
+    "headerHeight": "64px",
+    "contentMaxWidth": "1440px",
+    "contentPadding": "24px",
+    "density": "comfortable"
+  },
+  "branding": {
+    "businessName": "Booking Studio",
+    "logoUrl": "",
+    "faviconUrl": "",
+    "showBranding": true
+  },
+  "components": {
+    "button": {
+      "height": "40px",
+      "fontWeight": 500
+    },
+    "input": {
+      "height": "42px"
+    },
+    "table": {
+      "rowHeight": "48px",
+      "striped": false
+    },
+    "calendar": {
+      "eventRadius": "6px"
+    }
+  }
+}

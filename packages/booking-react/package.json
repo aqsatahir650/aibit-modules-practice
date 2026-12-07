@@ -1,0 +1,48 @@
+{
+  "name": "@aqsatahir650/practice-booking-react",
+  "version": "1.0.0",
+  "description": "Reusable customizable AiBit booking React components and hooks",
+  "type": "module",
+  "main": "./dist/index.js",
+  "exports": {
+      ".": "./dist/index.js",
+      "./styles.css": "./dist/style.css",
+      "./feature-manifest.json": "./config/feature-manifest.json"
+  },
+  "files": [
+      "dist",
+      "config",
+      "README.md"
+  ],
+  "sideEffects": [
+      "**/*.css"
+  ],
+  "scripts": {
+      "build": "vite build",
+      "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+      "axios": "^1.8.4",
+      "lucide-react": "^0.546.0",
+      "recharts": "^2.15.1"
+  },
+  "peerDependencies": {
+      "react": "^19.0.1",
+      "react-dom": "^19.0.1",
+      "react-router-dom": "^7.4.0"
+  },
+  "devDependencies": {
+      "@tailwindcss/vite": "^4.3.3",
+      "@vitejs/plugin-react": "^6.1.1",
+      "tailwindcss": "^4.3.3",
+      "vite": "^8.3.0"
+  },
+  "repository": {
+      "type": "git",
+      "url": "git+https://github.com/aqsatahir650/aibit-modules-practice.git",
+      "directory": "packages/booking-react"
+  },
+  "publishConfig": {
+      "registry": "https://npm.pkg.github.com"
+  }
+}

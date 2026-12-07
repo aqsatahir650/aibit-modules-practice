@@ -1,0 +1,37 @@
+{
+  "name": "@aqsatahir650/practice-booking-node",
+  "version": "1.0.0",
+  "description": "Reusable dynamic AiBit booking management backend",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+      ".": "./src/index.js",
+      "./feature-manifest.json": "./config/feature-manifest.json",
+      "./schema.sql": "./database/schema.sql",
+      "./migrations/*": "./database/migrations/*"
+  },
+  "files": [
+      "src",
+      "config",
+      "database/migrations",
+      "database/schema.sql",
+      "README.md"
+  ],
+  "scripts": {
+      "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+      "mysql2": "^3.14.0"
+  },
+  "peerDependencies": {
+      "express": "^4.21.2"
+  },
+  "repository": {
+      "type": "git",
+      "url": "git+https://github.com/aqsatahir650/aibit-modules-practice.git",
+      "directory": "packages/booking-node"
+  },
+  "publishConfig": {
+      "registry": "https://npm.pkg.github.com"
+  }
+}

@@ -1,5 +1,12 @@
+
+const {
+    loadModuleManifest
+} = require('./manifest-loader');
+
 module.exports = {
+
     auth: {
+
         name: 'Authentication',
 
         packages: {
@@ -8,6 +15,7 @@ module.exports = {
         },
 
         features: {
+
             login: {
                 label: 'Login',
                 required: true
@@ -17,6 +25,20 @@ module.exports = {
                 label: 'Signup',
                 required: false
             }
+        }
+    },
+
+    booking: {
+
+        name: 'Booking System',
+
+        packages: {
+            frontend: '@aqsatahir650/practice-booking-react@1.0.0',
+            backend: '@aqsatahir650/practice-booking-node@1.0.0'
+        },
+
+        loadManifest() {
+            return loadModuleManifest('booking');
         }
     }
 };

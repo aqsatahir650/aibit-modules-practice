@@ -1,7 +1,5 @@
 #!/usr/bin/env node
 
-const readline = require('node:readline/promises');
-
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -9,16 +7,59 @@ const catalog = require('../src/catalog');
 
 const {
     validateProject,
-    installPackage
+    installPackages
 } = require('../src/installer');
 
 const {
     generateIntegration
 } = require('../src/integration');
 
+const {
+    selectModules,
+    selectFeatures
+} = require('../src/module-selector');
+
+const {
+    detectModule
+} = require('../src/project-detector');
+
+const {
+    createInstallationPlan
+} = require('../src/installation-planner');
+
+const {
+    buildConfig
+} = require('../src/config-builder');
+
+function readExistingConfig(configPath) {
+
+    if (!fs.existsSync(configPath)) {
+        return {};
+    }
+
+    const config = JSON.parse(
+        fs.readFileSync(configPath, 'utf8')
+    );
+
+    if (
+        !config ||
+        typeof config !== 'object' ||
+        Array.isArray(config)
+    ) {
+        throw new Error(
+            `Invalid configuration: ${configPath}`
+        );
+    }
+
+    return config;
+}
+
 async function main() {
 
-    const [command, moduleId] = process.argv.slice(2);
+    const [
+        command,
+        ...requestedModules
+    ] = process.argv.slice(2);
 
     if (command === 'list') {
 
@@ -27,238 +68,438 @@ async function main() {
         for (const [id, item] of Object.entries(catalog)) {
 
             console.log(`${id} - ${item.name}`);
-
         }
 
         return;
-
     }
 
-    if (
-        command !== 'setup' ||
-        !Object.hasOwn(catalog, moduleId)
-    ) {
+    if (command !== 'setup') {
 
-        console.log('Usage:');
+        console.log('\nUsage:');
+
         console.log('aibit-practice list');
+
+        console.log('aibit-practice setup');
+
         console.log('aibit-practice setup auth');
+
+        console.log('aibit-practice setup booking');
+
+        console.log('aibit-practice setup auth booking');
 
         process.exitCode = 1;
 
         return;
     }
 
-    const selectedModule = catalog[moduleId];
+    for (const id of requestedModules) {
 
-    const projectRoot = process.cwd();
+        if (!Object.hasOwn(catalog, id)) {
 
-    const rl = readline.createInterface({
-
-        input: process.stdin,
-        output: process.stdout
-
-    });
-
-    async function askYesNo(question) {
-
-        while (true) {
-
-            const answer = (
-
-                await rl.question(question)
-
-            ).trim().toLowerCase();
-
-            if (answer === 'y') return true;
-
-            if (answer === 'n') return false;
-
-            console.log('Please enter y or n.');
-
+            throw new Error(`Unknown module: ${id}`);
         }
     }
 
-    try {
+    const { input, confirm } =
+        await import('@inquirer/prompts');
 
-        console.log('\n================================');
-        console.log('     AiBit Module Installer');
-        console.log('================================\n');
+    const projectRoot = process.cwd();
+
+    console.log('\n================================');
+
+    console.log('     AiBit Module Installer');
+
+    console.log('================================\n');
+
+    // Step 1: Detect client directories
+
+    const frontendInput = await input({
+
+        message: 'Frontend project folder:',
+
+        default: 'frontend'
+    });
+
+    const backendInput = await input({
+
+        message: 'Backend project folder:',
+
+        default: 'backend'
+    });
+
+    const frontendDir = path.resolve(
+        projectRoot,
+        frontendInput.trim() || 'frontend'
+    );
+
+    const backendDir = path.resolve(
+        projectRoot,
+        backendInput.trim() || 'backend'
+    );
+
+    validateProject(frontendDir);
+
+    validateProject(backendDir);
+
+    console.log('\nFrontend project detected.');
+
+    console.log('Backend project detected.\n');
+
+    // Step 2: Detect installed modules
+
+    const statuses = {};
+
+    for (const [id, definition] of Object.entries(catalog)) {
+
+        statuses[id] = detectModule(
+
+            definition,
+
+            frontendDir,
+
+            backendDir
+        );
+    }
+
+    // Step 3: Select modules
+
+    const selectedModuleIds =
+        requestedModules.length > 0
+
+            ? [...new Set(requestedModules)]
+
+            : await selectModules(
+                catalog,
+                statuses
+            );
+
+    if (selectedModuleIds.length === 0) {
+
+        console.log('No modules selected.');
+
+        return;
+    }
+
+    // Step 4: Configure each selected module
+
+    const configurations = [];
+
+    for (const moduleId of selectedModuleIds) {
+
+        const definition = catalog[moduleId];
+
+        const moduleData =
+            typeof definition.loadManifest === 'function'
+
+                ? definition.loadManifest()
+
+                : definition;
 
         console.log(
-            `Selected module: ${selectedModule.name}`
+            `\nConfigure ${definition.name}\n`
         );
-
-        const frontendInput = await rl.question(
-
-            'Frontend folder (default: frontend): '
-
-        );
-
-        const backendInput = await rl.question(
-
-            'Backend folder (default: backend): '
-
-        );
-
-        const frontendDir = path.resolve(
-
-            projectRoot,
-            frontendInput.trim() || 'frontend'
-
-        );
-
-        const backendDir = path.resolve(
-
-            projectRoot,
-            backendInput.trim() || 'backend'
-
-        );
-
-        validateProject(frontendDir);
-
-        validateProject(backendDir);
-
-        console.log('\nFrontend project detected.');
-
-        console.log('Backend project detected.\n');
-
-        const features = {};
-
-        for (
-            const [name, definition]
-            of Object.entries(selectedModule.features)
-        ) {
-
-            if (definition.required) {
-
-                features[name] = true;
-
-                console.log(
-                    `${definition.label}: Enabled (Required)`
-                );
-
-            } else {
-
-                features[name] = await askYesNo(
-
-                    `Enable ${definition.label}? (y/n): `
-
-                );
-
-            }
-        }
-
-        const config = {
-
-            module: moduleId,
-            features
-
-        };
 
         const configPath = path.join(
 
             projectRoot,
+
             `${moduleId}.config.json`
-
         );
 
-        console.log('\nInstallation Preview:');
+        const themePath = path.join(
 
-        console.log(selectedModule.packages.frontend);
+            projectRoot,
 
-        console.log(selectedModule.packages.backend);
-
-        console.log('\nConfiguration:');
-
-        console.log(
-            JSON.stringify(config, null, 2)
+            `${moduleId}.theme.json`
         );
 
-        const configExists = fs.existsSync(configPath);
+        const templateDir = path.join(
 
-        if (configExists) {
+            __dirname,
 
-            const overwrite = await askYesNo(
+            '..',
 
-                'Replace existing configuration? (y/n): '
+            'templates',
 
+            moduleId
+        );
+
+        if (!fs.existsSync(templateDir)) {
+
+            throw new Error(
+                `No integration instructions found for ${moduleId}`
             );
-
-            if (!overwrite) return;
-
         }
 
-        const proceed = await askYesNo(
+        const existingConfig =
+            readExistingConfig(configPath);
 
-            '\nProceed with installation? (y/n): '
+        const features = await selectFeatures(
 
+            definition.name,
+
+            moduleData.features,
+
+            existingConfig.features || {}
         );
 
-        if (!proceed) {
+        const config = buildConfig(
 
-            console.log('Installation cancelled.');
+            moduleId,
 
-            return;
+            moduleData.defaultConfig,
 
-        }
+            features,
 
-        installPackage(
-
-            frontendDir,
-            selectedModule.packages.frontend
-
+            existingConfig
         );
 
-        installPackage(
+        configurations.push({
 
-            backendDir,
-            selectedModule.packages.backend
+            moduleId,
 
-        );
-
-        fs.writeFileSync(
+            config,
 
             configPath,
 
-            JSON.stringify(config, null, 2) + '\n',
+            themePath,
 
-            {
-                flag: configExists ? 'w' : 'wx'
-            }
+            defaultTheme: moduleData.defaultTheme
+        });
+    }
 
+    // Step 5: Create installation plan
+
+    const plan = createInstallationPlan(
+
+        catalog,
+
+        selectedModuleIds,
+
+        statuses
+    );
+
+    console.log('\n================================');
+
+    console.log('       Installation Summary');
+
+    console.log('================================\n');
+
+    for (const module of plan.modules) {
+
+        console.log(`\n${module.name}`);
+
+        console.log(
+            `Frontend: ${
+                module.installFrontend
+                    ? 'Install/update'
+                    : 'Already current'
+            }`
         );
 
         console.log(
-            '\nConfiguration saved:',
-            configPath
+            `Backend: ${
+                module.installBackend
+                    ? 'Install/update'
+                    : 'Already current'
+            }`
         );
+
+        const item = configurations.find(
+            entry => entry.moduleId === module.id
+        );
+
+        console.log('Enabled features:');
+
+        for (const [id, enabled] of Object.entries(
+            item.config.features
+        )) {
+
+            if (enabled) {
+                console.log(`  - ${id}`);
+            }
+        }
+    }
+
+    console.log('\nFrontend packages:');
+
+    console.log(
+        plan.frontendPackages.length
+            ? plan.frontendPackages.join('\n')
+            : 'None required'
+    );
+
+    console.log('\nBackend packages:');
+
+    console.log(
+        plan.backendPackages.length
+            ? plan.backendPackages.join('\n')
+            : 'None required'
+    );
+
+    console.log(
+        '\nExisting settings and themes will be preserved.'
+    );
+
+    console.log(
+        'Selected feature flags will be updated.'
+    );
+
+    // Step 6: One final confirmation
+
+    const proceed = await confirm({
+
+        message: 'Proceed with installation and configuration?',
+
+        default: false
+    });
+
+    if (!proceed) {
+
+        console.log('\nInstallation cancelled.');
+
+        return;
+    }
+
+    // Step 7: Check npm dependency resolution
+
+    if (frontendDir === backendDir) {
+
+        const packages = [...new Set([
+
+            ...plan.frontendPackages,
+
+            ...plan.backendPackages
+        ])];
+
+        installPackages(
+            frontendDir,
+            packages,
+            { dryRun: true }
+        );
+
+        installPackages(
+            frontendDir,
+            packages
+        );
+
+    } else {
+
+        installPackages(
+
+            frontendDir,
+
+            plan.frontendPackages,
+
+            { dryRun: true }
+        );
+
+        installPackages(
+
+            backendDir,
+
+            plan.backendPackages,
+
+            { dryRun: true }
+        );
+
+        // Step 8: Install grouped packages
+
+        installPackages(
+
+            frontendDir,
+
+            plan.frontendPackages
+        );
+
+        installPackages(
+
+            backendDir,
+
+            plan.backendPackages
+        );
+    }
+
+    // Step 9: Generate module configurations
+
+    for (const item of configurations) {
+
+        fs.writeFileSync(
+
+            item.configPath,
+
+            JSON.stringify(item.config, null, 2) + '\n'
+        );
+
+        console.log(
+
+            '\nConfiguration saved:',
+
+            item.configPath
+        );
+
+        if (
+            item.defaultTheme &&
+            !fs.existsSync(item.themePath)
+        ) {
+
+            fs.writeFileSync(
+
+                item.themePath,
+
+                JSON.stringify(
+                    item.defaultTheme,
+                    null,
+                    2
+                ) + '\n',
+
+                { flag: 'wx' }
+            );
+
+            console.log(
+
+                'Theme saved:',
+
+                item.themePath
+            );
+        }
 
         generateIntegration(
 
             projectRoot,
-            moduleId
 
+            item.moduleId
         );
-
-        console.log(
-            '\nInstallation completed successfully!'
-        );
-
-    } finally {
-
-        rl.close();
-
     }
 
+    console.log('\n================================');
+
+    console.log(' Selected modules installed successfully');
+
+    console.log('================================\n');
+
+    console.log(
+        'Follow the integration instructions for each module.'
+    );
 }
 
 main().catch(error => {
 
+    if (error.name === 'ExitPromptError') {
+
+        console.log('\nSetup cancelled.');
+
+        process.exitCode = 130;
+
+        return;
+    }
+
     console.error(
-        'Setup failed:',
+
+        '\nSetup failed:',
+
         error.message
     );
 
     process.exitCode = 1;
-
 });

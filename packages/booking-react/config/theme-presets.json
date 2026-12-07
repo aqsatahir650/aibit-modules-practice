@@ -1,0 +1,186 @@
+{
+  "presets": [
+    {
+      "id": "default",
+      "name": "Default Professional",
+      "mode": "light",
+      "colors": {
+        "primary": "#4F46E5",
+        "primaryHover": "#4338CA",
+        "secondary": "#64748B",
+        "accent": "#0EA5E9",
+        "background": "#F8FAFC",
+        "surface": "#FFFFFF",
+        "surfaceMuted": "#F1F5F9",
+        "text": "#0F172A",
+        "textSecondary": "#64748B",
+        "border": "#E2E8F0",
+        "success": "#16A34A",
+        "warning": "#D97706",
+        "danger": "#DC2626",
+        "info": "#0284C7"
+      },
+      "typography": {
+        "fontFamily": "\"DM Sans\", system-ui, sans-serif",
+        "headingFontFamily": "\"Plus Jakarta Sans\", system-ui, sans-serif"
+      },
+      "radius": { "button": "8px", "input": "8px", "card": "12px", "modal": "14px", "badge": "6px" }
+    },
+    {
+      "id": "corporate",
+      "name": "Corporate",
+      "mode": "light",
+      "colors": {
+        "primary": "#1E40AF",
+        "primaryHover": "#1E3A8A",
+        "secondary": "#475569",
+        "accent": "#2563EB",
+        "background": "#F8FAFC",
+        "surface": "#FFFFFF",
+        "surfaceMuted": "#F1F5F9",
+        "text": "#0F172A",
+        "textSecondary": "#475569",
+        "border": "#CBD5E1",
+        "success": "#15803D",
+        "warning": "#B45309",
+        "danger": "#B91C1C",
+        "info": "#0369A1"
+      },
+      "typography": {
+        "fontFamily": "\"Manrope\", system-ui, sans-serif",
+        "headingFontFamily": "\"Manrope\", system-ui, sans-serif"
+      },
+      "radius": { "button": "6px", "input": "6px", "card": "8px", "modal": "10px", "badge": "4px" }
+    },
+    {
+      "id": "healthcare",
+      "name": "Healthcare",
+      "mode": "light",
+      "colors": {
+        "primary": "#0F766E",
+        "primaryHover": "#115E59",
+        "secondary": "#64748B",
+        "accent": "#0284C7",
+        "background": "#F4F8F8",
+        "surface": "#FFFFFF",
+        "surfaceMuted": "#ECF4F3",
+        "text": "#0F172A",
+        "textSecondary": "#475569",
+        "border": "#D1E2E0",
+        "success": "#16A34A",
+        "warning": "#D97706",
+        "danger": "#DC2626",
+        "info": "#0284C7"
+      },
+      "typography": {
+        "fontFamily": "\"DM Sans\", system-ui, sans-serif",
+        "headingFontFamily": "\"Plus Jakarta Sans\", system-ui, sans-serif"
+      },
+      "radius": { "button": "10px", "input": "10px", "card": "14px", "modal": "16px", "badge": "6px" }
+    },
+    {
+      "id": "consultation",
+      "name": "Consultation",
+      "mode": "light",
+      "colors": {
+        "primary": "#1D4ED8",
+        "primaryHover": "#1E40AF",
+        "secondary": "#52525B",
+        "accent": "#0EA5E9",
+        "background": "#FAFAFA",
+        "surface": "#FFFFFF",
+        "surfaceMuted": "#F4F4F5",
+        "text": "#18181B",
+        "textSecondary": "#52525B",
+        "border": "#E4E4E7",
+        "success": "#16A34A",
+        "warning": "#D97706",
+        "danger": "#DC2626",
+        "info": "#0284C7"
+      },
+      "typography": {
+        "fontFamily": "\"Plus Jakarta Sans\", system-ui, sans-serif",
+        "headingFontFamily": "\"Plus Jakarta Sans\", system-ui, sans-serif"
+      },
+      "radius": { "button": "8px", "input": "8px", "card": "12px", "modal": "14px", "badge": "6px" }
+    },
+    {
+      "id": "salon",
+      "name": "Salon & Wellness",
+      "mode": "light",
+      "colors": {
+        "primary": "#9D174D",
+        "primaryHover": "#831843",
+        "secondary": "#6B7280",
+        "accent": "#BE185D",
+        "background": "#FDF9FA",
+        "surface": "#FFFFFF",
+        "surfaceMuted": "#F9EFF2",
+        "text": "#1F2937",
+        "textSecondary": "#6B7280",
+        "border": "#EBDCE1",
+        "success": "#15803D",
+        "warning": "#B45309",
+        "danger": "#DC2626",
+        "info": "#0369A1"
+      },
+      "typography": {
+        "fontFamily": "\"DM Sans\", system-ui, sans-serif",
+        "headingFontFamily": "\"Manrope\", system-ui, sans-serif"
+      },
+      "radius": { "button": "12px", "input": "10px", "card": "16px", "modal": "18px", "badge": "6px" }
+    },
+    {
+      "id": "minimal",
+      "name": "Minimal",
+      "mode": "light",
+      "colors": {
+        "primary": "#18181B",
+        "primaryHover": "#27272A",
+        "secondary": "#71717A",
+        "accent": "#3F3F46",
+        "background": "#FFFFFF",
+        "surface": "#FFFFFF",
+        "surfaceMuted": "#F4F4F5",
+        "text": "#09090B",
+        "textSecondary": "#71717A",
+        "border": "#E4E4E7",
+        "success": "#16A34A",
+        "warning": "#D97706",
+        "danger": "#DC2626",
+        "info": "#0284C7"
+      },
+      "typography": {
+        "fontFamily": "\"DM Sans\", system-ui, sans-serif",
+        "headingFontFamily": "\"DM Sans\", system-ui, sans-serif"
+      },
+      "radius": { "button": "4px", "input": "4px", "card": "6px", "modal": "8px", "badge": "4px" }
+    },
+    {
+      "id": "dark",
+      "name": "Dark",
+      "mode": "dark",
+      "colors": {
+        "primary": "#6366F1",
+        "primaryHover": "#818CF8",
+        "secondary": "#94A3B8",
+        "accent": "#38BDF8",
+        "background": "#0B1120",
+        "surface": "#111827",
+        "surfaceMuted": "#1E293B",
+        "text": "#F8FAFC",
+        "textSecondary": "#94A3B8",
+        "border": "#1F2937",
+        "success": "#22C55E",
+        "warning": "#F59E0B",
+        "danger": "#EF4444",
+        "info": "#38BDF8"
+      },
+      "typography": {
+        "fontFamily": "\"DM Sans\", system-ui, sans-serif",
+        "headingFontFamily": "\"Plus Jakarta Sans\", system-ui, sans-serif"
+      },
+      "radius": { "button": "8px", "input": "8px", "card": "12px", "modal": "14px", "badge": "6px" }
+    }
+  ]
+}

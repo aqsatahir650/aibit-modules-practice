@@ -1,0 +1,81 @@
+/* Scoped styles for the Modular Booking Management System.
+   All tokens live inside .aibit-booking so host application styles remain untouched. */
+
+.aibit-booking {
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+}
+
+.aibit-booking *,
+.aibit-booking *::before,
+.aibit-booking *::after {
+  box-sizing: border-box;
+}
+
+.aibit-booking h1,
+.aibit-booking h2,
+.aibit-booking h3,
+.aibit-booking h4 {
+  font-family: var(--booking-heading-font-family, inherit);
+  text-wrap: balance;
+}
+
+.aibit-booking .booking-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.aibit-booking .booking-mono {
+  font-family: var(--booking-mono-font-family, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.aibit-booking button:focus-visible,
+.aibit-booking input:focus-visible,
+.aibit-booking select:focus-visible,
+.aibit-booking textarea:focus-visible,
+.aibit-booking a:focus-visible {
+  outline: 2px solid var(--booking-primary);
+  outline-offset: 2px;
+}
+
+.aibit-booking .booking-card {
+  background-color: var(--booking-surface);
+  border: 1px solid var(--booking-border);
+  border-radius: var(--booking-card-radius);
+  box-shadow: var(--booking-card-shadow);
+}
+
+.aibit-booking .booking-btn-primary {
+  background-color: var(--booking-primary);
+  color: #ffffff;
+  border-radius: var(--booking-button-radius);
+  min-height: var(--booking-btn-height);
+  font-weight: var(--booking-btn-weight);
+  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), transform 150ms ease;
+}
+
+.aibit-booking .booking-btn-primary:hover:not(:disabled) {
+  background-color: var(--booking-primary-hover);
+}
+
+.aibit-booking .booking-btn-secondary {
+  background-color: var(--booking-surface);
+  color: var(--booking-text);
+  border: 1px solid var(--booking-border);
+  border-radius: var(--booking-button-radius);
+  min-height: var(--booking-btn-height);
+  font-weight: var(--booking-btn-weight);
+  transition: background-color 150ms ease;
+}
+
+.aibit-booking .booking-btn-secondary:hover:not(:disabled) {
+  background-color: var(--booking-surface-muted);
+}
+
+.aibit-booking .booking-input {
+  background-color: var(--booking-surface);
+  color: var(--booking-text);
+  border: 1px solid var(--booking-border);
+  border-radius: var(--booking-input-radius);
+  min-height: var(--booking-input-height);
+}

@@ -1,6 +1,6 @@
 {
   "name": "@aqsatahir650/practice-module-cli",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "AiBit common interactive module installer",
   "type": "commonjs",
   "bin": {
@@ -10,6 +10,7 @@
     "bin",
     "src",
     "templates",
+    "manifests",
     "README.md",
     "LICENSE"
   ],
@@ -24,5 +25,8 @@
   },
   "engines": {
     "node": "^22.0.0 || ^24.0.0 || ^26.0.0"
+  },
+  "dependencies": {
+    "@inquirer/prompts": "9.0.0"
   }
 }

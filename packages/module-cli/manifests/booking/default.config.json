@@ -1,0 +1,115 @@
+{
+  "module": "booking",
+  "version": "1.0.0",
+  "features": {
+    "createBooking": true,
+    "viewBookings": true,
+    "bookingDetails": true,
+    "serviceManagement": true,
+    "resourceManagement": true,
+    "customerManagement": true,
+    "availabilityManagement": true,
+    "cancelBooking": true,
+    "rescheduleBooking": true,
+    "calendarView": true,
+    "adminApproval": false,
+    "bookingHistory": true,
+    "searchAndFilter": true,
+    "dashboardAnalytics": true,
+    "holidayManagement": true,
+    "bookingBuffer": true,
+    "csvExport": true,
+    "customFields": true,
+    "themeCustomizer": true,
+    "auditHistory": true,
+    "automatedWorkflows": true
+  },
+  "booking": {
+    "mode": "appointment",
+    "confirmationMode": "automatic",
+    "pendingReservesAvailability": true,
+    "pendingExpirationMinutes": 30,
+    "slotIntervalMinutes": 30,
+    "defaultDurationMinutes": 60,
+    "minimumDurationMinutes": 15,
+    "maximumDurationMinutes": 480,
+    "bufferBeforeMinutes": 0,
+    "bufferAfterMinutes": 15,
+    "minimumAdvanceMinutes": 60,
+    "maximumAdvanceDays": 90,
+    "cancellationDeadlineHours": 24,
+    "rescheduleDeadlineHours": 12,
+    "maxBookingsPerCustomer": 10,
+    "allowSameDayBooking": true,
+    "allowPastBooking": false,
+    "allowGuestBooking": true,
+    "allowResourceSelection": true,
+    "requireResourceSelection": false,
+    "autoCompletePastBookings": false
+  },
+  "regional": {
+    "timezone": "Asia/Karachi",
+    "currency": "PKR",
+    "locale": "en",
+    "dateFormat": "DD/MM/YYYY",
+    "timeFormat": "12-hour",
+    "weekStartsOn": "monday",
+    "direction": "ltr"
+  },
+  "ui": {
+    "layout": "sidebar",
+    "showHeader": true,
+    "showSidebar": true,
+    "defaultCalendarView": "week",
+    "defaultBookingView": "table",
+    "enableThemeSwitcher": true,
+    "enableCompactMode": true,
+    "enableBranding": true,
+    "pageSize": 10,
+    "calendarStartHour": 8,
+    "calendarEndHour": 20
+  },
+  "form": {
+    "layout": "steps",
+    "steps": [
+      { "id": "service", "label": "Select Service", "visible": true, "required": true },
+      { "id": "resource", "label": "Select Resource", "visible": true, "required": false },
+      { "id": "datetime", "label": "Date & Time", "visible": true, "required": true },
+      { "id": "details", "label": "Your Details", "visible": true, "required": true },
+      { "id": "review", "label": "Review & Confirm", "visible": true, "required": true }
+    ],
+    "confirmationMessage": "Your booking has been recorded. Keep your booking reference for tracking, rescheduling, or cancellation."
+  },
+  "labels": {
+    "booking": "Booking",
+    "bookings": "Bookings",
+    "service": "Service",
+    "services": "Services",
+    "resource": "Resource",
+    "resources": "Resources",
+    "customer": "Customer",
+    "customers": "Customers",
+    "createBooking": "Book Now",
+    "confirmBooking": "Confirm Booking",
+    "cancelBooking": "Cancel Booking",
+    "rescheduleBooking": "Reschedule",
+    "reference": "Booking Reference",
+    "emptyBookings": "No bookings found matching your criteria."
+  },
+  "statuses": {
+    "pending": { "label": "Pending", "color": "#D97706", "visible": true, "transitions": ["confirmed", "rejected", "cancelled"] },
+    "confirmed": { "label": "Confirmed", "color": "#16A34A", "visible": true, "transitions": ["completed", "cancelled", "no_show"] },
+    "cancelled": { "label": "Cancelled", "color": "#DC2626", "visible": true, "transitions": [] },
+    "completed": { "label": "Completed", "color": "#0284C7", "visible": true, "transitions": [] },
+    "rejected": { "label": "Rejected", "color": "#DC2626", "visible": true, "transitions": [] },
+    "no_show": { "label": "No-Show", "color": "#64748B", "visible": true, "transitions": [] }
+  },
+  "dashboard": {
+    "widgets": [
+      { "id": "kpis", "label": "Key Metrics", "enabled": true, "order": 1 },
+      { "id": "trends", "label": "Booking Trends", "enabled": true, "order": 2, "chartType": "area" },
+      { "id": "popularServices", "label": "Popular Services", "enabled": true, "order": 3, "chartType": "bar" },
+      { "id": "resourceUtilization", "label": "Resource Utilization", "enabled": true, "order": 4, "chartType": "bar" }
+    ]
+  }
+}
