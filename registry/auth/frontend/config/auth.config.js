@@ -30,8 +30,7 @@ export const defaultAuthConfig = {
         mutedText: '#d1d5db',
         radius: '12px',
         inputRadius: '24px',
-        fontFamily: 'inherit'
-    }
+        fontFamily: 'Arial, Helvetica, sans-serif'    }
 };
 
 export function resolveAuthConfig(overrides = {}) {

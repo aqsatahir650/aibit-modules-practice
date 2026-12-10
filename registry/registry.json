@@ -8,7 +8,7 @@
         "name": "auth",
         "title": "Authentication",
         "manifest": "auth/module.json",
-        "status": "development"
+        "status": "preview"
       },
       {
         "name": "booking",
