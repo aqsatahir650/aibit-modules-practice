@@ -1,0 +1,62 @@
+{
+    "schemaVersion": 1,
+    "name": "auth",
+    "title": "Authentication",
+    "version": "2.0.0",
+    "description": "Reusable customizable authentication module",
+    "distribution": "hybrid",
+    "features": {
+      "login": {
+        "label": "Login",
+        "required": true,
+        "default": true
+      },
+      "signup": {
+        "label": "Signup",
+        "required": false,
+        "default": true
+      }
+    },
+    "compatibility": {
+      "node": "^22.0.0 || ^24.0.0 || ^26.0.0",
+      "react": "^18.2.0 || ^19.0.0",
+      "reactDom": "^18.2.0 || ^19.0.0",
+      "express": "^4.0.0 || ^5.0.0",
+      "frameworks": ["vite"],
+      "languages": ["javascript"],
+      "databases": ["mysql"]
+    },
+    "backend": {
+      "distribution": "package",
+      "package": "@aqsatahir650/practice-auth-node",
+      "version": "1.1.0"
+    },
+    "frontend": {
+      "distribution": "source",
+      "source": "frontend",
+      "destination": "src/modules/auth",
+      "dependencies": {
+        "axios": "^1.21.1"
+      }
+    },
+    "styling": {
+      "strategy": "css-modules",
+      "defaultMode": "original",
+      "supportedModes": [
+        "original",
+        "client-theme",
+        "custom"
+      ],
+      "globalStyles": false
+    },
+    "migrations": {
+      "source": "migrations",
+      "automatic": false
+    },
+    "configuration": {
+      "file": "auth.config.json"
+    },
+    "integration": {
+      "templates": "templates"
+    }
+  }

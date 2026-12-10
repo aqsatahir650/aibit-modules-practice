@@ -1,0 +1,54 @@
+{
+    "schemaVersion": 1,
+    "name": "booking",
+    "title": "Booking Management",
+    "version": "2.0.0",
+    "description": "Reusable customizable booking management module",
+    "distribution": "hybrid",
+    "featuresManifest": "feature-manifest.json",
+    "compatibility": {
+      "react": "^19.0.1",
+      "reactDom": "^19.0.1",
+      "reactRouterDom": "^7.4.0",
+      "express": "^4.21.2",
+      "frameworks": ["vite"],
+      "languages": ["javascript"],
+      "databases": ["mysql"]
+    },
+    "backend": {
+      "distribution": "package",
+      "package": "@aqsatahir650/practice-booking-node",
+      "version": "1.0.0"
+    },
+    "frontend": {
+      "distribution": "source",
+      "source": "frontend",
+      "destination": "src/modules/booking",
+      "dependencies": {
+        "axios": "^1.8.4",
+        "lucide-react": "^0.546.0",
+        "recharts": "^2.15.1"
+      }
+    },
+    "styling": {
+      "strategy": "isolated-css",
+      "defaultMode": "original",
+      "supportedModes": [
+        "original",
+        "client-theme",
+        "custom"
+      ],
+      "globalStyles": false
+    },
+    "migrations": {
+      "source": "migrations",
+      "automatic": false
+    },
+    "configuration": {
+      "file": "booking.config.json",
+      "themeFile": "booking.theme.json"
+    },
+    "integration": {
+      "templates": "templates"
+    }
+  }
