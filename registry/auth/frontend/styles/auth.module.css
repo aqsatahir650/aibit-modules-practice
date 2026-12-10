@@ -1,0 +1,202 @@
+.container {
+    box-sizing: border-box;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+    min-height: 100vh;
+    padding: 24px;
+
+    background-color: var(--aibit-auth-background, #111827);
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+
+    color: var(--aibit-auth-text, #ffffff);
+    font-family: var(--aibit-auth-font-family, inherit);
+    line-height: 1.5;
+}
+
+.container *,
+.container *::before,
+.container *::after {
+    box-sizing: border-box;
+}
+
+.container .card {
+    width: 100%;
+    max-width: 440px;
+
+    padding: 40px 64px;
+
+    background: var(--aibit-auth-surface);
+    border-radius: var(--aibit-auth-radius);
+
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    backdrop-filter: blur(12px);
+
+    text-align: center;
+}
+
+.container .header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 32px;
+}
+
+.container .logo {
+    display: block;
+    width: 80px;
+    max-width: 100%;
+    height: auto;
+    margin-bottom: 12px;
+}
+
+.container .title {
+    margin: 0 0 8px;
+    padding: 0;
+
+    font-size: 24px;
+    font-weight: 500;
+    line-height: 1.4;
+
+    color: var(--aibit-auth-text);
+}
+
+.container .subtitle {
+    margin: 0;
+    color: var(--aibit-auth-muted-text);
+    font-size: 16px;
+}
+
+.container .form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+}
+
+.container .input {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+    padding: 8px 24px;
+
+    border: none;
+    border-radius: var(--aibit-auth-input-radius);
+
+    background: var(--aibit-auth-primary);
+    color: var(--aibit-auth-text);
+
+    font-family: inherit;
+    font-size: 18px;
+    line-height: 1.5;
+    text-align: center;
+
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.container .input::placeholder {
+    color: var(--aibit-auth-muted-text);
+    opacity: 1;
+}
+
+.container .input:focus-visible,
+.container .button:focus-visible,
+.container .link:focus-visible {
+    outline: 2px solid var(--aibit-auth-text);
+    outline-offset: 3px;
+}
+
+.container .button {
+    display: inline-block;
+    align-self: center;
+
+    min-height: 44px;
+    margin: 16px 0 0;
+    padding: 8px 40px;
+
+    border: none;
+    border-radius: var(--aibit-auth-input-radius);
+
+    background: var(--aibit-auth-primary);
+    color: var(--aibit-auth-text);
+
+    font-family: inherit;
+    font-size: 18px;
+    line-height: 1.5;
+
+    cursor: pointer;
+
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+
+    transition:
+        background-color 0.3s,
+        opacity 0.3s;
+}
+
+.container .button:hover:not(:disabled) {
+    background: var(--aibit-auth-primary-hover);
+}
+
+.container .button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.container .footer {
+    margin: 20px 0 0;
+    padding: 0;
+    color: var(--aibit-auth-text);
+    font-size: 16px;
+}
+
+.container .link {
+    color: var(--aibit-auth-text);
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.container .notification {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    z-index: 20;
+
+    max-width: 320px;
+    padding: 16px;
+
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.95);
+
+    color: #334155;
+    font-size: 14px;
+
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+}
+
+.container .error {
+    border-left: 4px solid #ef4444;
+}
+
+.container .success {
+    border-left: 4px solid #22c55e;
+}
+
+@media (max-width: 600px) {
+    .container .card {
+        padding: 32px 24px;
+    }
+
+    .container .notification {
+        top: 12px;
+        right: 12px;
+        left: 12px;
+        max-width: none;
+    }
+}
