@@ -1,12 +1,13 @@
-const { createAuthModule } =
-    require('@aqsatahir650/practice-auth-node');
+import {
+    createAuthModule
+} from '@aqsatahir650/practice-auth-node';
 
-const authConfig =
-    require('../auth.config.json');
-
-const auth = createAuthModule({
-    database,
-    features: authConfig.features
+const authModule = createAuthModule({
+    database: db,
+    features: {
+        login: true,
+        signup: true
+    }
 });
 
-app.use('/auth', auth.router);
+app.use('/auth', authModule.router);

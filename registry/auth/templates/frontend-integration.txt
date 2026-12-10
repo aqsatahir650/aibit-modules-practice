@@ -1,29 +1,24 @@
-import { Login, Register }
-    from '@aqsatahir650/practice-auth-react';
+import { Login, Register } from './modules/auth';
 
-import '@aqsatahir650/practice-auth-react/styles.css';
-
-import authConfig from '../../auth.config.json';
-
-const config = {
+const authConfig = {
     apiUrl: 'http://localhost:5000/auth',
-    signupEnabled: authConfig.features.signup,
+    signupEnabled: true,
+    loginPath: '/login',
+    signupPath: '/register',
     logoUrl: '',
-    backgroundUrl: '',
-    loginPath: '/',
-    signupPath: '/Register'
+    backgroundUrl: ''
 };
 
-// Add these routes inside the existing router.
+// Add these routes to your existing React Router:
 
 <Route
-    path="/"
-    element={<Login {...config />} />}
+    path="/login"
+    element={<Login {...authConfig} />}
 />
 
-{config.signupEnabled && (
+{authConfig.signupEnabled && (
     <Route
-        path="/Register"
-        element={<Register {...config />} />
+        path="/register"
+        element={<Register {...authConfig} />}
     />
 )}

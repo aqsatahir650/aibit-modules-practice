@@ -7,6 +7,7 @@
   ],
   "scripts": {
     "registry:validate": "node scripts/validate-registry.cjs",
-    "registry:build": "node scripts/build-registry.cjs"
+    "registry:build": "node scripts/build-registry.cjs",
+    "test:registry": "npm run registry:build && node --test tests/installation/source-registry.test.cjs"
   }
 }
