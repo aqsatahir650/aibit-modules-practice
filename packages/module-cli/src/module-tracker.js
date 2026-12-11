@@ -12,6 +12,7 @@ function writeInstallationRecord(
     project,
     installedFiles
 ) {
+
     const manifest = moduleData.manifest;
 
     const baselineDir = path.join(
@@ -49,27 +50,87 @@ function writeInstallationRecord(
             hashFile(baseline) !== file.sha256 ||
             hashFile(file.destination) !== file.sha256
         ) {
+
             throw new Error(
                 `Integrity check failed: ${file.source}`
             );
         }
 
+        const owner = file.owner || 'frontend';
+
+        if (!['frontend', 'backend'].includes(owner)) {
+
+            throw new Error(
+                `Unknown file owner: ${owner}`
+            );
+        }
+
+        const root = fs.realpathSync(
+            project[owner].directory
+        );
+
+        const relative = path.relative(
+            root,
+            file.destination
+        );
+
+        if (
+            !relative ||
+            relative === '..' ||
+            relative.startsWith(`..${path.sep}`) ||
+            path.isAbsolute(relative)
+        ) {
+
+            throw new Error(
+                `File is outside its project root: ${file.source}`
+            );
+        }
+
         records.push({
+
             source: file.source,
 
-            destination: path.relative(
-                project.frontend.directory,
-                file.destination
-            ).split(path.sep).join('/'),
+            owner,
 
-            baseline: `baseline/${file.source}`,
+            destination: relative
+                .split(path.sep)
+                .join('/'),
+
+            baseline:
+                `baseline/${file.source}`,
 
             originalHash: file.sha256
         });
     }
 
+    const backend =
+        manifest.backend.distribution === 'source'
+
+            ? {
+                distribution: 'source',
+                destination:
+                    manifest.backend.destination,
+                dependencies:
+                    manifest.backend.dependencies || {}
+            }
+
+            : {
+                distribution: 'package',
+                package: manifest.backend.package,
+                version: manifest.backend.version
+            };
+
+    const frontendRoot = fs.realpathSync(
+        project.frontend.directory
+    );
+
+    const backendRoot = fs.realpathSync(
+        project.backend.directory
+    );
+
     const record = {
-        schemaVersion: 1,
+
+        schemaVersion: 2,
 
         module: manifest.name,
 
@@ -83,17 +144,38 @@ function writeInstallationRecord(
 
         distribution: 'hybrid',
 
-        backend: {
-            package: manifest.backend.package,
-            version: manifest.backend.version
+        projectRoots: {
+            frontend: '.',
+
+            backend: (
+                path.relative(
+                    frontendRoot,
+                    backendRoot
+                ) || '.'
+            ).split(path.sep).join('/')
         },
+
+        frontend: {
+            distribution: 'source',
+            destination:
+                manifest.frontend.destination,
+            dependencies:
+                manifest.frontend.dependencies || {}
+        },
+
+        backend,
 
         files: records
     };
 
     fs.writeFileSync(
-        path.join(integrationDir, 'installation.json'),
+        path.join(
+            integrationDir,
+            'installation.json'
+        ),
+
         JSON.stringify(record, null, 2) + '\n',
+
         {
             encoding: 'utf8',
             flag: 'wx'

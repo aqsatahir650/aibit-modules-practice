@@ -301,11 +301,9 @@ function main() {
     console.table(
         sourcePlan.files.map(file => ({
             source: file.source,
+            owner: file.owner,
 
-            destination: path.relative(
-                project.frontend.directory,
-                file.destination
-            )
+            destination: file.relativeDestination
         }))
     );
 
@@ -393,6 +391,12 @@ function main() {
     console.log(
         `Frontend: ${result.plan.frontendDir}`
     );
+    if (result.plan.backendDir) {
+
+        console.log(
+            `Backend: ${result.plan.backendDir}`
+        );
+    }
 
     console.log(
         `Integration files: ${result.plan.integrationDir}`

@@ -157,20 +157,67 @@ function validateModule(entry) {
     );
 
     assert(
-        manifest.backend?.distribution === 'package',
+        ['package', 'source'].includes(
+            manifest.backend?.distribution
+        ),
         `Invalid backend distribution: ${entry.name}`
     );
-
-    assert(
-        typeof manifest.backend.package === 'string' &&
-        manifest.backend.package.startsWith('@aqsatahir650/'),
-        `Invalid backend package: ${entry.name}`
-    );
-
-    assert(
-        /^\d+\.\d+\.\d+$/.test(manifest.backend.version),
-        `Invalid backend version: ${entry.name}`
-    );
+    
+    if (manifest.backend.distribution === 'package') {
+    
+        assert(
+            typeof manifest.backend.package === 'string' &&
+            manifest.backend.package.startsWith('@aqsatahir650/'),
+            `Invalid backend package: ${entry.name}`
+        );
+    
+        assert(
+            /^\d+\.\d+\.\d+$/.test(manifest.backend.version),
+            `Invalid backend version: ${entry.name}`
+        );
+    
+    } else {
+    
+        assert(
+            manifest.backend.source === 'backend',
+            `Invalid backend source: ${entry.name}`
+        );
+    
+        assert(
+            manifest.backend.destination ===
+                `modules/${entry.name}`,
+            `Invalid backend destination: ${entry.name}`
+        );
+    
+        assert(
+            isObject(manifest.backend.dependencies),
+            `Missing backend dependencies: ${entry.name}`
+        );
+    
+        const backendDir = resolveInside(
+            moduleDir,
+            manifest.backend.source
+        );
+    
+        const backendCount =
+            validateFileTree(backendDir);
+    
+        assert(
+            backendCount > 0,
+            `Empty backend source: ${entry.name}`
+        );
+    
+        assert(
+            fs.existsSync(
+                path.join(backendDir, 'index.js')
+            ),
+            `Missing backend entry point: ${entry.name}`
+        );
+    
+        console.log(
+            `  Backend files: ${backendCount}`
+        );
+    }
 
     assert(
         manifest.frontend?.distribution === 'source',

@@ -1,24 +1,33 @@
-# AiBit Hybrid Authentication
+# AiBit Full-Stack Authentication
 
 ## Frontend
 
-Editable authentication source files are installed in:
+Editable frontend source is installed in:
 
     src/modules/auth/
 
-Import Login and Register from the local module.
-
-The frontend uses CSS Modules and does not require Tailwind CSS.
-
 ## Backend
 
-Backend package:
+Editable backend source is installed relative
+to the backend project root:
 
-    @aqsatahir650/practice-auth-node@1.1.0
+    modules/auth/
 
-Reuse your existing Express application and compatible MySQL connection.
+Backend files include routes, controllers,
+services, repositories and validation.
+
+## Dependencies
+
+The CLI automatically installs missing compatible
+dependencies for both frontend and backend.
+
+The legacy auth-react and auth-node packages
+are not required for this installation.
 
 ## Database
+
+Reuse the client application's existing compatible
+MySQL connection.
 
 Review the provided SQL migration before applying it.
 
@@ -26,17 +35,25 @@ Database migrations are not executed automatically.
 
 ## Customization
 
-Edit components, hooks, API services, configuration and styles
-inside src/modules/auth/.
+Modify the installed frontend and backend files
+to meet client-specific requirements.
 
-## Integration
+Commit customized source files and migrations
+to the client project's Git repository.
 
-See frontend-integration.txt and backend-integration.txt.
+Do not modify dependencies inside node_modules.
 
-These templates must be adapted to the existing application.
+## Updates
+
+Original installed source is recorded in
+aibit-integration/auth/baseline/.
+
+Do not manually edit baseline files.
 
 ## Current limitations
 
-The current backend validates login credentials but does not
-provide persistent authentication sessions, logout or current-user
-endpoints.
+This preview supports registration and credential
+validation.
+
+Persistent sessions, authorization, rate limiting
+and automatic update merging are not yet implemented.

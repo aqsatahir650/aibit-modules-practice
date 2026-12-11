@@ -108,7 +108,7 @@ test('creates a read-only installation plan', t => {
         fixture.project
     );
 
-    assert.equal(plan.files.length, 11);
+    assert.equal(plan.files.length, 18);
 
     assert.equal(plan.conflicts.length, 0);
 
@@ -139,7 +139,7 @@ test('installs editable authentication files', t => {
 
     assert.equal(
         result.record.version,
-        '2.0.0'
+        '2.1.0'
     );
 });
 
@@ -271,6 +271,181 @@ test('rolls back source installation on checksum failure', t => {
                 'aibit-integration/auth'
             )
         ),
+        false
+    );
+});
+
+test('installs editable backend source', t => {
+
+    const fixture = createFixture(t);
+
+    const result = installSource(
+        fixture.moduleData,
+        fixture.project
+    );
+
+    const backendFile = path.join(
+        fixture.project.backend.directory,
+        'modules/auth/auth.repository.js'
+    );
+
+    assert.equal(
+        fs.existsSync(backendFile),
+        true
+    );
+
+    assert.equal(
+        result.record.backend.distribution,
+        'source'
+    );
+
+    assert.equal(
+        result.record.schemaVersion,
+        2
+    );
+});
+
+test('tracks backend files against the backend root', t => {
+
+    const fixture = createFixture(t);
+
+    const result = installSource(
+        fixture.moduleData,
+        fixture.project
+    );
+
+    const record = result.record.files.find(
+        file =>
+            file.source ===
+            'backend/auth.repository.js'
+    );
+
+    assert.ok(record);
+
+    assert.equal(
+        record.owner,
+        'backend'
+    );
+
+    assert.equal(
+        record.destination,
+        'modules/auth/auth.repository.js'
+    );
+});
+
+test('preserves original backend source baseline', t => {
+
+    const fixture = createFixture(t);
+
+    const result = installSource(
+        fixture.moduleData,
+        fixture.project
+    );
+
+    const baseline = path.join(
+        result.plan.integrationDir,
+        'baseline/backend/auth.repository.js'
+    );
+
+    const installed = path.join(
+        result.plan.backendDir,
+        'auth.repository.js'
+    );
+
+    assert.deepEqual(
+        fs.readFileSync(baseline),
+        fs.readFileSync(installed)
+    );
+});
+
+test('protects customized backend source on reinstall', t => {
+
+    const fixture = createFixture(t);
+
+    const result = installSource(
+        fixture.moduleData,
+        fixture.project
+    );
+
+    const backendFile = path.join(
+        result.plan.backendDir,
+        'auth.repository.js'
+    );
+
+    fs.writeFileSync(
+        backendFile,
+        '// Client-specific database queries'
+    );
+
+    assert.throws(
+        () => installSource(
+            fixture.moduleData,
+            fixture.project
+        ),
+
+        /overwrite existing files/
+    );
+
+    assert.equal(
+        fs.readFileSync(backendFile, 'utf8'),
+
+        '// Client-specific database queries'
+    );
+});
+
+test('rolls back both source roots on installation failure', t => {
+
+    const fixture = createFixture(t);
+
+    const damagedFile = path.join(
+        fixture.moduleData.directory,
+        'backend/auth.repository.js'
+    );
+
+    fs.appendFileSync(
+        damagedFile,
+        '\n// Damaged source'
+    );
+
+    assert.throws(
+        () => installSource(
+            fixture.moduleData,
+            fixture.project
+        ),
+
+        /integrity mismatch/
+    );
+
+    assert.equal(
+        fs.existsSync(
+            path.join(
+                fixture.project.backend.directory,
+                'modules/auth'
+            )
+        ),
+
+        false
+    );
+
+    assert.equal(
+        fs.existsSync(
+            path.join(
+                fixture.frontendDir,
+                'src/modules/auth'
+            )
+        ),
+
+        false
+    );
+
+    assert.equal(
+        fs.existsSync(
+            path.join(
+                fixture.frontendDir,
+                'aibit-integration/auth'
+            )
+        ),
+
         false
     );
 });

@@ -75,7 +75,6 @@ function pathExists(target) {
 function createSourcePlan(moduleData, project) {
 
     const manifest = moduleData.manifest;
-
     const name = manifest.name;
 
     if (!/^[a-z][a-z0-9-]*$/.test(name)) {
@@ -86,12 +85,19 @@ function createSourcePlan(moduleData, project) {
         project.frontend.directory
     );
 
-    const expectedDestination =
+    const backendRoot = fs.realpathSync(
+        project.backend.directory
+    );
+
+    const expectedFrontend =
         `src/modules/${name}`;
+
+    const expectedBackend =
+        `modules/${name}`;
 
     if (
         manifest.frontend.destination !==
-        expectedDestination
+        expectedFrontend
     ) {
         throw new Error(
             'Unsupported frontend destination'
@@ -100,7 +106,7 @@ function createSourcePlan(moduleData, project) {
 
     const frontendDir = safeDestination(
         frontendRoot,
-        expectedDestination
+        expectedFrontend
     );
 
     const integrationDir = safeDestination(
@@ -108,61 +114,95 @@ function createSourcePlan(moduleData, project) {
         `aibit-integration/${name}`
     );
 
+    const backendIsSource =
+        manifest.backend.distribution === 'source';
+
+    let backendDir = null;
+
+    if (backendIsSource) {
+
+        if (
+            manifest.backend.destination !==
+            expectedBackend
+        ) {
+            throw new Error(
+                'Unsupported backend destination'
+            );
+        }
+
+        backendDir = safeDestination(
+            backendRoot,
+            expectedBackend
+        );
+    }
+
+    const directories = [
+        frontendDir,
+        integrationDir,
+        backendDir
+    ].filter(Boolean);
+
     const conflicts = [];
 
-    for (const directory of [
-        frontendDir,
-        integrationDir
-    ]) {
+    for (const directory of directories) {
+
         if (pathExists(directory)) {
             conflicts.push(directory);
         }
     }
 
-    const sourcePrefix =
-        `${manifest.frontend.source}/`;
+    const mappings = [
+        {
+            prefix: `${manifest.frontend.source}/`,
+            root: frontendRoot,
+            owner: 'frontend',
+            destination: expectedFrontend
+        },
+        {
+            prefix: `${manifest.migrations.source}/`,
+            root: frontendRoot,
+            owner: 'frontend',
+            destination:
+                `aibit-integration/${name}/migrations`
+        },
+        {
+            prefix: `${manifest.integration.templates}/`,
+            root: frontendRoot,
+            owner: 'frontend',
+            destination:
+                `aibit-integration/${name}/templates`
+        }
+    ];
 
-    const migrationPrefix =
-        `${manifest.migrations.source}/`;
+    if (backendIsSource) {
 
-    const templatePrefix =
-        `${manifest.integration.templates}/`;
+        mappings.push({
+            prefix: `${manifest.backend.source}/`,
+            root: backendRoot,
+            owner: 'backend',
+            destination: expectedBackend
+        });
+    }
 
     const files = [];
     const seen = new Set();
 
     for (const file of moduleData.inventory.files) {
 
-        let relativeDestination;
+        const mapping = mappings.find(item =>
+            file.path.startsWith(item.prefix)
+        );
 
-        if (file.path.startsWith(sourcePrefix)) {
-
-            relativeDestination =
-                `${expectedDestination}/` +
-                file.path.slice(sourcePrefix.length);
-
-        } else if (
-            file.path.startsWith(migrationPrefix)
-        ) {
-
-            relativeDestination =
-                `aibit-integration/${name}/migrations/` +
-                file.path.slice(migrationPrefix.length);
-
-        } else if (
-            file.path.startsWith(templatePrefix)
-        ) {
-
-            relativeDestination =
-                `aibit-integration/${name}/templates/` +
-                file.path.slice(templatePrefix.length);
-
-        } else {
+        if (!mapping) {
             continue;
         }
 
+        const relativeDestination =
+            `${mapping.destination}/` +
+            file.path.slice(mapping.prefix.length);
+
         const destination = safeDestination(
-            frontendRoot,
+            mapping.root,
             relativeDestination
         );
 
@@ -170,6 +210,7 @@ function createSourcePlan(moduleData, project) {
             destination.toLowerCase();
 
         if (seen.has(normalized)) {
+
             throw new Error(
                 `Duplicate destination: ${destination}`
             );
@@ -178,32 +219,81 @@ function createSourcePlan(moduleData, project) {
         seen.add(normalized);
 
         if (pathExists(destination)) {
+
             conflicts.push(destination);
         }
 
         files.push({
             source: file.path,
             destination,
+            owner: mapping.owner,
+            relativeDestination,
             sha256: file.sha256
         });
     }
 
-    if (files.length === 0) {
+    if (!files.some(
+        file => file.source ===
+            `${manifest.frontend.source}/index.js`
+    )) {
         throw new Error(
-            'No installable files found'
+            'Missing installable frontend entry point'
         );
+    }
+
+    if (
+        backendIsSource &&
+        !files.some(
+            file => file.source ===
+                `${manifest.backend.source}/index.js`
+        )
+    ) {
+        throw new Error(
+            'Missing installable backend entry point'
+        );
+    }
+
+    // Installation roots must not overlap.
+
+    for (let i = 0; i < directories.length; i++) {
+
+        for (
+            let j = i + 1;
+            j < directories.length;
+            j++
+        ) {
+
+            const first =
+                directories[i].toLowerCase();
+
+            const second =
+                directories[j].toLowerCase();
+
+            if (
+                first === second ||
+                first.startsWith(second + path.sep) ||
+                second.startsWith(first + path.sep)
+            ) {
+                throw new Error(
+                    'Overlapping module destinations'
+                );
+            }
+        }
     }
 
     return {
         module: name,
         version: manifest.version,
+
         frontendDir,
+        backendDir,
         integrationDir,
+        directories,
         files,
+
         conflicts: [...new Set(conflicts)]
     };
 }
-
 function installSource(moduleData, project) {
 
     // Recalculate the plan before making changes
@@ -224,10 +314,7 @@ function installSource(moduleData, project) {
     try {
 
         // Reserve new module directories exclusively
-        for (const directory of [
-            plan.frontendDir,
-            plan.integrationDir
-        ]) {
+        for (const directory of plan.directories) {
 
             fs.mkdirSync(path.dirname(directory), {
                 recursive: true

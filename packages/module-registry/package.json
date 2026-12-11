@@ -1,26 +1,26 @@
 {
     "name": "@aqsatahir650/practice-module-registry",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Versioned source registry for AiBit hybrid modules",
     "type": "commonjs",
     "scripts": {
-      "build": "node ../../scripts/build-registry.cjs",
-      "validate": "node ../../scripts/validate-registry.cjs",
-      "prepack": "npm run build"
+        "build": "node ../../scripts/build-registry.cjs",
+        "validate": "node ../../scripts/validate-registry.cjs",
+        "prepack": "npm run build"
     },
     "files": [
-      "registry",
-      "README.md",
-      "LICENSE"
+        "registry",
+        "README.md",
+        "LICENSE"
     ],
     "repository": {
-      "type": "git",
-      "url": "git+https://github.com/aqsatahir650/aibit-modules-practice.git",
-      "directory": "packages/module-registry"
+        "type": "git",
+        "url": "git+https://github.com/aqsatahir650/aibit-modules-practice.git",
+        "directory": "packages/module-registry"
     },
     "publishConfig": {
-      "registry": "https://npm.pkg.github.com"
+        "registry": "https://npm.pkg.github.com"
     },
     "private": true,
     "license": "MIT"
-  }
+}
