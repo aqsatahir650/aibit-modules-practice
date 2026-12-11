@@ -1,5 +1,17 @@
 import {
+
+    createSessionMiddleware,
+
+    createIdentityMiddleware,
+
+    MySQLSessionStore
+
+} from '@aqsatahir650/practice-core-node';
+
+import {
+
     createAuthModule
+
 } from './modules/auth/index.js';
 
 const authModule = createAuthModule({
@@ -11,5 +23,27 @@ const authModule = createAuthModule({
         signup: true
     }
 });
+
+const sessionStore =
+    new MySQLSessionStore(db);
+
+app.use(
+
+    createSessionMiddleware({
+
+        secret: process.env.SESSION_SECRET,
+
+        store: sessionStore
+    })
+);
+
+app.use(
+
+    createIdentityMiddleware({
+
+        loadUser:
+            authModule.repository.findUserById
+    })
+);
 
 app.use('/auth', authModule.router);

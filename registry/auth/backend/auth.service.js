@@ -1,4 +1,10 @@
-import bcrypt from 'bcryptjs';
+import {
+
+    hashPassword,
+
+    verifyPassword
+
+} from '@aqsatahir650/practice-core-node';
 
 function authError(message, status) {
 
@@ -25,6 +31,7 @@ export function createAuthService(repository) {
             );
 
         if (existingUser) {
+
             throw authError(
                 'User already exists',
                 409
@@ -32,18 +39,21 @@ export function createAuthService(repository) {
         }
 
         const passwordHash =
-            await bcrypt.hash(password, 12);
+            await hashPassword(password);
 
         try {
 
             await repository.createUser({
+
                 username: normalizedUsername,
+
                 passwordHash
             });
 
         } catch (error) {
 
             if (error.code === 'ER_DUP_ENTRY') {
+
                 throw authError(
                     'User already exists',
                     409
@@ -67,6 +77,7 @@ export function createAuthService(repository) {
             );
 
         if (!user) {
+
             throw authError(
                 'Username or password invalid',
                 401
@@ -74,19 +85,25 @@ export function createAuthService(repository) {
         }
 
         const validPassword =
-            await bcrypt.compare(
+            await verifyPassword(
                 password,
                 user.password
             );
 
         if (!validPassword) {
+
             throw authError(
                 'Username or password invalid',
                 401
             );
         }
 
-        return 'Login successful!';
+        return {
+
+            id: String(user.userId),
+
+            username: user.username
+        };
     }
 
     return {

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "AiBit Modules",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Central registry for reusable hybrid modules",
   "modules": [
     {

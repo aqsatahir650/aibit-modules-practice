@@ -1,6 +1,10 @@
 
 import { EventEmitter } from 'node:events';
 
+export {
+    MySQLSessionStore
+} from './mysql-session-store.js';
+
 export function createAiBitCore() {
 
     const modules = new Map();
@@ -112,3 +116,19 @@ export function createPermissionAuthorizer() {
         };
     };
 }
+export {
+    hashPassword,
+    verifyPassword
+} from './password.js';
+
+export {
+    createSessionMiddleware,
+    establishSession,
+    destroySession,
+    createIdentityMiddleware
+} from './session.js';
+
+export {
+    requireAuthentication,
+    requirePermission
+} from './authorization.js';

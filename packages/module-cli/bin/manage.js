@@ -3,6 +3,26 @@
 const path = require('node:path');
 
 const {
+
+    syncProjectLock
+
+} = require('../src/project-lock');
+
+const {
+
+    planEnvironment,
+
+    prepareEnvironment
+
+} = require('../src/environment');
+
+const {
+
+    loadModule
+
+} = require('../src/source-registry');
+
+const {
     execFileSync
 } = require('node:child_process');
 
@@ -181,6 +201,43 @@ function main() {
         const provider = retrieveRegistry(options);
 
         try {
+            const registry = loadRegistry(
+                provider.directory
+            );
+            
+            const moduleData = loadModule(
+            
+                registry,
+            
+                moduleName,
+            
+                {
+                    allowPreview: options.preview
+                }
+            );
+            
+            const environmentProject = {
+            
+                backend: {
+            
+                    directory: project.backendDir
+                }
+            };
+            
+            const environmentPlan = planEnvironment(
+            
+                moduleData.manifest,
+            
+                environmentProject
+            );
+            
+            console.log(
+                '\nEnvironment requirements:'
+            );
+            
+            console.table(
+                environmentPlan.variables
+            );
 
             console.table(
                 listModules(
@@ -265,6 +322,25 @@ function main() {
         if (options.apply) {
 
             saveProjectConfig(project);
+        
+            const environment = prepareEnvironment(
+        
+                moduleData.manifest,
+        
+                environmentProject
+            );
+        
+            syncProjectLock(project);
+        
+            console.log(
+                '\nProject lockfile synchronized.'
+            );
+        
+            console.log(
+                '\nEnvironment configuration:'
+            );
+        
+            console.table(environment.variables);
         }
 
     } finally {

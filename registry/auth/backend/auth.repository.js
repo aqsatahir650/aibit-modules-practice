@@ -1,5 +1,35 @@
 export function createAuthRepository(database) {
 
+    async function findUserById(userId) {
+
+        const users = await query(
+    
+            `SELECT userId, username
+             FROM users
+             WHERE userId = ?`,
+    
+            [userId]
+        );
+    
+        const user = users[0];
+    
+        if (!user) {
+    
+            return null;
+        }
+    
+        return {
+    
+            id: String(user.userId),
+    
+            username: user.username,
+    
+            role: 'customer',
+    
+            permissions: []
+        };
+    }
+
     if (
         !database ||
         typeof database.query !== 'function'
@@ -57,7 +87,11 @@ export function createAuthRepository(database) {
     }
 
     return {
+
         findUserByUsername,
+    
+        findUserById,
+    
         createUser
     };
 }

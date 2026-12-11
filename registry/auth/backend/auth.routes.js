@@ -29,5 +29,14 @@ export function createAuthRouter(
         );
     }
 
+    router.get(
+        '/me',
+        controller.me
+    );
+    
+    router.post(
+        '/logout',
+        controller.logout
+    );
     return router;
 }
