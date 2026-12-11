@@ -2,6 +2,12 @@
 
 const path = require('node:path');
 
+const fs = require('node:fs');
+
+const {
+    installPackages
+} = require('../src/installer');
+
 const {
     loadRegistry,
     loadModule,
@@ -40,6 +46,127 @@ Options:
 
 Without --apply, setup only displays the installation plan.
 `);
+}
+
+function installRequiredDependencies(
+    project,
+    dependencies
+) {
+
+    const targets = [
+        {
+            name: 'frontend',
+            directory: project.frontend.directory,
+            packages: dependencies.frontendPackages
+        },
+        {
+            name: 'backend',
+            directory: project.backend.directory,
+            packages: dependencies.backendPackages
+        }
+    ].filter(target => target.packages.length > 0);
+
+    if (targets.length === 0) {
+
+        console.log(
+            '\nAll required dependencies are already installed.'
+        );
+
+        return;
+    }
+
+    // Validate all dependency installation plans first.
+
+    for (const target of targets) {
+
+        console.log(
+            `\nChecking ${target.name} dependencies...`
+        );
+
+        installPackages(
+            target.directory,
+            target.packages,
+            { dryRun: true }
+        );
+    }
+
+    // Preserve package configuration before installation.
+
+    const backups = [];
+
+    for (const directory of new Set(
+        targets.map(target => target.directory)
+    )) {
+
+        for (const filename of [
+            'package.json',
+            'package-lock.json'
+        ]) {
+
+            const file = path.join(
+                directory,
+                filename
+            );
+
+            backups.push({
+                file,
+
+                existed: fs.existsSync(file),
+
+                content: fs.existsSync(file)
+                    ? fs.readFileSync(file)
+                    : null
+            });
+        }
+    }
+
+    try {
+
+        for (const target of targets) {
+
+            console.log(
+                `\nInstalling ${target.name} dependencies...`
+            );
+
+            installPackages(
+                target.directory,
+                target.packages
+            );
+        }
+
+        console.log(
+            '\nRequired dependencies installed successfully.'
+        );
+
+    } catch (error) {
+
+        for (const backup of backups) {
+
+            if (backup.existed) {
+
+                fs.writeFileSync(
+                    backup.file,
+                    backup.content
+                );
+
+            } else {
+
+                fs.rmSync(backup.file, {
+                    force: true
+                });
+            }
+        }
+
+        console.error(
+            '\nPackage configuration files restored.'
+        );
+
+        console.error(
+            'Run npm ci in the affected projects to restore node_modules from their original lockfiles.'
+        );
+
+        throw error;
+    }
 }
 
 function main() {
@@ -213,18 +340,48 @@ function main() {
         return;
     }
 
+    installRequiredDependencies(
+        project,
+        dependencies
+    );
+    
+    // Detect the project again after npm installation.
+    
+    const updatedProject = detectProject({
+        frontendDir,
+        backendDir
+    });
+    
+    const updatedCompatibility =
+        checkModuleCompatibility(
+            moduleData.manifest,
+            updatedProject
+        );
+    
+    const updatedDependencies =
+        resolveDependencies(
+            moduleData.manifest,
+            updatedProject,
+            updatedCompatibility
+        );
+    
     if (
-        dependencies.frontendPackages.length > 0 ||
-        dependencies.backendPackages.length > 0
+        !updatedDependencies.compatible ||
+        updatedDependencies.frontendPackages.length > 0 ||
+        updatedDependencies.backendPackages.length > 0
     ) {
+        console.table(
+            updatedDependencies.blockers
+        );
+    
         throw new Error(
-            'Install the reviewed dependencies first, then rerun setup with --apply'
+            'Dependency verification failed after installation'
         );
     }
 
     const result = installSource(
         moduleData,
-        project
+        updatedProject
     );
 
     console.log('\nSource installation successful.');

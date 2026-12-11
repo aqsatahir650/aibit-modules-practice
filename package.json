@@ -11,6 +11,7 @@
     "test:registry": "npm run registry:build && node --test tests/installation/source-registry.test.cjs",
     "test:compatibility": "node --test tests/compatibility/compatibility.test.cjs",
     "test:installer": "npm run registry:build && node --test tests/installation/source-installer.test.cjs",
+    "hybrid": "node packages/module-cli/bin/hybrid.js",
     "test:hybrid": "npm run registry:build && node --test tests/installation/source-registry.test.cjs tests/compatibility/compatibility.test.cjs tests/installation/source-installer.test.cjs"
 }
 }
