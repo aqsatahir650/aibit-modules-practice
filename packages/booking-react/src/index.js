@@ -77,3 +77,13 @@ export {
   useBookingAnalytics,
   useCustomFields,
 } from './shared/hooks/index.js';
+
+// Complete customer pages
+
+export { BookPage } from './pages/customer/BookPage.jsx';
+
+export { MyBookingsPage } from './pages/customer/MyBookingsPage.jsx';
+
+// Complete admin pages
+
+export * from './pages/admin/AdminPages.jsx';

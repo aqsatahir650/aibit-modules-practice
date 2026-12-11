@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "name": "auth",
+  "title": "Authentication",
+  "version": "2.2.0",
+  "description": "Reusable editable full-stack authentication module",
+  "distribution": "hybrid",
+  "features": {
+    "login": {
+      "label": "Login",
+      "required": true,
+      "default": true
+    },
+    "signup": {
+      "label": "Signup",
+      "required": false,
+      "default": true
+    }
+  },
+  "environment": {
+    "backend": {
+      "SESSION_SECRET": {
+        "required": true,
+        "secret": true,
+        "generate": "random-hex",
+        "bytes": 32
+      }
+    }
+  },
+  "compatibility": {
+    "node": "^22.0.0 || ^24.0.0 || ^26.0.0",
+    "react": "^18.2.0 || ^19.0.0",
+    "reactDom": "^18.2.0 || ^19.0.0",
+    "express": "^4.0.0 || ^5.0.0",
+    "frameworks": [
+      "vite"
+    ],
+    "languages": [
+      "javascript"
+    ],
+    "databases": [
+      "mysql"
+    ]
+  },
+  "backend": {
+    "distribution": "source",
+    "source": "backend",
+    "destination": "modules/auth",
+    "dependencies": {
+      "@aqsatahir650/practice-core-node": "1.0.0"
+    }
+  },
+  "frontend": {
+    "distribution": "source",
+    "source": "frontend",
+    "destination": "src/modules/auth",
+    "dependencies": {
+      "axios": "^1.21.1"
+    }
+  },
+  "styling": {
+    "strategy": "css-modules",
+    "defaultMode": "original",
+    "supportedModes": [
+      "original",
+      "client-theme",
+      "custom"
+    ],
+    "globalStyles": false
+  },
+  "migrations": {
+    "source": "migrations",
+    "automatic": false
+  },
+  "configuration": {
+    "file": "frontend/config/auth.config.js"
+  },
+  "integration": {
+    "templates": "templates"
+  }
+}

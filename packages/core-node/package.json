@@ -1,0 +1,29 @@
+{
+    "name": "@aqsatahir650/practice-core-node",
+    "version": "1.0.0",
+    "description": "Shared AiBit backend integration core",
+    "type": "module",
+    "main": "./src/index.js",
+    "exports": {
+        ".": "./src/index.js"
+    },
+    "files": [
+        "src",
+        "README.md"
+    ],
+    "scripts": {
+        "test": "node --test tests/*.test.js"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/aqsatahir650/aibit-modules-practice.git",
+        "directory": "packages/core-node"
+    },
+    "publishConfig": {
+        "registry": "https://npm.pkg.github.com"
+    },
+    "dependencies": {
+        "bcryptjs": "3.0.3",
+        "express-session": "1.19.0"
+    }
+}

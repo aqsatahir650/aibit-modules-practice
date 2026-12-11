@@ -232,6 +232,24 @@ export function createBookingsService({
 
   async function createBooking(tenantId = 'default', payload, actor = { id: 'guest', role: 'guest' }) {
     const config = await getConfig(tenantId);
+    const isCustomer = actor?.role === 'customer';
+
+if (
+    isCustomer &&
+    (
+        actor.id == null ||
+        String(actor.id).trim() === '' ||
+        !actor.email
+    )
+) {
+    throw new ForbiddenError(
+        'Valid authenticated customer identity is required.'
+    );
+}
+
+const ownerUserId = isCustomer
+    ? String(actor.id)
+    : null;
     const serviceId = assertPositiveInt(payload.service_id, 'service_id');
     const dateStr = assertValidDateStr(payload.date, 'date');
     const timeStr = assertValidTimeStr(payload.time, 'time');
@@ -257,7 +275,23 @@ export function createBookingsService({
     }
 
     const result = await db.withTransaction(async (tx) => {
-      const customer = await customersService.findOrCreateCustomerTx(tx, tenantId, payload.customer || {});
+      const customerPayload = {
+        ...(payload.customer || {})
+    };
+    
+    // Never accept account ownership from browser input.
+    delete customerPayload.external_customer_id;
+    delete customerPayload.owner_user_id;
+    
+    if (isCustomer) {
+        customerPayload.email = actor.email;
+    }
+    
+    const customer = await customersService.findOrCreateCustomerTx(
+        tx,
+        tenantId,
+        customerPayload
+    );
       const slotInfo = await verifyAndLockSlotTx(tx, {
         tenantId,
         serviceId,
@@ -295,8 +329,10 @@ export function createBookingsService({
         `INSERT INTO booking_reservations
           (tenant_id, booking_reference, service_id, resource_id, customer_id, location_id,
            start_at, end_at, buffer_before_minutes, buffer_after_minutes, duration_minutes,
-           price_minor_units, currency, status, guest_access_token_hash, pending_expires_at, notes, created_by_actor)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+price_minor_units, currency, status,
+guest_access_token_hash, pending_expires_at,
+notes, created_by_actor, owner_user_id
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           tenantId,
           bookingRef,
@@ -316,6 +352,7 @@ export function createBookingsService({
           pendingExpiresAt,
           payload.notes || null,
           actor?.id || 'guest',
+          ownerUserId,
         ]
       );
 
@@ -372,10 +409,21 @@ export function createBookingsService({
     const params = [tenantId];
 
     // Enforce customer isolation if actor is a customer (not admin)
-    if (actor?.role === 'customer' && actor.email) {
-      where += ' AND c.email = ?';
-      params.push(actor.email.toLowerCase());
-    } else if (actor?.role === 'guest') {
+    if (actor?.role === 'customer') {
+
+      if (
+          actor.id == null ||
+          String(actor.id).trim() === ''
+      ) {
+          throw new ForbiddenError(
+              'Authenticated customer identity is required.'
+          );
+      }
+  
+      where += ' AND r.owner_user_id = ?';
+  
+      params.push(String(actor.id));
+  }else if (actor?.role === 'guest') {
       if (filters.reference && filters.token) {
         where += ' AND r.booking_reference = ?';
         params.push(String(filters.reference).trim().toUpperCase());
@@ -504,17 +552,44 @@ export function createBookingsService({
     const actor = authResult.actor;
     req.bookingActor = actor;
 
-    if (actor.role === 'admin' || (actor.permissions || []).includes(PERMISSIONS.READ)) {
+    if (
+      (actor.permissions || []).includes(PERMISSIONS.READ)
+  ) {
       return booking;
-    }
-    if (actor.role === 'customer' && actor.email && actor.email.toLowerCase() === booking.customer_email?.toLowerCase()) {
-      return booking;
-    }
-    const token = req.headers['x-booking-token'] || req.query?.token || req.body?.ownership_token;
-    if (token && verifyGuestToken(token, booking._tokenHash)) {
-      return booking;
-    }
-    throw new ForbiddenError('You are not authorized to access this booking.');
+  }
+  
+  if (actor.role === 'customer') {
+  
+      if (
+          actor.id != null &&
+          booking.owner_user_id != null &&
+          String(actor.id) === String(booking.owner_user_id)
+      ) {
+          return booking;
+      }
+  
+      throw new ForbiddenError(
+          'You cannot access another customer’s booking.'
+      );
+  }
+  
+  if (
+      actor.role === 'guest' &&
+      booking.owner_user_id == null
+  ) {
+      const token = req.headers['x-booking-token'];
+  
+      if (
+          token &&
+          verifyGuestToken(token, booking._tokenHash)
+      ) {
+          return booking;
+      }
+  }
+  
+  throw new ForbiddenError(
+      'You are not authorized to access this booking.'
+  );
   }
 
   async function updateBookingStatus(tenantId = 'default', id, nextStatus, reason = null, actor = null) {

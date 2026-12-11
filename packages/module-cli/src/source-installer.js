@@ -1,0 +1,396 @@
+const fs = require('node:fs');
+const path = require('node:path');
+
+const {
+    resolveSafePath,
+    hashFile
+} = require('./source-registry');
+
+const {
+    writeInstallationRecord
+} = require('./module-tracker');
+
+function safeDestination(root, relativePath) {
+
+    const segments = relativePath.split('/');
+
+    const invalid = segments.some(segment =>
+        !segment ||
+        segment === '.' ||
+        segment === '..' ||
+        /[<>:"\\|?*\x00-\x1f]/.test(segment) ||
+        /[. ]$/.test(segment) ||
+        /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(segment)
+    );
+
+    if (invalid) {
+        throw new Error(
+            `Unsafe destination: ${relativePath}`
+        );
+    }
+
+    const base = fs.realpathSync(root);
+
+    let current = base;
+
+    for (const segment of segments) {
+
+        current = path.join(current, segment);
+
+        let stat;
+
+        try {
+            stat = fs.lstatSync(current);
+        } catch (error) {
+            if (error.code === 'ENOENT') {
+                continue;
+            }
+
+            throw error;
+        }
+
+        if (stat.isSymbolicLink()) {
+            throw new Error(
+                `Symbolic link is not allowed: ${current}`
+            );
+        }
+    }
+
+    return current;
+}
+
+function pathExists(target) {
+    try {
+        fs.lstatSync(target);
+        return true;
+    } catch (error) {
+        if (error.code === 'ENOENT') {
+            return false;
+        }
+
+        throw error;
+    }
+}
+
+function createSourcePlan(moduleData, project) {
+
+    const manifest = moduleData.manifest;
+    const name = manifest.name;
+
+    if (!/^[a-z][a-z0-9-]*$/.test(name)) {
+        throw new Error('Invalid module name');
+    }
+
+    const frontendRoot = fs.realpathSync(
+        project.frontend.directory
+    );
+
+    const backendRoot = fs.realpathSync(
+        project.backend.directory
+    );
+
+    const expectedFrontend =
+        `src/modules/${name}`;
+
+    const expectedBackend =
+        `modules/${name}`;
+
+    if (
+        manifest.frontend.destination !==
+        expectedFrontend
+    ) {
+        throw new Error(
+            'Unsupported frontend destination'
+        );
+    }
+
+    const frontendDir = safeDestination(
+        frontendRoot,
+        expectedFrontend
+    );
+
+    const integrationDir = safeDestination(
+        frontendRoot,
+        `aibit-integration/${name}`
+    );
+
+    const backendIsSource =
+        manifest.backend.distribution === 'source';
+
+    let backendDir = null;
+
+    if (backendIsSource) {
+
+        if (
+            manifest.backend.destination !==
+            expectedBackend
+        ) {
+            throw new Error(
+                'Unsupported backend destination'
+            );
+        }
+
+        backendDir = safeDestination(
+            backendRoot,
+            expectedBackend
+        );
+    }
+
+    const directories = [
+        frontendDir,
+        integrationDir,
+        backendDir
+    ].filter(Boolean);
+
+    const conflicts = [];
+
+    for (const directory of directories) {
+
+        if (pathExists(directory)) {
+            conflicts.push(directory);
+        }
+    }
+
+    const mappings = [
+        {
+            prefix: `${manifest.frontend.source}/`,
+            root: frontendRoot,
+            owner: 'frontend',
+            destination: expectedFrontend
+        },
+        {
+            prefix: `${manifest.migrations.source}/`,
+            root: frontendRoot,
+            owner: 'frontend',
+            destination:
+                `aibit-integration/${name}/migrations`
+        },
+        {
+            prefix: `${manifest.integration.templates}/`,
+            root: frontendRoot,
+            owner: 'frontend',
+            destination:
+                `aibit-integration/${name}/templates`
+        }
+    ];
+
+    if (backendIsSource) {
+
+        mappings.push({
+            prefix: `${manifest.backend.source}/`,
+            root: backendRoot,
+            owner: 'backend',
+            destination: expectedBackend
+        });
+    }
+
+    const files = [];
+    const seen = new Set();
+
+    for (const file of moduleData.inventory.files) {
+
+        const mapping = mappings.find(item =>
+            file.path.startsWith(item.prefix)
+        );
+
+        if (!mapping) {
+            continue;
+        }
+
+        const relativeDestination =
+            `${mapping.destination}/` +
+            file.path.slice(mapping.prefix.length);
+
+        const destination = safeDestination(
+            mapping.root,
+            relativeDestination
+        );
+
+        const normalized =
+            destination.toLowerCase();
+
+        if (seen.has(normalized)) {
+
+            throw new Error(
+                `Duplicate destination: ${destination}`
+            );
+        }
+
+        seen.add(normalized);
+
+        if (pathExists(destination)) {
+
+            conflicts.push(destination);
+        }
+
+        files.push({
+            source: file.path,
+            destination,
+            owner: mapping.owner,
+            relativeDestination,
+            sha256: file.sha256
+        });
+    }
+
+    if (!files.some(
+        file => file.source ===
+            `${manifest.frontend.source}/index.js`
+    )) {
+        throw new Error(
+            'Missing installable frontend entry point'
+        );
+    }
+
+    if (
+        backendIsSource &&
+        !files.some(
+            file => file.source ===
+                `${manifest.backend.source}/index.js`
+        )
+    ) {
+        throw new Error(
+            'Missing installable backend entry point'
+        );
+    }
+
+    // Installation roots must not overlap.
+
+    for (let i = 0; i < directories.length; i++) {
+
+        for (
+            let j = i + 1;
+            j < directories.length;
+            j++
+        ) {
+
+            const first =
+                directories[i].toLowerCase();
+
+            const second =
+                directories[j].toLowerCase();
+
+            if (
+                first === second ||
+                first.startsWith(second + path.sep) ||
+                second.startsWith(first + path.sep)
+            ) {
+                throw new Error(
+                    'Overlapping module destinations'
+                );
+            }
+        }
+    }
+
+    return {
+        module: name,
+        version: manifest.version,
+
+        frontendDir,
+        backendDir,
+        integrationDir,
+        directories,
+        files,
+
+        conflicts: [...new Set(conflicts)]
+    };
+}
+function installSource(moduleData, project) {
+
+    // Recalculate the plan before making changes
+    const plan = createSourcePlan(
+        moduleData,
+        project
+    );
+
+    if (plan.conflicts.length > 0) {
+        throw new Error(
+            'Installation would overwrite existing files:\n' +
+            plan.conflicts.join('\n')
+        );
+    }
+
+    const createdDirectories = [];
+
+    try {
+
+        // Reserve new module directories exclusively
+        for (const directory of plan.directories) {
+
+            fs.mkdirSync(path.dirname(directory), {
+                recursive: true
+            });
+
+            fs.mkdirSync(directory);
+
+            createdDirectories.push(directory);
+        }
+
+        for (const file of plan.files) {
+
+            const source = resolveSafePath(
+                moduleData.directory,
+                file.source
+            );
+
+            if (
+                hashFile(source) !== file.sha256
+            ) {
+                throw new Error(
+                    `Source integrity mismatch: ${file.source}`
+                );
+            }
+
+            fs.mkdirSync(
+                path.dirname(file.destination),
+                { recursive: true }
+            );
+
+            fs.copyFileSync(
+                source,
+                file.destination,
+                fs.constants.COPYFILE_EXCL
+            );
+
+            if (
+                hashFile(file.destination) !==
+                file.sha256
+            ) {
+                throw new Error(
+                    `Installed file verification failed`
+                );
+            }
+        }
+
+        const record = writeInstallationRecord(
+            plan.integrationDir,
+            moduleData,
+            project,
+            plan.files
+        );
+
+        return {
+            plan,
+            record
+        };
+
+    } catch (error) {
+
+        // Remove only module directories created
+        // by this installation attempt.
+        for (const directory of
+            createdDirectories.reverse()
+        ) {
+            fs.rmSync(directory, {
+                recursive: true,
+                force: true
+            });
+        }
+
+        throw error;
+    }
+}
+
+module.exports = {
+    createSourcePlan,
+    installSource
+};

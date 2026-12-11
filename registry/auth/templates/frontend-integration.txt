@@ -1,0 +1,24 @@
+import { Login, Register } from './modules/auth';
+
+const authConfig = {
+    apiUrl: 'http://localhost:5000/auth',
+    signupEnabled: true,
+    loginPath: '/login',
+    signupPath: '/register',
+    logoUrl: '',
+    backgroundUrl: ''
+};
+
+// Add these routes to your existing React Router:
+
+<Route
+    path="/login"
+    element={<Login {...authConfig} />}
+/>
+
+{authConfig.signupEnabled && (
+    <Route
+        path="/register"
+        element={<Register {...authConfig} />}
+    />
+)}
