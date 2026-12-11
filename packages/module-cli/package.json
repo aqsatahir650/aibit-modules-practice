@@ -3,9 +3,10 @@
   "version": "1.2.0",
   "description": "AiBit common interactive module installer",
   "type": "commonjs",
-  "bin": {
-    "aibit-practice": "bin/cli.js"
-  },
+"bin": {
+    "aibit-practice": "bin/cli.js",
+    "aibit-hybrid": "bin/hybrid.js"
+},
   "files": [
     "bin",
     "src",

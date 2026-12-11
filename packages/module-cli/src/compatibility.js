@@ -143,7 +143,6 @@ function checkDependency(
     requiredRange,
     { required = true } = {}
 ) {
-
     if (!semver.validRange(requiredRange)) {
         throw new Error(
             `Invalid version range: ${requiredRange}`
@@ -163,70 +162,99 @@ function checkDependency(
         installedVersion
     };
 
-    if (!declaredVersion) {
+    // Dependency exists only transitively
+    if (!declaredVersion && installedVersion) {
+        const compatible =
+            semver.valid(installedVersion) &&
+            semver.satisfies(
+                installedVersion,
+                requiredRange
+            );
 
+        return {
+            ...result,
+            status: compatible
+                ? 'transitive'
+                : required ? 'missing' : 'optional',
+            suggestedVersion: compatible
+                ? installedVersion
+                : requiredRange,
+            message: compatible
+                ? `${name}@${installedVersion} can be reused as a direct dependency`
+                : `${name} requires a compatible direct dependency`
+        };
+    }
+
+    // Dependency is completely missing
+    if (!declaredVersion) {
         return {
             ...result,
             status: required ? 'missing' : 'optional',
-            message: `${name} is not declared in package.json`
+            suggestedVersion: requiredRange,
+            message: `${name} is not directly installed`
         };
     }
 
+    // Local, Git or workspace dependency specifications
     if (!semver.validRange(declaredVersion)) {
-
         return {
             ...result,
             status: 'unknown',
-            message: `Unsupported dependency specification: ${declaredVersion}`
+            message: `Manual verification required for ${name}`
         };
     }
 
-    if (
-        !semver.subset(
+    // Declared but not installed
+    if (!installedVersion) {
+        const overlaps = semver.intersects(
             declaredVersion,
             requiredRange
-        )
-    ) {
+        );
 
         return {
             ...result,
-            status: 'incompatible',
-            message: `${name} declared range is not fully supported`
+            status: overlaps
+                ? 'not-installed'
+                : 'incompatible',
+            message: overlaps
+                ? `Run npm install for ${name}, then check again`
+                : `${name} has no compatible declared version`
         };
     }
 
-    if (!installedVersion) {
-
-        return {
-            ...result,
-            status: 'not-installed',
-            message: `Run npm install to install ${name}`
-        };
-    }
-
-    if (
-        !semver.valid(installedVersion) ||
-        !semver.satisfies(
+    // Validate the actually installed version
+    const validInstalled =
+        semver.valid(installedVersion) &&
+        semver.satisfies(
             installedVersion,
             declaredVersion
-        ) ||
-        !semver.satisfies(
+        ) &&
+        semver.satisfies(
             installedVersion,
             requiredRange
-        )
-    ) {
+        );
+
+    if (validInstalled) {
+        const fullySupported = semver.subset(
+            declaredVersion,
+            requiredRange
+        );
 
         return {
             ...result,
-            status: 'incompatible',
-            message: `${name}@${installedVersion} is incompatible`
+            status: fullySupported
+                ? 'compatible'
+                : 'compatible-warning',
+            message: fullySupported
+                ? `${name}@${installedVersion} is compatible`
+                : `${name}@${installedVersion} works, but future versions in the declared range may require verification`
         };
     }
 
     return {
         ...result,
-        status: 'compatible',
-        message: `${name}@${installedVersion} is compatible`
+        status: 'incompatible',
+        message: `${name}@${installedVersion} requires a compatible module variant or reviewed dependency change`
     };
 }
 
@@ -364,6 +392,7 @@ function checkModuleCompatibility(
         'incompatible',
         'unknown',
         'missing',
+        'transitive',
         'not-installed'
     ];
 
@@ -384,9 +413,10 @@ function checkModuleCompatibility(
     ];
 
     const missingDependencies =
-        frontendDependencies.filter(
-            check => check.status === 'missing'
-        );
+    frontendDependencies.filter(
+        check =>
+            ['missing', 'transitive'].includes(check.status)
+    );
 
     return {
 

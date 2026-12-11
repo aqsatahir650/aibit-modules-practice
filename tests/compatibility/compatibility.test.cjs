@@ -119,7 +119,7 @@ test('rejects unsupported dependency specifications', () => {
     assert.equal(result.status, 'unknown');
 });
 
-test('rejects overly broad dependency ranges', () => {
+test('accepts compatible installed versions with a broad range', () => {
 
     const result = checkDependency({
         name: 'react',
@@ -127,7 +127,42 @@ test('rejects overly broad dependency ranges', () => {
         installedVersion: '19.0.0'
     }, reactRange);
 
-    assert.equal(result.status, 'incompatible');
+    assert.equal(
+        result.status,
+        'compatible-warning'
+    );
+});
+
+test('reuses compatible transitive dependencies', () => {
+
+    const result = checkDependency({
+        name: 'axios',
+        declaredVersion: null,
+        installedVersion: '1.22.0'
+    }, '^1.21.1');
+
+    assert.equal(result.status, 'transitive');
+
+    assert.equal(
+        result.suggestedVersion,
+        '1.22.0'
+    );
+});
+
+test('proposes a compatible direct dependency when needed', () => {
+
+    const result = checkDependency({
+        name: 'axios',
+        declaredVersion: null,
+        installedVersion: '0.27.0'
+    }, '^1.21.1');
+
+    assert.equal(result.status, 'missing');
+
+    assert.equal(
+        result.suggestedVersion,
+        '^1.21.1'
+    );
 });
 
 test('accepts exact compatible versions', () => {

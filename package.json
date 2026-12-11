@@ -5,11 +5,12 @@
   "workspaces": [
     "packages/*"
   ],
-  "scripts": {
+"scripts": {
     "registry:validate": "node scripts/validate-registry.cjs",
     "registry:build": "node scripts/build-registry.cjs",
     "test:registry": "npm run registry:build && node --test tests/installation/source-registry.test.cjs",
     "test:compatibility": "node --test tests/compatibility/compatibility.test.cjs",
-    "test:hybrid": "npm run test:registry && npm run test:compatibility"
-  }
+    "test:installer": "npm run registry:build && node --test tests/installation/source-installer.test.cjs",
+    "test:hybrid": "npm run registry:build && node --test tests/installation/source-registry.test.cjs tests/compatibility/compatibility.test.cjs tests/installation/source-installer.test.cjs"
+}
 }
