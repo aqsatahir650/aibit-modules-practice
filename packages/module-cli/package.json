@@ -5,7 +5,8 @@
   "type": "commonjs",
 "bin": {
     "aibit-practice": "bin/cli.js",
-    "aibit-hybrid": "bin/hybrid.js"
+    "aibit-hybrid": "bin/hybrid.js",
+    "aibit": "bin/manage.js"
 },
   "files": [
     "bin",
