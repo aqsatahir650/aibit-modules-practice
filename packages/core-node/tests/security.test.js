@@ -12,7 +12,15 @@ import {
 
     requireAuthentication,
 
-    requirePermission
+    requirePermission,
+
+    createCsrfProtection,
+
+    createAuthRateLimiter,
+
+    configureTrustedProxy,
+
+    MySQLSessionStore
 
 } from '../src/index.js';
 
@@ -91,6 +99,14 @@ function response() {
             this.body = body;
 
             return this;
+        },
+
+        setHeader() {
+            return this;
+        },
+
+        cookie() {
+            return this;
         }
     };
 }
@@ -160,4 +176,203 @@ test('accepts authorized requests', () => {
     );
 
     assert.equal(accepted, true);
+});
+
+test('rejects state-changing requests without CSRF token', () => {
+
+    const middleware = createCsrfProtection();
+
+    const req = {
+        method: 'POST',
+        session: {},
+        get() {
+            return undefined;
+        },
+        body: {}
+    };
+
+    const res = response();
+
+    middleware(
+        req,
+        res,
+        () => assert.fail('CSRF should block')
+    );
+
+    assert.equal(res.statusCode, 403);
+});
+
+test('allows safe methods while issuing CSRF token', () => {
+
+    const middleware = createCsrfProtection();
+
+    const req = {
+        method: 'GET',
+        session: {},
+        get() {
+            return undefined;
+        }
+    };
+
+    const res = response();
+    let nextCalled = false;
+
+    middleware(req, res, () => {
+        nextCalled = true;
+    });
+
+    assert.equal(nextCalled, true);
+    assert.ok(req.session.csrfToken);
+});
+
+test('rate limits repeated authentication attempts', () => {
+
+    const limiter = createAuthRateLimiter({
+        windowMs: 60_000,
+        max: 2
+    });
+
+    const req = {
+        headers: {},
+        ip: '203.0.113.10'
+    };
+
+    const first = response();
+    const second = response();
+    const third = response();
+
+    let passed = 0;
+
+    limiter(req, first, () => {
+        passed += 1;
+    });
+
+    limiter(req, second, () => {
+        passed += 1;
+    });
+
+    limiter(req, third, () => {
+        passed += 1;
+    });
+
+    assert.equal(passed, 2);
+    assert.equal(third.statusCode, 429);
+});
+
+test('configures trusted proxy in production', () => {
+
+    const values = {};
+
+    const app = {
+        set(key, value) {
+            values[key] = value;
+        }
+    };
+
+    const result = configureTrustedProxy(app, {
+        production: true,
+        trustProxy: '1'
+    });
+
+    assert.equal(values['trust proxy'], 1);
+    assert.equal(result.enabled, true);
+});
+
+test('MySQL session store set/get/destroy lifecycle', async () => {
+
+    const rows = new Map();
+
+    const database = {
+        query(sql, params, callback) {
+
+            if (sql.includes('INSERT INTO')) {
+
+                rows.set(params[0], {
+                    session_data: params[1],
+                    expires_at: params[2]
+                });
+
+                return callback(null);
+            }
+
+            if (sql.includes('SELECT session_data')) {
+
+                const row = rows.get(params[0]);
+
+                if (
+                    !row ||
+                    row.expires_at <= params[1]
+                ) {
+                    return callback(null, []);
+                }
+
+                return callback(null, [row]);
+            }
+
+            if (sql.includes('DELETE FROM aibit_sessions')) {
+
+                if (sql.includes('expires_at')) {
+
+                    for (const [id, row] of rows) {
+                        if (
+                            row.expires_at <=
+                            params[0]
+                        ) {
+                            rows.delete(id);
+                        }
+                    }
+
+                    return callback(null);
+                }
+
+                rows.delete(params[0]);
+                return callback(null);
+            }
+
+            return callback(null, []);
+        }
+    };
+
+    const store = new MySQLSessionStore(database);
+
+    await new Promise((resolve, reject) => {
+        store.set(
+            'abc',
+            {
+                cookie: {
+                    expires: new Date(
+                        Date.now() + 60_000
+                    )
+                },
+                userId: '1'
+            },
+            error => error ? reject(error) : resolve()
+        );
+    });
+
+    const loaded = await new Promise(
+        (resolve, reject) => {
+            store.get('abc', (error, data) =>
+                error ? reject(error) : resolve(data)
+            );
+        }
+    );
+
+    assert.equal(loaded.userId, '1');
+
+    await new Promise((resolve, reject) => {
+        store.destroy('abc', error =>
+            error ? reject(error) : resolve()
+        );
+    });
+
+    const missing = await new Promise(
+        (resolve, reject) => {
+            store.get('abc', (error, data) =>
+                error ? reject(error) : resolve(data)
+            );
+        }
+    );
+
+    assert.equal(missing, null);
 });

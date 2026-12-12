@@ -1,25 +1,79 @@
-# AiBit Authentication Module
+# AiBit Full-Stack Authentication
 
-## Requirements
+## Frontend
 
-- Node.js
-- Express 4
-- React 18
-- Callback-compatible MySQL connection
+Editable frontend source is installed in:
 
-## Integration
+    src/modules/auth/
 
-1. Review auth.config.json.
-2. Configure the existing database connection.
-3. Review and apply migration.sql if required.
-4. Add the backend authentication router.
-5. Import the frontend components and CSS.
-6. Configure frontend routes.
-7. Configure API URL and branding.
-8. Start the frontend and backend.
-9. Test login and optional signup.
+Wrap the application with `AiBitProvider` from
+`@aqsatahir650/practice-core-react`.
 
-Do not overwrite existing database tables without review.
+## Backend
 
-Additional session management and security controls
-are required before production deployment.
+Editable backend source is installed relative
+to the backend project root:
+
+    modules/auth/
+
+Use `mountAuthModule(app, { database })` to attach
+sessions, identity middleware and `/auth` routes.
+
+## Dependencies
+
+The CLI installs missing compatible dependencies
+for both frontend and backend.
+
+Legacy `practice-auth-react` and `practice-auth-node`
+packages are not required for this installation.
+
+## Database
+
+Reuse the client application's existing compatible
+MySQL connection.
+
+Review migrations under `aibit-integration/auth/migrations`
+and apply them with:
+
+    aibit migrate auth
+
+Database migrations are never executed automatically.
+
+## Security
+
+- Passwords are hashed with bcrypt
+- Sessions are stored in MySQL
+- CSRF tokens protect state-changing requests
+- Authentication endpoints are rate limited
+- Public registration assigns only the customer role
+
+## Production reverse proxy
+
+Terminate HTTPS at the reverse proxy and forward:
+
+- `X-Forwarded-For`
+- `X-Forwarded-Proto`
+- `Host`
+
+Set `TRUST_PROXY` when the application sits behind
+one or more trusted proxies.
+
+## Customization
+
+Modify installed frontend and backend files for
+client-specific requirements.
+
+Commit customized source and migrations to the
+client repository.
+
+Do not modify dependencies inside `node_modules`.
+
+## Updates
+
+Original installed source is recorded in
+`aibit-integration/auth/baseline/`.
+
+Do not manually edit baseline files.
+
+Use `aibit update auth --dry-run` before applying
+customization-safe updates.

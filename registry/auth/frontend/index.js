@@ -4,6 +4,11 @@ export { default as Login }
 export { default as Register }
     from './components/Register.jsx';
 
+export {
+    default as ProtectedRoute,
+    PermissionGate
+} from './components/ProtectedRoute.jsx';
+
 export { useAuth }
     from './hooks/useAuth.js';
 

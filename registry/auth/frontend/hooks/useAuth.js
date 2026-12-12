@@ -94,13 +94,32 @@ export function useAuth(apiUrl) {
         );
     }
 
+    function logout() {
+        return execute(
+            () => api.logout(),
+            'Logged out successfully',
+            'Unable to complete logout'
+        );
+    }
+
+    function loadSession() {
+        return execute(
+            () => api.me(),
+            'Session restored',
+            'Unable to restore session'
+        );
+    }
+
     return {
         loading,
         message,
         status,
         login,
         register,
+        logout,
+        loadSession,
         clearMessage,
-        showError
+        showError,
+        api
     };
 }

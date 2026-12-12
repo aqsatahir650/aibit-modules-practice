@@ -8,6 +8,7 @@ export const defaultAuthConfig = {
 
     loginPath: '/login',
     signupPath: '/register',
+    redirectAfterLogin: '/',
 
     labels: {
         loginTitle: 'Login Page',
@@ -30,7 +31,8 @@ export const defaultAuthConfig = {
         mutedText: '#d1d5db',
         radius: '12px',
         inputRadius: '24px',
-        fontFamily: 'Arial, Helvetica, sans-serif'    }
+        fontFamily: 'Arial, Helvetica, sans-serif'
+    }
 };
 
 export function resolveAuthConfig(overrides = {}) {

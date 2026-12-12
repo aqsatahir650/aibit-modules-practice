@@ -46,7 +46,7 @@ test('loads the source registry', () => {
 
     const registry = loadRegistry(REGISTRY_DIR);
 
-    assert.equal(registry.version, '2.2.0');
+    assert.equal(registry.version, '2.3.0');
 });
 
 test('discovers authentication dynamically', () => {
@@ -69,29 +69,35 @@ test('excludes unfinished booking module', () => {
     );
 });
 
-test('rejects preview installation by default', () => {
+test('loads authentication without preview flag', () => {
 
     const registry = loadRegistry(REGISTRY_DIR);
 
-    assert.throws(
-        () => loadModule(registry, 'auth'),
-        /not ready/
-    );
-});
-
-test('loads and verifies authentication preview', () => {
-
-    const registry = loadRegistry(REGISTRY_DIR);
-
-    const result = loadModule(registry, 'auth', {
-        allowPreview: true
-    });
+    const result = loadModule(registry, 'auth');
 
     assert.equal(result.manifest.name, 'auth');
 
-    assert.equal(result.manifest.version, '2.2.0');
+    assert.equal(result.manifest.version, '2.3.0');
 
-    assert.equal(result.inventory.files.length, 20);
+    assert.equal(result.inventory.files.length, 22);
+});
+
+test('rejects preview modules when preview is disabled', () => {
+
+    const registry = loadRegistry(REGISTRY_DIR);
+
+    const previewRegistry = {
+        ...registry,
+        modules: registry.modules.map(module => ({
+            ...module,
+            status: 'preview'
+        }))
+    };
+
+    assert.throws(
+        () => loadModule(previewRegistry, 'auth'),
+        /not ready/
+    );
 });
 
 test('rejects unavailable modules', () => {

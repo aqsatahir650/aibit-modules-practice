@@ -1,41 +1,30 @@
-# AiBit Module Registry
+# @aqsatahir650/practice-module-registry
 
 Versioned source registry for the AiBit hybrid module system.
 
-## Architecture
+## Contents
 
-Frontend modules are distributed as editable source files.
+- Authentication module `2.3.0` (preview)
+- Booking module remains development-only and is excluded from distributable builds
 
-Backend functionality is distributed through versioned npm packages.
-
-## Registry contents
-
-Each distributable module includes:
+Each module includes:
 
 - Module manifest
-- Editable frontend source
-- Styling and configuration
+- Editable frontend and backend source
 - Database migrations
 - Integration templates
 - SHA-256 file inventory
 
 ## Development
 
-Run from the repository root:
+```bash
+npm run registry:validate
+npm run registry:build
+```
 
-    npm run registry:validate
-    npm run registry:build
+Canonical sources live in the repository `registry/` directory.
+Generated package contents are written to `packages/module-registry/registry`.
 
-The generated registry is located in:
+## License
 
-    packages/module-registry/registry
-
-Do not modify generated files directly.
-
-Canonical module sources are maintained in the root registry directory.
-
-## Release status
-
-This package is currently under development.
-
-It is not approved for production distribution.
+MIT

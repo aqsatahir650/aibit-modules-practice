@@ -14,6 +14,15 @@ import {
     createAuthRouter
 } from './auth.routes.js';
 
+import {
+    createSessionMiddleware,
+    createIdentityMiddleware,
+    MySQLSessionStore,
+    configureTrustedProxy,
+    requireAuthentication,
+    requirePermission
+} from '@aqsatahir650/practice-core-node';
+
 export function createAuthModule({
     database,
     features = {}
@@ -39,5 +48,56 @@ export function createAuthModule({
         repository,
         service,
         controller
+    };
+}
+
+export function mountAuthModule(app, {
+    database,
+    features = {},
+    sessionSecret = process.env.SESSION_SECRET,
+    production =
+        process.env.NODE_ENV === 'production',
+    routePrefix = '/auth'
+} = {}) {
+
+    if (!app || typeof app.use !== 'function') {
+        throw new Error(
+            'An Express application is required'
+        );
+    }
+
+    configureTrustedProxy(app, { production });
+
+    const authModule = createAuthModule({
+        database,
+        features
+    });
+
+    const sessionStore =
+        new MySQLSessionStore(database);
+
+    sessionStore.startExpirationCleanup();
+
+    app.use(
+        createSessionMiddleware({
+            secret: sessionSecret,
+            store: sessionStore,
+            production
+        })
+    );
+
+    app.use(
+        createIdentityMiddleware({
+            loadUser: authModule.repository.findUserById
+        })
+    );
+
+    app.use(routePrefix, authModule.router);
+
+    return {
+        ...authModule,
+        sessionStore,
+        requireAuthentication,
+        requirePermission
     };
 }

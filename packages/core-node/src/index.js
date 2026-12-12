@@ -125,6 +125,7 @@ export {
     createSessionMiddleware,
     establishSession,
     destroySession,
+    invalidateUserSessions,
     createIdentityMiddleware
 } from './session.js';
 
@@ -132,3 +133,19 @@ export {
     requireAuthentication,
     requirePermission
 } from './authorization.js';
+
+export {
+    createCsrfToken,
+    ensureCsrfToken,
+    setCsrfCookie,
+    createCsrfProtection
+} from './csrf.js';
+
+export {
+    createRateLimiter,
+    createAuthRateLimiter
+} from './rate-limit.js';
+
+export {
+    configureTrustedProxy
+} from './proxy.js';

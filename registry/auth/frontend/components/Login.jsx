@@ -38,7 +38,17 @@ export default function Login({
         });
 
         if (result.success) {
+
             onSuccess?.(result.data);
+
+            if (
+                !onSuccess &&
+                config.redirectAfterLogin
+            ) {
+                window.location.assign(
+                    config.redirectAfterLogin
+                );
+            }
         }
     }
 

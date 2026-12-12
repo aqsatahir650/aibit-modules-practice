@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "auth",
   "title": "Authentication",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Reusable editable full-stack authentication module",
   "distribution": "hybrid",
   "features": {
@@ -24,6 +24,27 @@
         "secret": true,
         "generate": "random-hex",
         "bytes": 32
+      },
+      "DB_HOST": {
+        "required": true,
+        "secret": false,
+        "detect": ["DB_HOST", "MYSQL_HOST"]
+      },
+      "DB_USER": {
+        "required": true,
+        "secret": false,
+        "detect": ["DB_USER", "MYSQL_USER"]
+      },
+      "DB_PASSWORD": {
+        "required": true,
+        "secret": true,
+        "detect": ["DB_PASSWORD", "MYSQL_PASSWORD"],
+        "generate": false
+      },
+      "DB_NAME": {
+        "required": true,
+        "secret": false,
+        "detect": ["DB_NAME", "MYSQL_DATABASE", "MYSQL_DB"]
       }
     }
   },
@@ -55,7 +76,8 @@
     "source": "frontend",
     "destination": "src/modules/auth",
     "dependencies": {
-      "axios": "^1.21.1"
+      "axios": "^1.21.1",
+      "@aqsatahir650/practice-core-react": "1.0.0"
     }
   },
   "styling": {
@@ -76,6 +98,10 @@
     "file": "frontend/config/auth.config.js"
   },
   "integration": {
-    "templates": "templates"
+    "templates": "templates",
+    "adapters": [
+      "vite-react",
+      "express-mysql"
+    ]
   }
 }

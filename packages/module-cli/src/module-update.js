@@ -1,0 +1,715 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const semver = require('semver');
+
+const {
+    resolveSafePath,
+    hashFile,
+    loadModule
+} = require('./source-registry');
+
+const {
+    threeWayMergeFiles,
+    hashBuffer
+} = require('./source-merge');
+
+function readInstallationRecord(project, moduleName) {
+
+    const frontendRoot = fs.realpathSync(
+        project.frontendDir ||
+        project.frontend.directory
+    );
+
+    const recordFile = path.join(
+        frontendRoot,
+        'aibit-integration',
+        moduleName,
+        'installation.json'
+    );
+
+    if (!fs.existsSync(recordFile)) {
+        throw new Error(
+            `Module is not installed: ${moduleName}`
+        );
+    }
+
+    const record = JSON.parse(
+        fs.readFileSync(recordFile, 'utf8')
+    );
+
+    if (![1, 2].includes(record.schemaVersion)) {
+        throw new Error(
+            `Unsupported installation record schema: ${record.schemaVersion}`
+        );
+    }
+
+    if (record.module !== moduleName) {
+        throw new Error(
+            'Installation record module mismatch'
+        );
+    }
+
+    return {
+        record,
+        recordFile,
+        integrationDir: path.dirname(recordFile),
+        frontendRoot,
+        backendRoot: fs.realpathSync(
+            project.backendDir ||
+            project.backend.directory
+        )
+    };
+}
+
+function resolveInstalledPath(context, file) {
+
+    const owner = file.owner || 'frontend';
+    const root = owner === 'backend'
+        ? context.backendRoot
+        : context.frontendRoot;
+
+    return path.join(
+        root,
+        ...file.destination.split('/')
+    );
+}
+
+function createBackup(context, moduleName) {
+
+    const backupRoot = path.join(
+        context.integrationDir,
+        'backups',
+        `update-${Date.now()}`
+    );
+
+    fs.mkdirSync(backupRoot, { recursive: true });
+
+    fs.copyFileSync(
+        context.recordFile,
+        path.join(backupRoot, 'installation.json')
+    );
+
+    for (const file of context.record.files) {
+
+        const current = resolveInstalledPath(
+            context,
+            file
+        );
+
+        if (!fs.existsSync(current)) {
+            continue;
+        }
+
+        const target = path.join(
+            backupRoot,
+            'files',
+            file.owner || 'frontend',
+            ...file.destination.split('/')
+        );
+
+        fs.mkdirSync(path.dirname(target), {
+            recursive: true
+        });
+
+        fs.copyFileSync(current, target);
+    }
+
+    fs.writeFileSync(
+        path.join(backupRoot, 'backup.json'),
+        JSON.stringify({
+            module: moduleName,
+            createdAt: new Date().toISOString(),
+            version: context.record.version
+        }, null, 2) + '\n'
+    );
+
+    return backupRoot;
+}
+
+function planModuleUpdate(
+    registry,
+    moduleName,
+    project,
+    options = {}
+) {
+
+    const context = readInstallationRecord(
+        project,
+        moduleName
+    );
+
+    const moduleData = loadModule(
+        registry,
+        moduleName,
+        {
+            allowPreview: options.preview
+        }
+    );
+
+    if (
+        semver.lt(
+            moduleData.manifest.version,
+            context.record.version
+        )
+    ) {
+        throw new Error(
+            'Refusing to downgrade module version automatically'
+        );
+    }
+
+    if (
+        moduleData.manifest.version ===
+        context.record.version
+    ) {
+        return {
+            context,
+            moduleData,
+            current: true,
+            actions: [],
+            conflicts: []
+        };
+    }
+
+    const incomingBySource = new Map(
+        moduleData.inventory.files.map(file => [
+            file.path,
+            file
+        ])
+    );
+
+    const actions = [];
+    const conflicts = [];
+    const seen = new Set();
+
+    for (const file of context.record.files) {
+
+        seen.add(file.source);
+
+        const baseline = path.join(
+            context.integrationDir,
+            ...file.baseline.split('/')
+        );
+
+        if (!fs.existsSync(baseline)) {
+            conflicts.push({
+                type: 'missing-baseline',
+                source: file.source
+            });
+            continue;
+        }
+
+        if (hashFile(baseline) !== file.originalHash) {
+            conflicts.push({
+                type: 'baseline-integrity',
+                source: file.source
+            });
+            continue;
+        }
+
+        const current = resolveInstalledPath(
+            context,
+            file
+        );
+
+        const incoming = incomingBySource.get(
+            file.source
+        );
+
+        if (!incoming) {
+
+            if (
+                fs.existsSync(current) &&
+                hashFile(current) !== file.originalHash
+            ) {
+                conflicts.push({
+                    type: 'removed-but-customized',
+                    source: file.source
+                });
+            } else {
+                actions.push({
+                    type: 'remove',
+                    file
+                });
+            }
+
+            continue;
+        }
+
+        const incomingFile = resolveSafePath(
+            moduleData.directory,
+            incoming.path
+        );
+
+        const merge = threeWayMergeFiles({
+            baselineFile: baseline,
+            currentFile: current,
+            incomingFile
+        });
+
+        if (!merge.ok) {
+            conflicts.push({
+                type: 'merge-conflict',
+                source: file.source,
+                detail: merge.conflict
+            });
+            continue;
+        }
+
+        actions.push({
+            type: 'update',
+            file,
+            incoming,
+            buffer: merge.buffer,
+            strategy: merge.strategy
+        });
+    }
+
+    for (const [source, incoming] of incomingBySource) {
+
+        if (seen.has(source)) {
+            continue;
+        }
+
+        actions.push({
+            type: 'add',
+            incoming
+        });
+    }
+
+    return {
+        context,
+        moduleData,
+        current: false,
+        actions,
+        conflicts
+    };
+}
+
+function applyModuleUpdate(plan, { apply = false } = {}) {
+
+    if (plan.current) {
+        return {
+            ...plan,
+            applied: false,
+            backupDir: null
+        };
+    }
+
+    if (plan.conflicts.length > 0) {
+        return {
+            ...plan,
+            applied: false,
+            backupDir: null
+        };
+    }
+
+    if (!apply) {
+        return {
+            ...plan,
+            applied: false,
+            backupDir: null
+        };
+    }
+
+    const backupDir = createBackup(
+        plan.context,
+        plan.moduleData.manifest.name
+    );
+
+    try {
+
+        for (const action of plan.actions) {
+
+            if (action.type === 'remove') {
+
+                const target = resolveInstalledPath(
+                    plan.context,
+                    action.file
+                );
+
+                fs.rmSync(target, { force: true });
+                continue;
+            }
+
+            if (action.type === 'add') {
+
+                const owner =
+                    action.incoming.path.startsWith(
+                        'backend/'
+                    )
+                        ? 'backend'
+                        : 'frontend';
+
+                const relative =
+                    owner === 'backend'
+                        ? action.incoming.path.replace(
+                            /^backend\//,
+                            'modules/auth/'
+                        )
+                        : action.incoming.path.replace(
+                            /^frontend\//,
+                            'src/modules/auth/'
+                        );
+
+                const destination = path.join(
+                    owner === 'backend'
+                        ? plan.context.backendRoot
+                        : plan.context.frontendRoot,
+                    ...relative.split('/')
+                );
+
+                fs.mkdirSync(
+                    path.dirname(destination),
+                    { recursive: true }
+                );
+
+                fs.copyFileSync(
+                    resolveSafePath(
+                        plan.moduleData.directory,
+                        action.incoming.path
+                    ),
+                    destination,
+                    fs.constants.COPYFILE_EXCL
+                );
+
+                continue;
+            }
+
+            if (action.type === 'update') {
+
+                const destination =
+                    resolveInstalledPath(
+                        plan.context,
+                        action.file
+                    );
+
+                fs.mkdirSync(
+                    path.dirname(destination),
+                    { recursive: true }
+                );
+
+                fs.writeFileSync(
+                    destination,
+                    action.buffer
+                );
+            }
+        }
+
+        // Refresh baseline and installation record hashes.
+        const nextFiles = [];
+
+        for (const file of plan.moduleData.inventory.files) {
+
+            if (
+                !file.path.startsWith('frontend/') &&
+                !file.path.startsWith('backend/') &&
+                !file.path.startsWith('migrations/') &&
+                !file.path.startsWith('templates/')
+            ) {
+                continue;
+            }
+
+            let owner = 'frontend';
+            let destination;
+
+            if (file.path.startsWith('backend/')) {
+                owner = 'backend';
+                destination =
+                    'modules/auth/' +
+                    file.path.slice('backend/'.length);
+            } else if (
+                file.path.startsWith('frontend/')
+            ) {
+                destination =
+                    'src/modules/auth/' +
+                    file.path.slice('frontend/'.length);
+            } else if (
+                file.path.startsWith('migrations/')
+            ) {
+                destination =
+                    `aibit-integration/auth/migrations/` +
+                    file.path.slice('migrations/'.length);
+            } else {
+                destination =
+                    `aibit-integration/auth/templates/` +
+                    file.path.slice('templates/'.length);
+            }
+
+            const absolute = path.join(
+                owner === 'backend'
+                    ? plan.context.backendRoot
+                    : plan.context.frontendRoot,
+                ...destination.split('/')
+            );
+
+            const baseline = path.join(
+                plan.context.integrationDir,
+                'baseline',
+                ...file.path.split('/')
+            );
+
+            fs.mkdirSync(path.dirname(baseline), {
+                recursive: true
+            });
+
+            fs.copyFileSync(
+                resolveSafePath(
+                    plan.moduleData.directory,
+                    file.path
+                ),
+                baseline
+            );
+
+            nextFiles.push({
+                source: file.path,
+                owner,
+                destination,
+                baseline: `baseline/${file.path}`,
+                originalHash: hashFile(baseline)
+            });
+        }
+
+        const nextRecord = {
+            ...plan.context.record,
+            schemaVersion: 2,
+            version:
+                plan.moduleData.manifest.version,
+            registryVersion:
+                plan.moduleData.registryVersion,
+            updatedAt: new Date().toISOString(),
+            previousVersion:
+                plan.context.record.version,
+            lastBackup: path.relative(
+                plan.context.integrationDir,
+                backupDir
+            ).split(path.sep).join('/'),
+            files: nextFiles
+        };
+
+        fs.writeFileSync(
+            plan.context.recordFile,
+            JSON.stringify(nextRecord, null, 2) + '\n'
+        );
+
+        return {
+            ...plan,
+            applied: true,
+            backupDir,
+            record: nextRecord
+        };
+
+    } catch (error) {
+
+        error.backupDir = backupDir;
+        throw error;
+    }
+}
+
+function planRollback(project, moduleName) {
+
+    const context = readInstallationRecord(
+        project,
+        moduleName
+    );
+
+    if (!context.record.lastBackup) {
+        throw new Error(
+            'No update backup is available for rollback'
+        );
+    }
+
+    const backupDir = path.join(
+        context.integrationDir,
+        ...context.record.lastBackup.split('/')
+    );
+
+    if (!fs.existsSync(backupDir)) {
+        throw new Error(
+            'Rollback backup directory is missing'
+        );
+    }
+
+    const blockers = [];
+
+    for (const file of context.record.files) {
+
+        const current = resolveInstalledPath(
+            context,
+            file
+        );
+
+        if (!fs.existsSync(current)) {
+            continue;
+        }
+
+        // Detect post-update edits that rollback would destroy.
+        const relativeBackup = path.join(
+            backupDir,
+            'files',
+            file.owner || 'frontend',
+            ...file.destination.split('/')
+        );
+
+        if (
+            fs.existsSync(relativeBackup) &&
+            hashFile(current) !== file.originalHash &&
+            hashFile(current) !==
+                hashFile(relativeBackup)
+        ) {
+            // File changed after update relative to both
+            // current record hash expectations — compare to
+            // backup content vs current.
+        }
+    }
+
+    // Compare current files against the post-update record
+    // hashes; if diverged from record and from backup, block.
+    for (const file of context.record.files) {
+
+        const current = resolveInstalledPath(
+            context,
+            file
+        );
+
+        const backupFile = path.join(
+            backupDir,
+            'files',
+            file.owner || 'frontend',
+            ...file.destination.split('/')
+        );
+
+        if (!fs.existsSync(current)) {
+            continue;
+        }
+
+        const currentHash = hashFile(current);
+
+        if (currentHash !== file.originalHash) {
+
+            if (
+                fs.existsSync(backupFile) &&
+                currentHash !== hashFile(backupFile)
+            ) {
+                blockers.push({
+                    type: 'post-update-modification',
+                    source: file.source
+                });
+            }
+        }
+    }
+
+    return {
+        context,
+        backupDir,
+        blockers
+    };
+}
+
+function applyRollback(plan, { apply = false } = {}) {
+
+    if (plan.blockers.length > 0) {
+        return {
+            ...plan,
+            applied: false
+        };
+    }
+
+    if (!apply) {
+        return {
+            ...plan,
+            applied: false
+        };
+    }
+
+    const previousRecord = JSON.parse(
+        fs.readFileSync(
+            path.join(
+                plan.backupDir,
+                'installation.json'
+            ),
+            'utf8'
+        )
+    );
+
+    const backupFilesDir = path.join(
+        plan.backupDir,
+        'files'
+    );
+
+    function restoreTree(owner) {
+
+        const root = owner === 'backend'
+            ? plan.context.backendRoot
+            : plan.context.frontendRoot;
+
+        const sourceRoot = path.join(
+            backupFilesDir,
+            owner
+        );
+
+        if (!fs.existsSync(sourceRoot)) {
+            return;
+        }
+
+        function walk(current, relative = '') {
+
+            for (const entry of fs.readdirSync(
+                current,
+                { withFileTypes: true }
+            )) {
+
+                const next = path.join(
+                    current,
+                    entry.name
+                );
+
+                const rel = relative
+                    ? `${relative}/${entry.name}`
+                    : entry.name;
+
+                if (entry.isDirectory()) {
+                    walk(next, rel);
+                    continue;
+                }
+
+                const destination = path.join(
+                    root,
+                    ...rel.split('/')
+                );
+
+                fs.mkdirSync(
+                    path.dirname(destination),
+                    { recursive: true }
+                );
+
+                fs.copyFileSync(next, destination);
+            }
+        }
+
+        walk(sourceRoot);
+    }
+
+    restoreTree('frontend');
+    restoreTree('backend');
+
+    fs.writeFileSync(
+        plan.context.recordFile,
+        JSON.stringify(previousRecord, null, 2) + '\n'
+    );
+
+    return {
+        ...plan,
+        applied: true,
+        record: previousRecord,
+        note:
+            'Source files and installation metadata were restored. Database migrations are not rolled back.'
+    };
+}
+
+module.exports = {
+    readInstallationRecord,
+    planModuleUpdate,
+    applyModuleUpdate,
+    planRollback,
+    applyRollback
+};

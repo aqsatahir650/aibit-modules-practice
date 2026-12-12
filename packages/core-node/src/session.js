@@ -137,6 +137,70 @@ export async function destroySession(req) {
     });
 }
 
+export async function invalidateUserSessions(
+    store,
+    userId
+) {
+
+    if (
+        !store ||
+        typeof store.all !== 'function' ||
+        userId == null ||
+        String(userId).trim() === ''
+    ) {
+        throw new Error(
+            'Cannot invalidate user sessions'
+        );
+    }
+
+    const target = String(userId);
+
+    const sessions = await new Promise(
+        (resolve, reject) => {
+
+            store.all((error, result) => {
+
+                if (error) {
+                    reject(error);
+                } else {
+                    resolve(result || {});
+                }
+            });
+        }
+    );
+
+    const removals = [];
+
+    for (const [sessionId, data] of Object.entries(
+        sessions
+    )) {
+
+        if (String(data?.userId) === target) {
+
+            removals.push(
+                new Promise((resolve, reject) => {
+
+                    store.destroy(
+                        sessionId,
+                        error => {
+
+                            if (error) {
+                                reject(error);
+                            } else {
+                                resolve();
+                            }
+                        }
+                    );
+                })
+            );
+        }
+    }
+
+    await Promise.all(removals);
+
+    return removals.length;
+}
+
 export function createIdentityMiddleware({
     loadUser
 }) {

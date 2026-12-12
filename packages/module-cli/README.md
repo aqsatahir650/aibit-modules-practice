@@ -1,44 +1,51 @@
+# @aqsatahir650/practice-module-cli
 
-# AiBit Common Module CLI
+Common AiBit CLI for installing and maintaining hybrid modules.
 
-A reusable interactive installer for AiBit software modules.
+## Install authentication into a client project
 
-## List available modules
+```bash
+npx --package=@aqsatahir650/practice-module-cli@2.0.0 aibit setup auth --apply
+```
 
-npx @aqsatahir650/practice-module-cli@latest list
+Run the command from the root of a compatible React/Vite + Express/MySQL project.
+The CLI detects frontend and backend directories, retrieves the versioned registry,
+installs editable auth source, prepares environment values, and records lock metadata.
 
-## Select and install multiple modules
+## Commands
 
-npx @aqsatahir650/practice-module-cli@latest setup
+```bash
+aibit list
+aibit doctor
+aibit installed
+aibit init
+aibit setup auth
+aibit setup auth --apply
+aibit diff auth
+aibit outdated
+aibit update auth --dry-run
+aibit update auth --apply
+aibit rollback auth
+aibit migrate auth
+aibit migrate auth --apply
+```
 
-## Install a specific module
+## Registry options
 
-npx @aqsatahir650/practice-module-cli@latest setup auth
+```bash
+--registry-dir <directory>
+--registry-file <archive.tgz>
+--registry-version <x.y.z>
+--preview
+```
 
-npx @aqsatahir650/practice-module-cli@latest setup booking
+## Notes
 
-## Install multiple specific modules
+- Booking remains excluded while marked development.
+- Database migrations require explicit approval (`--apply`).
+- Updates use three-way merging against the installed baseline.
+- Rollback restores source and metadata, not database schema.
 
-npx @aqsatahir650/practice-module-cli@latest setup auth booking
+## License
 
-## Capabilities
-
-- Dynamic module selection
-- Interactive feature selection
-- Required feature protection
-- Automatic feature dependency resolution
-- Installed package detection
-- Grouped package installation
-- npm dependency resolution checks
-- Existing configuration preservation
-- Module integration instructions
-
-## Important
-
-Only selected modules are installed.
-
-Optional feature flags control runtime functionality,
-not the physical removal of individual feature source code.
-
-Host applications must provide their database connections,
-authentication, authorization and route integration.
+MIT

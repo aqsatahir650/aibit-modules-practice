@@ -7,13 +7,17 @@ import {
 
     establishSession,
 
-    destroySession
+    destroySession,
+
+    ensureCsrfToken,
+
+    setCsrfCookie
 
 } from '@aqsatahir650/practice-core-node';
 
 function handleError(error, res) {
 
-    if ([400, 401, 409].includes(error.status)) {
+    if ([400, 401, 403, 409, 429].includes(error.status)) {
         return res.status(error.status)
             .send(error.message);
     }
@@ -32,33 +36,55 @@ export function createAuthController(service) {
     function me(req, res) {
 
         if (!req.user?.id) {
-    
+
             return res.status(401).json({
                 message: 'Authentication required'
             });
         }
-    
+
+        const csrfToken = setCsrfCookie(
+            res,
+            ensureCsrfToken(req)
+        );
+
         return res.json({
-            user: req.user
+            user: req.user,
+            csrfToken
         });
     }
-    
+
+    function csrf(req, res) {
+
+        const csrfToken = setCsrfCookie(
+            res,
+            ensureCsrfToken(req)
+        );
+
+        return res.json({
+            csrfToken
+        });
+    }
+
     async function logout(req, res) {
-    
+
         try {
-    
+
             await destroySession(req);
-    
+
             res.clearCookie('aibit.sid', {
                 path: '/'
             });
-    
+
+            res.clearCookie('aibit.csrf', {
+                path: '/'
+            });
+
             return res.status(200).json({
                 message: 'Logged out successfully'
             });
-    
+
         } catch (error) {
-    
+
             return handleError(error, res);
         }
     }
@@ -93,32 +119,45 @@ export function createAuthController(service) {
 
         const validationError =
             validateLogin(req.body);
-    
+
         if (validationError) {
-    
+
             return res.status(400)
                 .send(validationError);
         }
-    
+
         try {
-    
+
             const user = await service.login({
-    
+
                 username: req.body.username,
-    
+
                 password: req.body.password
             });
-    
+
             await establishSession(
                 req,
                 user.id
             );
-    
-            return res.status(200)
-                .send('Login successful!');
-    
+
+            const csrfToken = setCsrfCookie(
+                res,
+                ensureCsrfToken(req)
+            );
+
+            return res.status(200).json({
+                message: 'Login successful!',
+                user: {
+                    id: user.id,
+                    username: user.username,
+                    role: user.role,
+                    permissions: user.permissions
+                },
+                csrfToken
+            });
+
         } catch (error) {
-    
+
             return handleError(error, res);
         }
     }
@@ -127,6 +166,7 @@ export function createAuthController(service) {
         signup,
         login,
         me,
-        logout
+        logout,
+        csrf
     };
 }

@@ -98,11 +98,21 @@ export function createAuthService(repository) {
             );
         }
 
+        const identity =
+            await repository.findUserById(
+                user.userId
+            );
+
         return {
 
             id: String(user.userId),
 
-            username: user.username
+            username: user.username,
+
+            role: identity?.role || 'customer',
+
+            permissions:
+                identity?.permissions || []
         };
     }
 

@@ -160,4 +160,128 @@ export class MySQLSessionStore extends session.Store {
             error => callback(error || null)
         );
     }
+
+    clear(callback = () => {}) {
+
+        this.database.query(
+
+            `DELETE FROM aibit_sessions`,
+
+            [],
+
+            error => callback(error || null)
+        );
+    }
+
+    length(callback) {
+
+        this.database.query(
+
+            `SELECT COUNT(*) AS total
+             FROM aibit_sessions
+             WHERE expires_at > ?`,
+
+            [Date.now()],
+
+            (error, rows) => {
+
+                if (error) {
+                    return callback(error);
+                }
+
+                callback(
+                    null,
+                    Number(rows?.[0]?.total || 0)
+                );
+            }
+        );
+    }
+
+    all(callback) {
+
+        this.database.query(
+
+            `SELECT session_id, session_data
+             FROM aibit_sessions
+             WHERE expires_at > ?`,
+
+            [Date.now()],
+
+            (error, rows) => {
+
+                if (error) {
+                    return callback(error);
+                }
+
+                const sessions = {};
+
+                try {
+
+                    for (const row of rows) {
+
+                        const data =
+                            typeof row.session_data ===
+                            'string'
+                                ? JSON.parse(
+                                    row.session_data
+                                )
+                                : row.session_data;
+
+                        sessions[row.session_id] =
+                            data;
+                    }
+
+                    callback(null, sessions);
+
+                } catch (parseError) {
+
+                    callback(parseError);
+                }
+            }
+        );
+    }
+
+    startExpirationCleanup(intervalMs = 15 * 60 * 1000) {
+
+        if (
+            !Number.isSafeInteger(intervalMs) ||
+            intervalMs < 60_000
+        ) {
+            throw new Error(
+                'Invalid session cleanup interval'
+            );
+        }
+
+        if (this._cleanupTimer) {
+            return this._cleanupTimer;
+        }
+
+        this._cleanupTimer = setInterval(() => {
+
+            this.clearExpired(error => {
+
+                if (error) {
+                    this.emit('error', error);
+                }
+            });
+
+        }, intervalMs);
+
+        if (
+            typeof this._cleanupTimer.unref ===
+            'function'
+        ) {
+            this._cleanupTimer.unref();
+        }
+
+        return this._cleanupTimer;
+    }
+
+    stopExpirationCleanup() {
+
+        if (this._cleanupTimer) {
+            clearInterval(this._cleanupTimer);
+            this._cleanupTimer = null;
+        }
+    }
 }

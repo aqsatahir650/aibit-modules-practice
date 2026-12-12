@@ -6,6 +6,9 @@ Editable frontend source is installed in:
 
     src/modules/auth/
 
+Wrap the application with `AiBitProvider` from
+`@aqsatahir650/practice-core-react`.
+
 ## Backend
 
 Editable backend source is installed relative
@@ -13,47 +16,64 @@ to the backend project root:
 
     modules/auth/
 
-Backend files include routes, controllers,
-services, repositories and validation.
+Use `mountAuthModule(app, { database })` to attach
+sessions, identity middleware and `/auth` routes.
 
 ## Dependencies
 
-The CLI automatically installs missing compatible
-dependencies for both frontend and backend.
+The CLI installs missing compatible dependencies
+for both frontend and backend.
 
-The legacy auth-react and auth-node packages
-are not required for this installation.
+Legacy `practice-auth-react` and `practice-auth-node`
+packages are not required for this installation.
 
 ## Database
 
 Reuse the client application's existing compatible
 MySQL connection.
 
-Review the provided SQL migration before applying it.
+Review migrations under `aibit-integration/auth/migrations`
+and apply them with:
 
-Database migrations are not executed automatically.
+    aibit migrate auth
+
+Database migrations are never executed automatically.
+
+## Security
+
+- Passwords are hashed with bcrypt
+- Sessions are stored in MySQL
+- CSRF tokens protect state-changing requests
+- Authentication endpoints are rate limited
+- Public registration assigns only the customer role
+
+## Production reverse proxy
+
+Terminate HTTPS at the reverse proxy and forward:
+
+- `X-Forwarded-For`
+- `X-Forwarded-Proto`
+- `Host`
+
+Set `TRUST_PROXY` when the application sits behind
+one or more trusted proxies.
 
 ## Customization
 
-Modify the installed frontend and backend files
-to meet client-specific requirements.
+Modify installed frontend and backend files for
+client-specific requirements.
 
-Commit customized source files and migrations
-to the client project's Git repository.
+Commit customized source and migrations to the
+client repository.
 
-Do not modify dependencies inside node_modules.
+Do not modify dependencies inside `node_modules`.
 
 ## Updates
 
 Original installed source is recorded in
-aibit-integration/auth/baseline/.
+`aibit-integration/auth/baseline/`.
 
 Do not manually edit baseline files.
 
-## Current limitations
-
-This preview supports registration and credential
-validation.
-
-Persistent sessions, authorization, rate limiting
-and automatic update merging are not yet implemented.
+Use `aibit update auth --dry-run` before applying
+customization-safe updates.

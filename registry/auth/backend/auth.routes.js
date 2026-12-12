@@ -1,5 +1,11 @@
 import express from 'express';
 
+import {
+    createAuthRateLimiter,
+    createCsrfProtection,
+    requireAuthentication
+} from '@aqsatahir650/practice-core-node';
+
 export function createAuthRouter(
     controller,
     features = {}
@@ -13,10 +19,24 @@ export function createAuthRouter(
         ...features
     };
 
+    const authLimiter = createAuthRateLimiter();
+    const csrfProtection = createCsrfProtection();
+
+    router.use(csrfProtection);
+
+    router.get('/csrf', controller.csrf);
+
+    router.get(
+        '/me',
+        requireAuthentication,
+        controller.me
+    );
+
     if (config.signup) {
 
         router.post(
             '/signup',
+            authLimiter,
             controller.signup
         );
     }
@@ -25,18 +45,16 @@ export function createAuthRouter(
 
         router.post(
             '/login',
+            authLimiter,
             controller.login
         );
     }
 
-    router.get(
-        '/me',
-        controller.me
-    );
-    
     router.post(
         '/logout',
+        requireAuthentication,
         controller.logout
     );
+
     return router;
 }
