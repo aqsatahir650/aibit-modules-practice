@@ -392,5 +392,7 @@ function installSource(moduleData, project) {
 
 module.exports = {
     createSourcePlan,
-    installSource
+    installSource,
+    safeDestination,
+    pathExists
 };

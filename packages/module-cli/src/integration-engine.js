@@ -516,6 +516,24 @@ function applyApplicationIntegration(
     const changes = [];
     const instructions = [...plan.instructions];
 
+    const serverPreflightSource = readTextFile(
+        plan.backend.serverFile
+    );
+    
+    const serverPreflight = ensureBackendMount(
+        serverPreflightSource
+    );
+    
+    if (serverPreflight.conflicts?.length) {
+    
+        return {
+            ...plan,
+            applied: false,
+            blockers: serverPreflight.conflicts,
+            instructions
+        };
+    }
+
     const appSource = readTextFile(plan.frontend.appFile);
     const appResult = ensureAuthRoutes(appSource);
 

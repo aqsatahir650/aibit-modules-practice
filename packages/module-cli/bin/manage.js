@@ -286,9 +286,9 @@ function createMysqlConnectionFromEnv(backendDir) {
     const backendRequire = createRequire(
         path.join(backendDir, 'package.json')
     );
-    
+
     let mysql;
-    
+
     try {
         mysql = backendRequire('mysql2');
     } catch {

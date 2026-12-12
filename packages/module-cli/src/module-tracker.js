@@ -99,8 +99,10 @@ function writeInstallationRecord(
             baseline:
                 `baseline/${file.source}`,
 
-            originalHash: file.sha256
-        });
+                originalHash: file.sha256,
+
+                installedHash: file.sha256        
+            });
     }
 
     const backend =
