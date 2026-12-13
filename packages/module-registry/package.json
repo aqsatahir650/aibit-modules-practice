@@ -1,6 +1,6 @@
 {
     "name": "@aqsatahir650/practice-module-registry",
-    "version": "2.3.0",
+    "version": "2.3.1",
     "description": "Versioned source registry for AiBit hybrid modules",
     "type": "commonjs",
     "scripts": {

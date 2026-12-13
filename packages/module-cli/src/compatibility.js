@@ -102,6 +102,9 @@ function detectProject({
             vite:
                 detectDependency(frontendDir, 'vite'),
 
+            next:
+                detectDependency(frontendDir, 'next'),
+
             reactRouterDom:
                 detectDependency(
                     frontendDir,
@@ -328,20 +331,86 @@ function checkModuleCompatibility(
         );
     }
 
-    if (
-        requirements.frameworks?.includes('vite')
+    if (Array.isArray(requirements.frameworks) &&
+        requirements.frameworks.length > 0
     ) {
 
+        const frameworkChecks = [];
+
+        if (requirements.frameworks.includes('vite')) {
+
+            frameworkChecks.push({
+                name: 'vite',
+                ok: Boolean(
+                    project.frontend.vite.declaredVersion
+                ),
+                message: 'Vite React frontend'
+            });
+        }
+
+        if (
+            requirements.frameworks.includes('nextjs') ||
+            requirements.frameworks.includes('next')
+        ) {
+
+            frameworkChecks.push({
+                name: 'nextjs',
+                ok: Boolean(
+                    project.frontend.next.declaredVersion
+                ),
+                message: 'Next.js frontend'
+            });
+        }
+
+        const matched = frameworkChecks.some(
+            item => item.ok
+        );
+
         checks.push({
-            name: 'vite',
+            name: 'frontend-framework',
+            status: matched
+                ? 'compatible'
+                : 'missing',
+            message: matched
+                ? `Compatible frontend framework detected (${
+                    frameworkChecks
+                        .filter(item => item.ok)
+                        .map(item => item.name)
+                        .join(', ')
+                })`
+                : `Requires one of: ${
+                    frameworkChecks
+                        .map(item => item.name)
+                        .join(', ')
+                }`
+        });
+    }
 
-            status:
-                project.frontend.vite.declaredVersion &&
-                project.frontend.vite.installedVersion
-                    ? 'compatible'
-                    : 'missing',
+    if (
+        Array.isArray(requirements.languages) &&
+        requirements.languages.length > 0
+    ) {
 
-            message: 'Vite frontend framework required'
+        const hasTypeScript = Boolean(
+            project.frontend.typescript.declaredVersion
+        );
+
+        const language = hasTypeScript
+            ? 'typescript'
+            : 'javascript';
+
+        const supported = requirements.languages
+            .map(item => String(item).toLowerCase())
+            .includes(language);
+
+        checks.push({
+            name: 'language',
+            status: supported
+                ? 'compatible'
+                : 'incompatible',
+            message: supported
+                ? `${language} is supported`
+                : `${language} is not listed in module language compatibility`
         });
     }
 
@@ -354,8 +423,12 @@ function checkModuleCompatibility(
             project.backend.mysql2
         ].some(
             driver =>
-                driver.declaredVersion &&
-                driver.installedVersion
+                driver.declaredVersion
+        );
+
+        const canInstallDriver = Boolean(
+            manifest.backend?.dependencies?.mysql2 ||
+            manifest.backend?.dependencies?.mysql
         );
 
         checks.push({
@@ -363,10 +436,15 @@ function checkModuleCompatibility(
 
             status: hasDriver
                 ? 'compatible'
-                : 'missing',
+                : canInstallDriver
+                    ? 'compatible-warning'
+                    : 'missing',
 
-            message:
-                'An installed MySQL driver is required'
+            message: hasDriver
+                ? 'MySQL driver is available'
+                : canInstallDriver
+                    ? 'MySQL driver will be installed from module backend dependencies'
+                    : 'An installed MySQL driver is required'
         });
     }
 

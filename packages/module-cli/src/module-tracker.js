@@ -10,7 +10,8 @@ function writeInstallationRecord(
     integrationDir,
     moduleData,
     project,
-    installedFiles
+    installedFiles,
+    { features = null } = {}
 ) {
 
     const manifest = moduleData.manifest;
@@ -166,6 +167,8 @@ function writeInstallationRecord(
         },
 
         backend,
+
+        features: features || null,
 
         files: records
     };

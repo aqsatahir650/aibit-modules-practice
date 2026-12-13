@@ -4,7 +4,7 @@ Versioned source registry for the AiBit hybrid module system.
 
 ## Contents
 
-- Authentication module `2.3.0` (preview)
+- Authentication module `2.3.1` (preview)
 - Booking module remains development-only and is excluded from distributable builds
 
 Each module includes:

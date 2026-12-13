@@ -193,7 +193,75 @@ test('rejects ambiguous backend detection', t => {
 
     assert.throws(
         () => detectProjectPaths(root),
-        /Cannot uniquely detect backend/
+        /Multiple supported backend|Cannot uniquely detect backend/
+    );
+});
+
+test('detects Next.js App Router client with Express server', t => {
+
+    const root = createFixture(t);
+
+    const frontend = createPackage(
+        root,
+        'client',
+        {
+            next: '16.0.0',
+            react: '^19.0.0',
+            'react-dom': '^19.0.0',
+            typescript: '^5.0.0'
+        }
+    );
+
+    fs.mkdirSync(
+        path.join(frontend, 'src', 'app'),
+        { recursive: true }
+    );
+
+    fs.writeFileSync(
+        path.join(frontend, 'src', 'app', 'layout.tsx'),
+        'export default function RootLayout({ children }) { return children; }\n'
+    );
+
+    fs.writeFileSync(
+        path.join(frontend, 'tsconfig.json'),
+        '{}\n'
+    );
+
+    const backend = createPackage(
+        root,
+        'server',
+        backendDependencies
+    );
+
+    const result = detectProjectPaths(root);
+
+    assert.equal(result.frontendDir, frontend);
+    assert.equal(result.backendDir, backend);
+    assert.equal(result.frontend.framework, 'nextjs');
+    assert.equal(result.frontend.nextRouter.router, 'app');
+    assert.equal(result.frontend.language, 'typescript');
+    assert.equal(result.backend.framework, 'express');
+});
+
+test('rejects unsupported Vue frontend', t => {
+
+    const root = createFixture(t);
+
+    createPackage(
+        root,
+        'client',
+        { vue: '^3.0.0' }
+    );
+
+    createPackage(
+        root,
+        'server',
+        backendDependencies
+    );
+
+    assert.throws(
+        () => detectProjectPaths(root),
+        /Unsupported frontend|No supported frontend/
     );
 });
 

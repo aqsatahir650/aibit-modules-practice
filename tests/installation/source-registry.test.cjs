@@ -46,7 +46,7 @@ test('loads the source registry', () => {
 
     const registry = loadRegistry(REGISTRY_DIR);
 
-    assert.equal(registry.version, '2.3.0');
+    assert.equal(registry.version, '2.3.1');
 });
 
 test('discovers authentication dynamically', () => {
@@ -77,7 +77,7 @@ test('loads authentication without preview flag', () => {
 
     assert.equal(result.manifest.name, 'auth');
 
-    assert.equal(result.manifest.version, '2.3.0');
+    assert.equal(result.manifest.version, '2.3.1');
 
     assert.equal(result.inventory.files.length, 22);
 });

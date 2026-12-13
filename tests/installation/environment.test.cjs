@@ -130,17 +130,31 @@ test('detects missing database configuration without inventing credentials', () 
 
     const directory = tempBackend();
 
-    const plan = planEnvironment(
-        manifest,
-        { backend: { directory } }
-    );
+    const previousHost = process.env.DB_HOST;
+    process.env.DB_HOST = 'shell-should-not-count';
 
-    const dbHost = plan.variables.find(
-        item => item.name === 'DB_HOST'
-    );
+    try {
 
-    assert.equal(dbHost.configured, false);
-    assert.equal(dbHost.needsInput, true);
+        const plan = planEnvironment(
+            manifest,
+            { backend: { directory } }
+        );
+
+        const dbHost = plan.variables.find(
+            item => item.name === 'DB_HOST'
+        );
+
+        assert.equal(dbHost.configured, false);
+        assert.equal(dbHost.needsInput, true);
+
+    } finally {
+
+        if (previousHost === undefined) {
+            delete process.env.DB_HOST;
+        } else {
+            process.env.DB_HOST = previousHost;
+        }
+    }
 
     fs.rmSync(directory, {
         recursive: true,

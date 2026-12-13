@@ -2,25 +2,41 @@
 
 Common AiBit CLI for installing and maintaining hybrid modules.
 
-## Install authentication into a client project
+## Interactive manager
+
+From a compatible React/Vite + Express/MySQL client project root:
 
 ```bash
-npx --package=@aqsatahir650/practice-module-cli@2.0.0 aibit setup auth --apply
+npx --yes --package=@aqsatahir650/practice-module-cli@2.0.1 aibit
 ```
 
-Run the command from the root of a compatible React/Vite + Express/MySQL project.
-The CLI detects frontend and backend directories, retrieves the versioned registry,
-installs editable auth source, prepares environment values, and records lock metadata.
+In an interactive terminal this detects the project, lists registry modules,
+supports searchable selection, optional feature selection, shows the install
+plan, asks for one confirmation, then installs and integrates.
 
-## Commands
+Non-interactive/CI environments print help and require explicit commands.
+
+## Common commands
 
 ```bash
 aibit list
 aibit doctor
 aibit installed
 aibit init
+
+# Preview a single-module install
 aibit setup auth
+
+# Apply a single-module install
 aibit setup auth --apply
+
+# Apply multiple modules in one planned batch
+aibit setup auth booking inventory --apply
+
+# Repair application wiring for an already installed module
+aibit integrate auth
+aibit integrate auth --apply
+
 aibit diff auth
 aibit outdated
 aibit update auth --dry-run
@@ -29,6 +45,16 @@ aibit rollback auth
 aibit migrate auth
 aibit migrate auth --apply
 ```
+
+## Feature selection
+
+Feature metadata comes from each module manifest.
+
+- Required security capabilities are always enabled.
+- Optional features are shown only when they are implemented and configurable.
+- For authentication, registration (`signup`) is optional and controls `/register`
+  routing plus `signupEnabled` in the installed auth config.
+- Selected features are stored in the module installation record.
 
 ## Registry options
 
@@ -39,12 +65,83 @@ aibit migrate auth --apply
 --preview
 ```
 
-## Notes
+Default registry package version: `2.3.1`.
 
-- Booking remains excluded while marked development.
-- Database migrations require explicit approval (`--apply`).
+Only `ready` modules are installable by default. Preview modules require
+`--preview` or an explicit interactive opt-in. Development/unavailable modules
+are not installable.
+
+## Supported client structures
+
+Automatic frontend integration supports:
+
+### Vite React (JavaScript and TypeScript)
+
+- Apps without React Router (path-based `/login` and `/register`)
+- Apps that already use React Router `Routes` / `Route`
+- Standard `main.jsx` / `main.tsx` including `StrictMode` and trailing commas
+- Default Vite configs with or without an existing `server` section
+
+### Next.js (JavaScript and TypeScript)
+
+- App Router (`app/` or `src/app/`)
+- Pages Router (`pages/` or `src/pages/`)
+- Client provider wrapper for Server Component layouts
+- Generated login/register pages using the installed auth components
+- `next.config.*` rewrite for same-origin `/auth` API proxying
+
+### Project layouts
+
+Detection recognizes common layouts such as `client/` + `server/`,
+`frontend/` + `backend/`, `apps/web` + `apps/api`, and root frontend with
+`server/`. Interactive mode prompts when multiple candidates exist.
+
+Automatic backend integration mounts authentication into an existing Express
+entry (ESM or CommonJS). CommonJS servers use dynamic `import()` for the ESM
+auth module. If no database handle exists, a mysql2 connection bootstrap is
+added from environment variables.
+
+## Backend port for the Vite proxy
+
+The CLI detects the Express port from, in order:
+
+1. `backend.port` in `aibit.json`
+2. `PORT` / `SERVER_PORT` / `APP_PORT` in the backend `.env`
+3. A numeric `app.listen(port)` (or common `process.env.PORT || port` forms)
+
+Example:
+
+```json
+{
+  "schemaVersion": 1,
+  "frontend": { "directory": "frontend" },
+  "backend": {
+    "directory": "backend",
+    "port": 4000
+  }
+}
+```
+
+If the port cannot be determined safely, integration is blocked with instructions
+rather than hardcoding port 5000.
+
+## Lifecycle notes
+
+- Database migrations never run during ordinary module installation.
+- Apply migrations explicitly with `aibit migrate <module> --apply`.
 - Updates use three-way merging against the installed baseline.
-- Rollback restores source and metadata, not database schema.
+- Rollback restores source, baselines, and installation metadata.
+- Rollback does not reverse database schema changes.
+- Client customizations and CSS module styling are preserved.
+
+## Known limitations
+
+- Application integration adapters are currently implemented for `auth`.
+- The registry is retrieved as a versioned package; per-module remote source
+  packages are a future extension path.
+- npm install, file install, and database migrate are not one distributed
+  transaction. Failures are reported accurately; partial npm restoration is
+  limited to package manifest/lockfile backups.
 
 ## License
 

@@ -157,22 +157,30 @@ function createSourcePlan(moduleData, project) {
             root: frontendRoot,
             owner: 'frontend',
             destination: expectedFrontend
-        },
-        {
+        }
+    ];
+
+    if (manifest.migrations?.source) {
+
+        mappings.push({
             prefix: `${manifest.migrations.source}/`,
             root: frontendRoot,
             owner: 'frontend',
             destination:
                 `aibit-integration/${name}/migrations`
-        },
-        {
+        });
+    }
+
+    if (manifest.integration?.templates) {
+
+        mappings.push({
             prefix: `${manifest.integration.templates}/`,
             root: frontendRoot,
             owner: 'frontend',
             destination:
                 `aibit-integration/${name}/templates`
-        }
-    ];
+        });
+    }
 
     if (backendIsSource) {
 
@@ -294,7 +302,11 @@ function createSourcePlan(moduleData, project) {
         conflicts: [...new Set(conflicts)]
     };
 }
-function installSource(moduleData, project) {
+function installSource(
+    moduleData,
+    project,
+    { features = null } = {}
+) {
 
     // Recalculate the plan before making changes
     const plan = createSourcePlan(
@@ -365,7 +377,8 @@ function installSource(moduleData, project) {
             plan.integrationDir,
             moduleData,
             project,
-            plan.files
+            plan.files,
+            { features }
         );
 
         return {

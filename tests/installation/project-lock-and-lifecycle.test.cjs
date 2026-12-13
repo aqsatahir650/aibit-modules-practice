@@ -70,3 +70,29 @@ test('update conflict detection rejects overlapping edits', () => {
 
     assert.equal(result.ok, false);
 });
+
+test('module destination mapping is not hardcoded to auth', () => {
+
+    const moduleUpdate = fs.readFileSync(
+        path.join(
+            __dirname,
+            '..',
+            '..',
+            'packages',
+            'module-cli',
+            'src',
+            'module-update.js'
+        ),
+        'utf8'
+    );
+
+    assert.match(
+        moduleUpdate,
+        /modules\/\$\{moduleName\}\//
+    );
+
+    assert.doesNotMatch(
+        moduleUpdate,
+        /modules\/auth\//
+    );
+});

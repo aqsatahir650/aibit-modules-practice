@@ -195,8 +195,10 @@ function planEnvironment(manifest, project) {
     const environmentValues =
         parseEnv(environment);
 
+        // Only project .env values count as configured.
+        // Shell/process environment must not mask missing
+        // project database configuration during planning.
         const combined = {
-            ...process.env,
             ...environmentValues
         };
 

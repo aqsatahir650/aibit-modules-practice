@@ -61,6 +61,19 @@ function readInstallationRecord(project, moduleName) {
     };
 }
 
+function assertSafeFile(filePath) {
+
+    const stat = fs.lstatSync(filePath);
+
+    if (stat.isSymbolicLink()) {
+        throw new Error(
+            `Symbolic link is not allowed: ${filePath}`
+        );
+    }
+
+    return stat;
+}
+
 function resolveInstalledPath(context, file) {
 
     const owner = file.owner || 'frontend';
@@ -68,10 +81,81 @@ function resolveInstalledPath(context, file) {
         ? context.backendRoot
         : context.frontendRoot;
 
-    return path.join(
+    const segments = String(file.destination || '')
+        .split('/');
+
+    if (
+        segments.some(segment =>
+            !segment ||
+            segment === '.' ||
+            segment === '..'
+        )
+    ) {
+        throw new Error(
+            `Unsafe destination in installation record: ${file.destination}`
+        );
+    }
+
+    const destination = path.join(
         root,
-        ...file.destination.split('/')
+        ...segments
     );
+
+    const relative = path.relative(root, destination);
+
+    if (
+        !relative ||
+        relative === '..' ||
+        relative.startsWith(`..${path.sep}`) ||
+        path.isAbsolute(relative)
+    ) {
+        throw new Error(
+            `Destination escapes project root: ${file.destination}`
+        );
+    }
+
+    return destination;
+}
+
+function moduleDestinationForSource(moduleName, sourcePath) {
+
+    if (sourcePath.startsWith('backend/')) {
+        return {
+            owner: 'backend',
+            destination:
+                `modules/${moduleName}/` +
+                sourcePath.slice('backend/'.length)
+        };
+    }
+
+    if (sourcePath.startsWith('frontend/')) {
+        return {
+            owner: 'frontend',
+            destination:
+                `src/modules/${moduleName}/` +
+                sourcePath.slice('frontend/'.length)
+        };
+    }
+
+    if (sourcePath.startsWith('migrations/')) {
+        return {
+            owner: 'frontend',
+            destination:
+                `aibit-integration/${moduleName}/migrations/` +
+                sourcePath.slice('migrations/'.length)
+        };
+    }
+
+    if (sourcePath.startsWith('templates/')) {
+        return {
+            owner: 'frontend',
+            destination:
+                `aibit-integration/${moduleName}/templates/` +
+                sourcePath.slice('templates/'.length)
+        };
+    }
+
+    return null;
 }
 
 function createBackup(context, moduleName) {
@@ -100,6 +184,8 @@ function createBackup(context, moduleName) {
             continue;
         }
 
+        assertSafeFile(current);
+
         const target = path.join(
             backupRoot,
             'files',
@@ -112,6 +198,23 @@ function createBackup(context, moduleName) {
         });
 
         fs.copyFileSync(current, target);
+    }
+
+    const baselineDir = path.join(
+        context.integrationDir,
+        'baseline'
+    );
+
+    if (fs.existsSync(baselineDir)) {
+
+        const baselineBackup = path.join(
+            backupRoot,
+            'baseline'
+        );
+
+        fs.cpSync(baselineDir, baselineBackup, {
+            recursive: true
+        });
     }
 
     fs.writeFileSync(
@@ -333,29 +436,22 @@ function applyModuleUpdate(plan, { apply = false } = {}) {
 
             if (action.type === 'add') {
 
-                const owner =
-                    action.incoming.path.startsWith(
-                        'backend/'
-                    )
-                        ? 'backend'
-                        : 'frontend';
+                const mapped = moduleDestinationForSource(
+                    plan.moduleData.manifest.name,
+                    action.incoming.path
+                );
 
-                const relative =
-                    owner === 'backend'
-                        ? action.incoming.path.replace(
-                            /^backend\//,
-                            'modules/auth/'
-                        )
-                        : action.incoming.path.replace(
-                            /^frontend\//,
-                            'src/modules/auth/'
-                        );
+                if (!mapped) {
+                    throw new Error(
+                        `Unsupported added source path: ${action.incoming.path}`
+                    );
+                }
 
                 const destination = path.join(
-                    owner === 'backend'
+                    mapped.owner === 'backend'
                         ? plan.context.backendRoot
                         : plan.context.frontendRoot,
-                    ...relative.split('/')
+                    ...mapped.destination.split('/')
                 );
 
                 fs.mkdirSync(
@@ -409,31 +505,17 @@ function applyModuleUpdate(plan, { apply = false } = {}) {
                 continue;
             }
 
-            let owner = 'frontend';
-            let destination;
+            const mapped = moduleDestinationForSource(
+                plan.moduleData.manifest.name,
+                file.path
+            );
 
-            if (file.path.startsWith('backend/')) {
-                owner = 'backend';
-                destination =
-                    'modules/auth/' +
-                    file.path.slice('backend/'.length);
-            } else if (
-                file.path.startsWith('frontend/')
-            ) {
-                destination =
-                    'src/modules/auth/' +
-                    file.path.slice('frontend/'.length);
-            } else if (
-                file.path.startsWith('migrations/')
-            ) {
-                destination =
-                    `aibit-integration/auth/migrations/` +
-                    file.path.slice('migrations/'.length);
-            } else {
-                destination =
-                    `aibit-integration/auth/templates/` +
-                    file.path.slice('templates/'.length);
+            if (!mapped) {
+                continue;
             }
+
+            const owner = mapped.owner;
+            const destination = mapped.destination;
 
             const absolute = path.join(
                 owner === 'backend'
@@ -530,37 +612,6 @@ function planRollback(project, moduleName) {
     }
 
     const blockers = [];
-
-    for (const file of context.record.files) {
-
-        const current = resolveInstalledPath(
-            context,
-            file
-        );
-
-        if (!fs.existsSync(current)) {
-            continue;
-        }
-
-        // Detect post-update edits that rollback would destroy.
-        const relativeBackup = path.join(
-            backupDir,
-            'files',
-            file.owner || 'frontend',
-            ...file.destination.split('/')
-        );
-
-        if (
-            fs.existsSync(relativeBackup) &&
-            hashFile(current) !== file.originalHash &&
-            hashFile(current) !==
-                hashFile(relativeBackup)
-        ) {
-            // File changed after update relative to both
-            // current record hash expectations — compare to
-            // backup content vs current.
-        }
-    }
 
     // Compare current files against the post-update record
     // hashes; if diverged from record and from backup, block.
@@ -692,6 +743,54 @@ function applyRollback(plan, { apply = false } = {}) {
     restoreTree('frontend');
     restoreTree('backend');
 
+    const previousSources = new Set(
+        (previousRecord.files || []).map(
+            file => `${file.owner || 'frontend'}:${file.destination}`
+        )
+    );
+
+    for (const file of plan.context.record.files) {
+
+        const key =
+            `${file.owner || 'frontend'}:${file.destination}`;
+
+        if (previousSources.has(key)) {
+            continue;
+        }
+
+        const added = resolveInstalledPath(
+            plan.context,
+            file
+        );
+
+        if (fs.existsSync(added)) {
+            assertSafeFile(added);
+            fs.rmSync(added, { force: true });
+        }
+    }
+
+    const baselineBackup = path.join(
+        plan.backupDir,
+        'baseline'
+    );
+
+    const baselineDir = path.join(
+        plan.context.integrationDir,
+        'baseline'
+    );
+
+    if (fs.existsSync(baselineBackup)) {
+
+        fs.rmSync(baselineDir, {
+            recursive: true,
+            force: true
+        });
+
+        fs.cpSync(baselineBackup, baselineDir, {
+            recursive: true
+        });
+    }
+
     fs.writeFileSync(
         plan.context.recordFile,
         JSON.stringify(previousRecord, null, 2) + '\n'
@@ -702,7 +801,7 @@ function applyRollback(plan, { apply = false } = {}) {
         applied: true,
         record: previousRecord,
         note:
-            'Source files and installation metadata were restored. Database migrations are not rolled back.'
+            'Source files, baselines, and installation metadata were restored. Database migrations are not rolled back.'
     };
 }
 

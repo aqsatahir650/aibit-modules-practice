@@ -2,19 +2,30 @@
   "schemaVersion": 1,
   "name": "auth",
   "title": "Authentication",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Reusable editable full-stack authentication module",
   "distribution": "hybrid",
   "features": {
     "login": {
       "label": "Login",
+      "description": "Username and password login with session security",
       "required": true,
-      "default": true
+      "default": true,
+      "configurable": false,
+      "integration": {
+        "routes": ["/login"]
+      }
     },
     "signup": {
-      "label": "Signup",
+      "label": "Registration",
+      "description": "Public user registration at /register",
       "required": false,
-      "default": true
+      "default": true,
+      "configurable": true,
+      "integration": {
+        "routes": ["/register"],
+        "configKey": "signupEnabled"
+      }
     }
   },
   "environment": {
@@ -54,10 +65,12 @@
     "reactDom": "^18.2.0 || ^19.0.0",
     "express": "^4.0.0 || ^5.0.0",
     "frameworks": [
-      "vite"
+      "vite",
+      "nextjs"
     ],
     "languages": [
-      "javascript"
+      "javascript",
+      "typescript"
     ],
     "databases": [
       "mysql"
@@ -68,7 +81,8 @@
     "source": "backend",
     "destination": "modules/auth",
     "dependencies": {
-      "@aqsatahir650/practice-core-node": "1.0.0"
+      "@aqsatahir650/practice-core-node": "1.0.0",
+      "mysql2": "^3.11.0"
     }
   },
   "frontend": {
@@ -101,6 +115,8 @@
     "templates": "templates",
     "adapters": [
       "vite-react",
+      "nextjs-app",
+      "nextjs-pages",
       "express-mysql"
     ]
   }

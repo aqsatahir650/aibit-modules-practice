@@ -2,19 +2,14 @@
 
 const path = require('node:path');
 const fs = require('node:fs');
-const { execFileSync } = require('node:child_process');
 
 const {
     syncProjectLock
 } = require('../src/project-lock');
 
 const {
-    planEnvironment,
-    prepareEnvironment
-} = require('../src/environment');
-
-const {
     detectProjectPaths,
+    resolveAmbiguousProject,
     saveProjectConfig
 } = require('../src/project-config');
 
@@ -30,11 +25,6 @@ const {
 } = require('../src/source-registry');
 
 const {
-    applyApplicationIntegration,
-    planApplicationIntegration
-} = require('../src/integration-engine');
-
-const {
     planModuleUpdate,
     applyModuleUpdate,
     planRollback,
@@ -48,29 +38,62 @@ const {
     applyMigrations
 } = require('../src/migrate');
 
+const {
+    planMultiModuleInstallation
+} = require('../src/multi-module-planner');
+
+const {
+    installRequiredDependencies,
+    applySingleModuleSetup,
+    repairModuleIntegration,
+    applyFeatureConfiguration
+} = require('../src/setup-runner');
+
+const {
+    isInteractiveTerminal,
+    runInteractiveSelection
+} = require('../src/interactive-workflow');
+
+const {
+    resolveFeatures
+} = require('../src/feature-resolver');
+
+const {
+    detectProject
+} = require('../src/compatibility');
+
 function printHelp() {
 
     console.log(`
 AiBit Module Manager
 
-Commands:
+Usage:
 
-  list
-  doctor
-  installed
-  init
-  setup <module> [--apply] [--preview]
-  diff <module>
-  outdated
-  update <module> [--dry-run | --apply] [--preview]
-  rollback <module> [--apply]
-  migrate <module> [--apply]
+  aibit
+  aibit list
+  aibit doctor
+  aibit installed
+  aibit init
+  aibit setup <module> [module...] [--apply] [--preview]
+  aibit integrate <module> [--apply]
+  aibit diff <module>
+  aibit outdated
+  aibit update <module> [--dry-run | --apply] [--preview]
+  aibit rollback <module> [--apply]
+  aibit migrate <module> [--apply]
+
+Interactive mode:
+
+  Running aibit with no arguments in a terminal launches
+  searchable module selection, feature selection, planning,
+  confirmation, and installation.
 
 Registry options:
 
   --registry-file <file>
   --registry-dir <directory>
   --registry-version <version>
+  --preview
 
 Default registry version: ${REGISTRY_VERSION}
 `);
@@ -146,8 +169,7 @@ function parseArguments(args) {
 
     return {
         command: positional[0],
-        moduleName: positional[1],
-        extra: positional.slice(2),
+        moduleNames: positional.slice(1),
         options
     };
 }
@@ -208,44 +230,10 @@ function listInstalledModules(project) {
             module: record.module,
             version: record.version,
             registryVersion: record.registryVersion,
-            schemaVersion: record.schemaVersion
+            schemaVersion: record.schemaVersion,
+            features: record.features || null
         }];
     });
-}
-
-function runHybridSetup(
-    moduleName,
-    providerDirectory,
-    project,
-    options
-) {
-
-    const installArgs = [
-        path.join(__dirname, 'hybrid.js'),
-        'setup',
-        moduleName,
-        providerDirectory,
-        project.frontendDir,
-        project.backendDir
-    ];
-
-    if (options.preview) {
-        installArgs.push('--preview');
-    }
-
-    if (options.apply) {
-        installArgs.push('--apply');
-    }
-
-    execFileSync(
-        process.execPath,
-        installArgs,
-        {
-            cwd: project.root,
-            stdio: 'inherit',
-            windowsHide: true
-        }
-    );
 }
 
 function createMysqlConnectionFromEnv(backendDir) {
@@ -311,39 +299,481 @@ function createMysqlConnectionFromEnv(backendDir) {
         ),
         multipleStatements: false
     });
+}
 
-    return mysql.createConnection({
-        host,
-        user,
-        password,
-        database,
-        multipleStatements: false
+function printIntegrationResult(integration) {
+
+    if (!integration) {
+        return;
+    }
+
+    if (integration.blockers?.length) {
+
+        console.log(
+            '\nApplication integration blocked:'
+        );
+
+        console.table(integration.blockers);
+    }
+
+    if (integration.instructions?.length) {
+
+        console.log(
+            '\nIntegration instructions:'
+        );
+
+        for (const item of integration.instructions) {
+            console.log(`- ${item}`);
+        }
+    }
+
+    if (integration.notes?.length) {
+
+        console.log('\nIntegration notes:');
+
+        for (const note of integration.notes) {
+            console.log(`- ${note}`);
+        }
+    }
+
+    console.log('\nApplication integration status:');
+    console.table({
+        status: integration.status ||
+            (integration.complete
+                ? 'integrated'
+                : 'incomplete'),
+        complete: Boolean(integration.complete),
+        applied: Boolean(integration.applied),
+        changes: (integration.changes || []).length
+    });
+
+    if (integration.changes?.length) {
+        console.table(integration.changes);
+    }
+
+    if (integration.backendPort) {
+        console.log(
+            `\nBackend port detection: ` +
+            `${integration.backendPort.port || 'unknown'}` +
+            (
+                integration.backendPort.source
+                    ? ` (${integration.backendPort.source})`
+                    : ''
+            )
+        );
+    }
+}
+
+function summarizeSetupResults(results) {
+
+    const summary = results.map(result => ({
+        module: result.module,
+        source: result.sourceStatus,
+        dependencies: result.dependencyStatus,
+        environment: result.environmentStatus,
+        integration: result.integrationStatus,
+        migrations: result.migrationStatus
+    }));
+
+    console.log('\nInstallation summary:');
+    console.table(summary);
+
+    return summary;
+}
+
+function applyBatchedSetup(
+    registry,
+    moduleNames,
+    project,
+    options,
+    featureSelections = {}
+) {
+
+    const installed = listInstalledModules(project);
+
+    const plan = planMultiModuleInstallation(
+        registry,
+        moduleNames,
+        project,
+        {
+            allowPreview: options.preview,
+            featureSelections,
+            installedModules: installed
+        }
+    );
+
+    console.log('\nPlanned modules (dependency order):');
+    console.table(
+        plan.modules.map(module => ({
+            module: module.name,
+            version: module.version,
+            requested: module.requested,
+            alreadyInstalled: module.alreadyInstalled,
+            features: Object.entries(module.features)
+                .filter(([, enabled]) => enabled)
+                .map(([id]) => id)
+                .join(', ')
+        }))
+    );
+
+    console.log('\nShared dependency plan:');
+    console.log({
+        frontend: plan.frontendPackages,
+        backend: plan.backendPackages,
+        reused: plan.reused
+    });
+
+    if (plan.warnings.length) {
+        console.log('\nWarnings:');
+        for (const warning of plan.warnings) {
+            console.log(`- ${warning}`);
+        }
+    }
+
+    if (!plan.compatible) {
+        console.error('\nInstallation blockers:');
+        console.table(plan.blockers);
+        throw new Error(
+            'Installation cannot proceed safely'
+        );
+    }
+
+    for (const module of plan.modules) {
+
+        if (module.environmentPlan?.variables) {
+
+            console.log(
+                `\nEnvironment requirements (${module.name}):`
+            );
+
+            console.table(
+                module.environmentPlan.variables
+            );
+        }
+
+        if (
+            module.environmentPlan?.missingRequired?.length
+        ) {
+
+            console.log(
+                `\nMissing required database configuration (${module.name}):`
+            );
+
+            console.table(
+                module.environmentPlan.missingRequired
+            );
+        }
+
+        if (module.integrationPlan) {
+            printIntegrationResult(
+                module.integrationPlan
+            );
+        }
+
+        if (module.migrationsPending) {
+            console.log(
+                `\nDatabase migrations pending for ${module.name} ` +
+                `(run: aibit migrate ${module.name} --apply)`
+            );
+        }
+    }
+
+    if (!options.apply) {
+        console.log(
+            '\nDry run completed. Re-run with --apply to install.'
+        );
+        return {
+            applied: false,
+            plan,
+            results: []
+        };
+    }
+
+    const detected = detectProject({
+        frontendDir: project.frontendDir,
+        backendDir: project.backendDir
+    });
+
+    if (
+        plan.frontendPackages.length ||
+        plan.backendPackages.length
+    ) {
+
+        console.log(
+            '\nInstalling shared npm dependencies...'
+        );
+
+        installRequiredDependencies(
+            detected,
+            plan.frontendPackages,
+            plan.backendPackages
+        );
+
+        console.log(
+            '\nDependency installation successful.'
+        );
+    } else {
+        console.log(
+            '\nDependency installation successful (nothing new required).'
+        );
+    }
+
+    const results = [];
+
+    for (const module of plan.modules) {
+
+        if (module.alreadyInstalled) {
+
+            results.push({
+                module: module.name,
+                sourceStatus: 'preserved',
+                dependencyStatus: 'reused',
+                environmentStatus: 'skipped',
+                integrationStatus: 'skipped',
+                migrationStatus: 'pending-review'
+            });
+
+            continue;
+        }
+
+        console.log(
+            `\nInstalling module source: ${module.name}`
+        );
+
+        const outcome = applySingleModuleSetup(
+            module.moduleData ||
+            loadModule(registry, module.name, {
+                allowPreview: options.preview
+            }),
+            project,
+            {
+                features: module.features,
+                skipDependencies: true
+            }
+        );
+
+        if (outcome.status === 'blocked') {
+            console.error(
+                `\nModule ${module.name} blocked after shared dependency install.`
+            );
+            console.table(outcome.blockers || []);
+            process.exitCode = 1;
+
+            results.push({
+                module: module.name,
+                sourceStatus: 'failed',
+                dependencyStatus: 'installed',
+                environmentStatus: 'not-run',
+                integrationStatus: 'not-run',
+                migrationStatus: 'not-run',
+                outcome
+            });
+
+            break;
+        }
+
+        console.log(
+            `\nSource installation successful for ${module.name}.`
+        );
+
+        let environmentStatus = 'successful';
+
+        if (outcome.environment?.missingRequired?.length) {
+            environmentStatus = 'incomplete';
+        }
+
+        const integration = outcome.integration;
+        printIntegrationResult(integration);
+
+        let integrationStatus = 'successful';
+
+        if (integration?.blockers?.length) {
+            integrationStatus = 'blocked';
+            process.exitCode = 1;
+        } else if (!integration?.complete) {
+            integrationStatus = 'incomplete';
+            process.exitCode = 1;
+        } else if (
+            integration?.status === 'already-integrated'
+        ) {
+            integrationStatus = 'already-integrated';
+        }
+
+        results.push({
+            module: module.name,
+            sourceStatus: 'successful',
+            dependencyStatus: 'successful',
+            environmentStatus,
+            integrationStatus,
+            migrationStatus: 'pending',
+            outcome
+        });
+    }
+
+    saveProjectConfig(project);
+    syncProjectLock(project);
+
+    console.log(
+        '\nProject lockfile synchronized.'
+    );
+
+    summarizeSetupResults(results);
+
+    const failed = results.some(result =>
+        [
+            'blocked',
+            'incomplete',
+            'failed'
+        ].includes(result.integrationStatus) ||
+        result.sourceStatus === 'failed'
+    );
+
+    if (failed) {
+        process.exitCode = 1;
+    }
+
+    return {
+        applied: true,
+        plan,
+        results
+    };
+}
+
+async function resolveProjectForCli(options = {}) {
+
+    try {
+        return detectProjectPaths();
+    } catch (error) {
+
+        if (
+            error.code !== 'AIBIT_PROJECT_AMBIGUOUS' ||
+            !isInteractiveTerminal()
+        ) {
+            throw error;
+        }
+
+        const detection = error.detection;
+
+        console.log('\nMultiple project candidates detected:');
+        console.table({
+            frontends: detection.frontends.map(
+                item => `${item.relative} (${item.framework})`
+            ).join(', '),
+            backends: detection.backends.map(
+                item => `${item.relative} (${item.framework})`
+            ).join(', ')
+        });
+
+        const { select } =
+            await import('@inquirer/prompts');
+
+        const frontendRelative = await select({
+            message: 'Select frontend directory:',
+            choices: detection.frontends.map(item => ({
+                name:
+                    `${item.relative} [${item.framework}` +
+                    `${item.language === 'typescript' ? ', ts' : ''}]`,
+                value: item.relative
+            }))
+        });
+
+        const backendRelative = await select({
+            message: 'Select backend directory:',
+            choices: detection.backends.map(item => ({
+                name: `${item.relative} [${item.framework}]`,
+                value: item.relative
+            }))
+        });
+
+        const frontendMeta = detection.frontends.find(
+            item => item.relative === frontendRelative
+        );
+
+        let nextRouter = null;
+
+        if (
+            frontendMeta?.framework === 'nextjs' &&
+            frontendMeta.nextRouter?.router === 'ambiguous'
+        ) {
+
+            nextRouter = await select({
+                message: 'Select Next.js router:',
+                choices: [
+                    { name: 'App Router', value: 'app' },
+                    { name: 'Pages Router', value: 'pages' }
+                ]
+            });
+        }
+
+        return resolveAmbiguousProject(detection, {
+            frontendRelative,
+            backendRelative,
+            nextRouter
+        });
+    }
+}
+
+async function runInteractive(options) {
+
+    if (!isInteractiveTerminal()) {
+        printHelp();
+        process.exitCode = 1;
+        return;
+    }
+
+    const project = await resolveProjectForCli(options);
+
+    await withRegistry(options, async (registry) => {
+
+        const installed = listInstalledModules(
+            project
+        );
+
+        const selection = await runInteractiveSelection(
+            registry,
+            project,
+            installed,
+            { allowPreview: options.preview }
+        );
+
+        if (selection.cancelled) {
+            console.log('\nInstallation cancelled.');
+            return;
+        }
+
+        applyBatchedSetup(
+            registry,
+            selection.selected,
+            project,
+            {
+                ...options,
+                apply: true,
+                preview: selection.allowPreview
+            },
+            selection.featureSelections
+        );
     });
 }
 
-function main() {
+async function main() {
 
     const args = process.argv.slice(2);
 
-    if (
-        args.length === 0 ||
-        args.includes('--help') ||
-        args.includes('-h')
-    ) {
+    if (args.includes('--help') || args.includes('-h')) {
         printHelp();
+        return;
+    }
+
+    if (args.length === 0) {
+        await runInteractive({});
         return;
     }
 
     const {
         command,
-        moduleName,
-        extra,
+        moduleNames,
         options
     } = parseArguments(args);
-
-    if (extra.length) {
-        throw new Error('Unexpected arguments');
-    }
 
     const commands = [
         'init',
@@ -351,6 +781,7 @@ function main() {
         'list',
         'installed',
         'setup',
+        'integrate',
         'diff',
         'outdated',
         'update',
@@ -364,27 +795,45 @@ function main() {
         );
     }
 
-    if (
-        [
-            'setup',
-            'diff',
-            'update',
-            'rollback',
-            'migrate'
-        ].includes(command)
-    ) {
+    const requiresModules = [
+        'setup',
+        'integrate',
+        'diff',
+        'update',
+        'rollback',
+        'migrate'
+    ];
 
-        if (
-            !moduleName ||
-            !/^[a-z][a-z0-9-]*$/.test(moduleName)
-        ) {
+    if (requiresModules.includes(command)) {
+
+        if (!moduleNames.length) {
             throw new Error(
-                'A valid module name is required'
+                'At least one module name is required'
             );
         }
-    } else if (moduleName) {
+
+        for (const name of moduleNames) {
+
+            if (!/^[a-z][a-z0-9-]*$/.test(name)) {
+                throw new Error(
+                    `Invalid module name: ${name}`
+                );
+            }
+        }
+
+        if (
+            command !== 'setup' &&
+            moduleNames.length !== 1
+        ) {
+            throw new Error(
+                `${command} accepts exactly one module name`
+            );
+        }
+    } else if (moduleNames.length) {
         throw new Error('Unexpected module name');
     }
+
+    const moduleName = moduleNames[0];
 
     if (command === 'list') {
 
@@ -395,22 +844,28 @@ function main() {
         return;
     }
 
-    const project = detectProjectPaths();
+    const project = await resolveProjectForCli(options);
 
     console.log('\nDetected project:');
     console.table({
         frontend: project.frontendDir,
-        backend: project.backendDir
+        backend: project.backendDir,
+        frontendFramework:
+            project.frontend?.framework ||
+            project.config?.frontend?.framework ||
+            null,
+        backendFramework:
+            project.backend?.framework ||
+            project.config?.backend?.framework ||
+            null
     });
 
     if (command === 'doctor') {
 
-        const installed = listInstalledModules(
-            project
-        );
-
         console.log('\nInstalled modules:');
-        console.table(installed);
+        console.table(
+            listInstalledModules(project)
+        );
 
         return;
     }
@@ -437,128 +892,97 @@ function main() {
 
     if (command === 'setup') {
 
-        withRegistry(options, (registry, provider) => {
+        withRegistry(options, registry => {
 
-            const moduleData = loadModule(
+            applyBatchedSetup(
                 registry,
-                moduleName,
-                {
-                    allowPreview: options.preview
-                }
-            );
-
-            const environmentProject = {
-                backend: {
-                    directory: project.backendDir
-                }
-            };
-
-            const environmentPlan = planEnvironment(
-                moduleData.manifest,
-                environmentProject
-            );
-
-            console.log(
-                '\nEnvironment requirements:'
-            );
-
-            console.table(environmentPlan.variables);
-
-            if (
-                environmentPlan.missingRequired.length
-            ) {
-
-                console.log(
-                    '\nMissing required database configuration:'
-                );
-
-                console.table(
-                    environmentPlan.missingRequired
-                );
-
-                console.log(
-                    'Configure these values in the backend .env before applying installation.'
-                );
-            }
-
-            runHybridSetup(
-                moduleName,
-                provider.directory,
+                moduleNames,
                 project,
                 options
             );
-
-            if (!options.apply) {
-                return;
-            }
-
-            saveProjectConfig(project);
-
-            const environment = prepareEnvironment(
-                moduleData.manifest,
-                environmentProject
-            );
-
-            const integration =
-                applyApplicationIntegration(
-                    moduleName,
-                    project,
-                    { apply: true }
-                );
-
-            if (integration.blockers?.length) {
-
-                console.log(
-                    '\nAutomatic integration stopped safely:'
-                );
-
-                console.table(integration.blockers);
-
-                console.log(
-                    '\nManual integration instructions:'
-                );
-
-                for (const item of
-                    integration.instructions || []
-                ) {
-                    console.log(`- ${item}`);
-                }
-            } else {
-
-                console.log(
-                    '\nApplication integration updates:'
-                );
-
-                console.table(
-                    integration.changes || []
-                );
-            }
-
-            syncProjectLock(project);
-
-            console.log(
-                '\nProject lockfile synchronized.'
-            );
-
-            console.log(
-                '\nEnvironment configuration:'
-            );
-
-            console.table(environment.variables);
-
-            if (
-                environment.generatedSecrets?.length
-            ) {
-                console.log(
-                    '\nGenerated secret variable names:'
-                );
-
-                console.log(
-                    environment.generatedSecrets
-                        .join(', ')
-                );
-            }
         });
+
+        return;
+    }
+
+    if (command === 'integrate') {
+
+        const installed = listInstalledModules(
+            project
+        ).find(item => item.module === moduleName);
+
+        if (!installed) {
+            throw new Error(
+                `Module is not installed: ${moduleName}`
+            );
+        }
+
+        let features = installed.features;
+
+        if (!features) {
+
+            withRegistry(options, registry => {
+
+                const moduleData = loadModule(
+                    registry,
+                    moduleName,
+                    { allowPreview: true }
+                );
+
+                features = resolveFeatures(
+                    moduleData.manifest.features,
+                    {}
+                ).features;
+            });
+        }
+
+        const result = repairModuleIntegration(
+            moduleName,
+            project,
+            {
+                apply: options.apply,
+                features
+            }
+        );
+
+        if (options.apply && features) {
+            applyFeatureConfiguration(
+                moduleName,
+                project,
+                features
+            );
+        }
+
+        printIntegrationResult(result);
+
+        if (
+            result.status === 'already-integrated' ||
+            (
+                result.complete &&
+                !result.changes?.length
+            )
+        ) {
+            console.log(
+                '\nIntegration already complete. No changes applied.'
+            );
+            return;
+        }
+
+        if (!options.apply) {
+            console.log(
+                '\nDry run only. Re-run with --apply to repair integration.'
+            );
+            return;
+        }
+
+        if (result.blockers?.length || !result.complete) {
+            process.exitCode = 1;
+            return;
+        }
+
+        console.log(
+            '\nIntegration repair applied successfully.'
+        );
 
         return;
     }
@@ -788,11 +1212,13 @@ function main() {
             ? applyMigrations
             : planMigrations;
 
-        run({
-            migrationsDir,
-            database: connection,
-            apply: options.apply
-        }).then(result => {
+        try {
+
+            const result = await run({
+                migrationsDir,
+                database: connection,
+                apply: options.apply
+            });
 
             connection.end();
 
@@ -826,7 +1252,7 @@ function main() {
                 );
             }
 
-        }).catch(error => {
+        } catch (error) {
 
             try {
                 connection.end();
@@ -834,24 +1260,15 @@ function main() {
                 // ignore close failures
             }
 
-            console.error(
-                '\nAiBit error:',
-                error.message
-            );
-
-            process.exitCode = 1;
-        });
-
-        return;
+            throw error;
+        }
     }
 }
 
-try {
-    main();
-} catch (error) {
+main().catch(error => {
     console.error(
         '\nAiBit error:',
         error.message
     );
     process.exitCode = 1;
-}
+});
