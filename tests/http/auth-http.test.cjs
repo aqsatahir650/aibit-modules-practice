@@ -138,6 +138,8 @@ test('authentication HTTP endpoints', async t => {
         __dirname,
         '..',
         '..',
+        'packages',
+        'module-registry',
         'registry',
         'auth',
         'migrations'
@@ -207,6 +209,8 @@ test('authentication HTTP endpoints', async t => {
                 __dirname,
                 '..',
                 '..',
+                'packages',
+                'module-registry',
                 'registry',
                 'auth',
                 'backend',

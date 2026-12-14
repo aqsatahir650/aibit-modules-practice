@@ -110,7 +110,7 @@ test('packs required packages and installs auth from packed registry', () => {
         assert.ok(
             archives.some(name =>
                 name.includes(
-                    'practice-module-cli-2.0.1'
+                    'practice-module-cli-2.0.2'
                 )
             )
         );

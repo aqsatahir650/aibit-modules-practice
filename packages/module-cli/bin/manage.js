@@ -15,11 +15,11 @@ const {
 
 const {
     retrieveRegistry,
+    withRegistry,
     REGISTRY_VERSION
 } = require('../src/registry-provider');
 
 const {
-    loadRegistry,
     listModules,
     loadModule
 } = require('../src/source-registry');
@@ -51,11 +51,15 @@ const {
 
 const {
     isInteractiveTerminal,
-    runInteractiveSelection
+    runInteractiveSelection,
+    promptOptionalFeatures
 } = require('../src/interactive-workflow');
 
 const {
-    resolveFeatures
+    resolveFeatures,
+    parseFeaturesOption,
+    mergeFeatureSelections,
+    defaultFeatureSelections
 } = require('../src/feature-resolver');
 
 const {
@@ -75,6 +79,8 @@ Usage:
   aibit installed
   aibit init
   aibit setup <module> [module...] [--apply] [--preview]
+      [--features <spec>] [--accept-feature-defaults]
+      [--approve-deps] [--approve-deps=<plan-id>] [--verbose]
   aibit integrate <module> [--apply]
   aibit diff <module>
   aibit outdated
@@ -82,11 +88,42 @@ Usage:
   aibit rollback <module> [--apply]
   aibit migrate <module> [--apply]
 
+Feature selection:
+
+  Interactive terminals prompt for optional features unless
+  --features or --accept-feature-defaults is supplied.
+  Required features stay enabled and cannot be deselected.
+
+  --features signup=false
+  --features auth:signup=false
+  --features auth:signup=false,module-b:foo=true
+  --accept-feature-defaults
+
+  Non-interactive/CI runs never hang on feature prompts.
+  Without --features they use registry defaults (and print a
+  notice) unless --accept-feature-defaults is set.
+
+Dependency safety:
+
+  Missing compatible packages install automatically.
+  Downgrades, range changes, and framework majors require
+  approval. --apply alone does not authorize those changes.
+
+  Interactive terminals can approve a proposed resolution.
+  Non-interactive runs need --approve-deps or
+  --approve-deps=<plan-id> for the printed resolution plan.
+
+  Never uses --force, --legacy-peer-deps, or arbitrary overrides.
+
 Interactive mode:
 
   Running aibit with no arguments in a terminal launches
   searchable module selection, feature selection, planning,
   confirmation, and installation.
+
+  aibit setup <module> --apply in a TTY skips module selection
+  but still prompts for optional features unless feature
+  options were provided explicitly.
 
 Registry options:
 
@@ -104,7 +141,14 @@ function parseArguments(args) {
     const options = {
         apply: false,
         preview: false,
-        dryRun: false
+        dryRun: false,
+        approveDeps: false,
+        approvePlanId: null,
+        verbose: false,
+        acceptFeatureDefaults: false,
+        featuresExplicit: false,
+        featureSelections: {},
+        featureSpecs: []
     };
 
     const positional = [];
@@ -119,6 +163,50 @@ function parseArguments(args) {
             options.preview = true;
         } else if (value === '--dry-run') {
             options.dryRun = true;
+        } else if (value === '--verbose') {
+            options.verbose = true;
+        } else if (value === '--accept-feature-defaults') {
+            options.acceptFeatureDefaults = true;
+            options.featuresExplicit = true;
+        } else if (value === '--approve-deps') {
+            options.approveDeps = true;
+        } else if (value.startsWith('--approve-deps=')) {
+
+            const planId = value.slice(
+                '--approve-deps='.length
+            );
+
+            if (!planId) {
+                throw new Error(
+                    'Missing value for --approve-deps'
+                );
+            }
+
+            options.approveDeps = planId;
+            options.approvePlanId = planId;
+
+        } else if (
+            value === '--features' ||
+            value.startsWith('--features=')
+        ) {
+
+            let spec = null;
+
+            if (value.startsWith('--features=')) {
+                spec = value.slice('--features='.length);
+            } else {
+                spec = args[++i];
+            }
+
+            if (!spec || String(spec).startsWith('--')) {
+                throw new Error(
+                    'Missing value for --features'
+                );
+            }
+
+            options.featureSpecs.push(spec);
+            options.featuresExplicit = true;
+
         } else if ([
             '--registry-file',
             '--registry-dir',
@@ -167,25 +255,87 @@ function parseArguments(args) {
         );
     }
 
+    const moduleNames = positional.slice(1);
+
+    if (options.featureSpecs.length) {
+
+        options.featureSelections = mergeFeatureSelections(
+            ...options.featureSpecs.map(spec =>
+                parseFeaturesOption(spec, moduleNames)
+            )
+        );
+    }
+
     return {
         command: positional[0],
-        moduleNames: positional.slice(1),
+        moduleNames,
         options
     };
 }
 
-function withRegistry(options, handler) {
+async function resolveSetupFeatureSelections(
+    registry,
+    moduleNames,
+    options
+) {
 
-    const provider = retrieveRegistry(options);
+    const allowPreview = Boolean(options.preview);
 
-    try {
-        return handler(
-            loadRegistry(provider.directory),
-            provider
-        );
-    } finally {
-        provider.cleanup();
+    if (options.featuresExplicit) {
+
+        const selections = {};
+
+        for (const name of moduleNames) {
+
+            const moduleData = loadModule(
+                registry,
+                name,
+                { allowPreview }
+            );
+
+            const provided =
+                options.featureSelections?.[name] || {};
+
+            selections[name] = resolveFeatures(
+                moduleData.manifest.features,
+                provided
+            ).features;
+        }
+
+        return selections;
     }
+
+    if (isInteractiveTerminal()) {
+
+        return promptOptionalFeatures(
+            registry,
+            moduleNames,
+            { allowPreview }
+        );
+    }
+
+    console.log(
+        '\nNon-interactive session: using registry default ' +
+        'optional features. Pass --features or ' +
+        '--accept-feature-defaults to make this explicit.'
+    );
+
+    const selections = {};
+
+    for (const name of moduleNames) {
+
+        const moduleData = loadModule(
+            registry,
+            name,
+            { allowPreview }
+        );
+
+        selections[name] = defaultFeatureSelections(
+            moduleData.manifest.features
+        );
+    }
+
+    return selections;
 }
 
 function listInstalledModules(project) {
@@ -381,7 +531,30 @@ function summarizeSetupResults(results) {
     return summary;
 }
 
-function applyBatchedSetup(
+async function createDependencyApprover(options = {}) {
+
+    if (!isInteractiveTerminal()) {
+        return null;
+    }
+
+    return async function approveDependencyPlan(plan) {
+
+        console.log(
+            '\nA dependency resolution requires your approval before continuing.'
+        );
+
+        const { confirm } =
+            await import('@inquirer/prompts');
+
+        return confirm({
+            message:
+                `Approve dependency resolution ${plan.id}?`,
+            default: false
+        });
+    };
+}
+
+async function applyBatchedSetup(
     registry,
     moduleNames,
     project,
@@ -478,21 +651,25 @@ function applyBatchedSetup(
         }
     }
 
-    if (!options.apply) {
-        console.log(
-            '\nDry run completed. Re-run with --apply to install.'
-        );
-        return {
-            applied: false,
-            plan,
-            results: []
-        };
-    }
-
     const detected = detectProject({
         frontendDir: project.frontendDir,
         backendDir: project.backendDir
     });
+
+    const interactiveApprover =
+        await createDependencyApprover(options);
+
+    const dependencyOptions = {
+        dryRun: !options.apply,
+        approveDeps: options.approveDeps,
+        approvePlanId: options.approvePlanId,
+        interactiveApprover: options.apply
+            ? interactiveApprover
+            : null,
+        verbose: options.verbose
+    };
+
+    let dependencyInstall = null;
 
     if (
         plan.frontendPackages.length ||
@@ -500,22 +677,121 @@ function applyBatchedSetup(
     ) {
 
         console.log(
-            '\nInstalling shared npm dependencies...'
+            options.apply
+                ? '\nInstalling shared npm dependencies...'
+                : '\nAnalyzing shared npm dependencies...'
         );
 
-        installRequiredDependencies(
-            detected,
-            plan.frontendPackages,
-            plan.backendPackages
-        );
+        try {
 
-        console.log(
-            '\nDependency installation successful.'
-        );
-    } else {
+            dependencyInstall =
+                await installRequiredDependencies(
+                    detected,
+                    plan.frontendPackages,
+                    plan.backendPackages,
+                    dependencyOptions
+                );
+
+        } catch (error) {
+
+            if (
+                error.code ===
+                    'DEPENDENCY_APPROVAL_REQUIRED' &&
+                error.plan
+            ) {
+
+                console.error(`\n${error.plan.summary}`);
+                console.error(
+                    '\nDependency changes were not applied.'
+                );
+                console.error(
+                    `Approve with: aibit setup ${moduleNames.join(' ')} --apply --approve-deps=${error.plan.id}`
+                );
+
+                if (options.verbose && error.plan.conflict?.raw) {
+                    console.error(
+                        '\nVerbose npm output:'
+                    );
+                    console.error(error.plan.conflict.raw);
+                }
+
+                process.exitCode = 1;
+
+                return {
+                    applied: false,
+                    plan,
+                    results: [],
+                    dependencyInstall: {
+                        blocked: true,
+                        plan: error.plan
+                    }
+                };
+            }
+
+            if (error.recovery?.incomplete?.length) {
+                console.error(
+                    '\nDependency recovery incomplete:'
+                );
+                console.table(error.recovery.incomplete);
+            } else if (error.recovery?.note) {
+                console.error(
+                    `\n${error.recovery.note}`
+                );
+            }
+
+            throw error;
+        }
+
+        if (options.apply) {
+            console.log(
+                '\nDependency installation successful.'
+            );
+        } else {
+            console.log(
+                '\nDependency analysis completed (dry run; no manifests changed).'
+            );
+        }
+
+        for (const resolution of
+            dependencyInstall.resolutions || []
+        ) {
+
+            if (resolution.plan?.changes?.length) {
+
+                console.log(
+                    `\nResolved dependency changes (${resolution.target}):`
+                );
+
+                console.table(
+                    resolution.plan.changes.map(change => ({
+                        package: change.name,
+                        from: change.fromVersion,
+                        to: change.toVersion,
+                        action: change.action,
+                        approval: change.needsApproval
+                            ? 'required'
+                            : 'automatic'
+                    }))
+                );
+            }
+        }
+
+    } else if (options.apply) {
         console.log(
             '\nDependency installation successful (nothing new required).'
         );
+    }
+
+    if (!options.apply) {
+        console.log(
+            '\nDry run completed. Re-run with --apply to install.'
+        );
+        return {
+            applied: false,
+            plan,
+            results: [],
+            dependencyInstall
+        };
     }
 
     const results = [];
@@ -540,7 +816,7 @@ function applyBatchedSetup(
             `\nInstalling module source: ${module.name}`
         );
 
-        const outcome = applySingleModuleSetup(
+        const outcome = await applySingleModuleSetup(
             module.moduleData ||
             loadModule(registry, module.name, {
                 allowPreview: options.preview
@@ -619,6 +895,24 @@ function applyBatchedSetup(
 
     summarizeSetupResults(results);
 
+    if (dependencyInstall?.resolutions?.length) {
+
+        const appliedChanges = dependencyInstall.resolutions
+            .flatMap(item => item.appliedChanges || []);
+
+        if (appliedChanges.length) {
+            console.log('\nApproved dependency changes applied:');
+            console.table(
+                appliedChanges.map(change => ({
+                    package: change.name,
+                    section: change.section,
+                    previous: change.previous,
+                    next: change.next
+                }))
+            );
+        }
+    }
+
     const failed = results.some(result =>
         [
             'blocked',
@@ -635,7 +929,8 @@ function applyBatchedSetup(
     return {
         applied: true,
         plan,
-        results
+        results,
+        dependencyInstall
     };
 }
 
@@ -741,7 +1036,7 @@ async function runInteractive(options) {
             return;
         }
 
-        applyBatchedSetup(
+        await applyBatchedSetup(
             registry,
             selection.selected,
             project,
@@ -837,7 +1132,7 @@ async function main() {
 
     if (command === 'list') {
 
-        withRegistry(options, registry => {
+        await withRegistry(options, registry => {
             console.table(listModules(registry));
         });
 
@@ -892,13 +1187,21 @@ async function main() {
 
     if (command === 'setup') {
 
-        withRegistry(options, registry => {
+        await withRegistry(options, async registry => {
 
-            applyBatchedSetup(
+            const featureSelections =
+                await resolveSetupFeatureSelections(
+                    registry,
+                    moduleNames,
+                    options
+                );
+
+            await applyBatchedSetup(
                 registry,
                 moduleNames,
                 project,
-                options
+                options,
+                featureSelections
             );
         });
 
@@ -921,7 +1224,7 @@ async function main() {
 
         if (!features) {
 
-            withRegistry(options, registry => {
+            await withRegistry(options, registry => {
 
                 const moduleData = loadModule(
                     registry,
@@ -1034,7 +1337,7 @@ async function main() {
 
     if (command === 'outdated') {
 
-        withRegistry(options, registry => {
+        await withRegistry(options, registry => {
 
             const installed = listInstalledModules(
                 project
@@ -1074,7 +1377,7 @@ async function main() {
 
     if (command === 'update') {
 
-        withRegistry(options, registry => {
+        await withRegistry(options, registry => {
 
             const plan = planModuleUpdate(
                 registry,
@@ -1270,5 +1573,19 @@ main().catch(error => {
         '\nAiBit error:',
         error.message
     );
+
+    if (
+        error.code === 'DEPENDENCY_APPROVAL_REQUIRED' &&
+        error.plan?.id
+    ) {
+        console.error(
+            `Resolution plan id: ${error.plan.id}`
+        );
+    }
+
+    if (error.recovery?.note) {
+        console.error(error.recovery.note);
+    }
+
     process.exitCode = 1;
 });

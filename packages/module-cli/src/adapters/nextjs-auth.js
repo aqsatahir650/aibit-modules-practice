@@ -1168,7 +1168,7 @@ function applyNextAuthIntegration(
         status: complete
             ? (
                 changedFiles.length
-                    ? 'integrated'
+                    ? (apply ? 'integrated' : 'planned')
                     : 'already-integrated'
             )
             : 'incomplete',

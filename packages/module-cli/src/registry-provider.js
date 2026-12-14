@@ -196,8 +196,25 @@ function retrieveRegistry({
     }
 }
 
+async function withRegistry(options, handler) {
+
+    const provider = retrieveRegistry(options);
+
+    try {
+        // Await so temporary registry cleanup cannot run while an
+        // async interactive/planning handler is still using sources.
+        return await handler(
+            loadRegistry(provider.directory),
+            provider
+        );
+    } finally {
+        provider.cleanup();
+    }
+}
+
 module.exports = {
     REGISTRY_PACKAGE,
     REGISTRY_VERSION,
-    retrieveRegistry
+    retrieveRegistry,
+    withRegistry
 };

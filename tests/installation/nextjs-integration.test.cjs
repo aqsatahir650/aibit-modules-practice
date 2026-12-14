@@ -260,12 +260,23 @@ test('applies Next.js App Router JS integration with rewrite and provider', () =
 
     assert.match(server, /__aibitMountAuth/);
     assert.match(server, /dynamic import|await import/);
+    assert.match(
+        server,
+        /import\(['"]\.\.\/modules\/auth\/index\.js['"]\)/
+    );
     assert.match(server, /signup:\s*true/);
 
-    // Mount must appear before the 404 catch-all.
+    // Catch-all 404 must run after await __aibitMountAuth inside start.
+    const startBody = server.match(
+        /async function __aibitStart\(\) \{([\s\S]*?)\n\}/
+    );
+
+    assert.ok(startBody, 'expected __aibitStart bootstrap');
+    assert.match(startBody[1], /await __aibitMountAuth/);
+    assert.match(startBody[1], /status\(404\)/);
     assert.ok(
-        server.indexOf('__aibitMountAuth') <
-        server.indexOf('status(404)')
+        startBody[1].indexOf('await __aibitMountAuth') <
+        startBody[1].indexOf('status(404)')
     );
 
     const again = applyApplicationIntegration(

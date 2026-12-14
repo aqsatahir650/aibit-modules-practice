@@ -223,8 +223,148 @@ function selectableFeatures(definitionsInput) {
         }));
 }
 
+function parseBooleanFeatureValue(raw) {
+
+    const value = String(raw).trim().toLowerCase();
+
+    if (['1', 'true', 'yes', 'on', 'enable', 'enabled'].includes(value)) {
+        return true;
+    }
+
+    if (['0', 'false', 'no', 'off', 'disable', 'disabled'].includes(value)) {
+        return false;
+    }
+
+    throw new Error(
+        `Invalid feature value: ${raw}`
+    );
+}
+
+function parseFeaturesOption(raw, moduleNames = []) {
+
+    const selections = {};
+
+    if (raw == null || raw === '') {
+        return selections;
+    }
+
+    const parts = String(raw)
+        .split(',')
+        .map(part => part.trim())
+        .filter(Boolean);
+
+    for (const part of parts) {
+
+        const match = part.match(
+            /^(?:([a-z][a-z0-9-]*):)?([a-z][a-z0-9-]*)=(.+)$/i
+        );
+
+        if (!match) {
+            throw new Error(
+                `Invalid --features entry: ${part}. ` +
+                'Use feature=true|false or module:feature=true|false'
+            );
+        }
+
+        const moduleName = match[1] || null;
+        const featureId = match[2];
+        const enabled = parseBooleanFeatureValue(match[3]);
+
+        if (moduleName) {
+
+            if (!selections[moduleName]) {
+                selections[moduleName] = {};
+            }
+
+            selections[moduleName][featureId] = enabled;
+            continue;
+        }
+
+        if (moduleNames.length === 1) {
+
+            const only = moduleNames[0];
+
+            if (!selections[only]) {
+                selections[only] = {};
+            }
+
+            selections[only][featureId] = enabled;
+            continue;
+        }
+
+        if (!moduleNames.length) {
+
+            if (!selections['*']) {
+                selections['*'] = {};
+            }
+
+            selections['*'][featureId] = enabled;
+            continue;
+        }
+
+        throw new Error(
+            `Feature "${featureId}" needs a module prefix ` +
+            'when multiple modules are selected ' +
+            `(example: auth:${featureId}=false)`
+        );
+    }
+
+    return selections;
+}
+
+function mergeFeatureSelections(...parts) {
+
+    const merged = {};
+
+    for (const part of parts) {
+
+        for (const [moduleName, features] of Object.entries(
+            part || {}
+        )) {
+
+            if (moduleName === '*') {
+                continue;
+            }
+
+            merged[moduleName] = {
+                ...(merged[moduleName] || {}),
+                ...features
+            };
+        }
+    }
+
+    const wildcard = parts
+        .map(part => part?.['*'])
+        .filter(Boolean);
+
+    if (wildcard.length) {
+
+        for (const moduleName of Object.keys(merged)) {
+            for (const features of wildcard) {
+                merged[moduleName] = {
+                    ...features,
+                    ...merged[moduleName]
+                };
+            }
+        }
+    }
+
+    return merged;
+}
+
+function defaultFeatureSelections(definitionsInput) {
+
+    return resolveFeatures(
+        definitionsInput,
+        {}
+    ).features;
+}
+
 module.exports = {
     resolveFeatures,
     normalizeFeatureDefinitions,
-    selectableFeatures
+    selectableFeatures,
+    parseFeaturesOption,
+    mergeFeatureSelections,
+    defaultFeatureSelections
 };

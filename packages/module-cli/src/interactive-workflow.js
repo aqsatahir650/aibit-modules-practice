@@ -13,6 +13,14 @@ const {
     planMultiModuleInstallation
 } = require('./multi-module-planner');
 
+const {
+    detectProject
+} = require('./compatibility');
+
+const {
+    installRequiredDependencies
+} = require('./setup-runner');
+
 function isInteractiveTerminal() {
     return Boolean(
         process.stdin.isTTY &&
@@ -65,6 +73,89 @@ function filterModules(modules, {
                 .includes(normalized)
         );
     });
+}
+
+async function promptOptionalFeatures(
+    registry,
+    moduleNames,
+    {
+        allowPreview = false,
+        existingSelections = {}
+    } = {}
+) {
+
+    if (!isInteractiveTerminal()) {
+        throw new Error(
+            'Feature selection prompts require a TTY'
+        );
+    }
+
+    const { checkbox } =
+        await import('@inquirer/prompts');
+
+    const featureSelections = {
+        ...existingSelections
+    };
+
+    for (const name of moduleNames) {
+
+        if (
+            existingSelections[name] &&
+            Object.keys(existingSelections[name]).length
+        ) {
+            continue;
+        }
+
+        const moduleData = loadModule(
+            registry,
+            name,
+            { allowPreview }
+        );
+
+        const optional = selectableFeatures(
+            moduleData.manifest.features
+        );
+
+        if (optional.length === 0) {
+
+            featureSelections[name] = resolveFeatures(
+                moduleData.manifest.features,
+                {}
+            ).features;
+
+            continue;
+        }
+
+        const chosen = await checkbox({
+            message: `Optional features for ${name}:`,
+            pageSize: 12,
+            choices: optional.map(feature => ({
+                name:
+                    `${feature.label}` +
+                    (feature.description
+                        ? ` — ${feature.description}`
+                        : ''),
+                value: feature.id,
+                checked: Boolean(
+                    feature.defaultEnabled
+                )
+            }))
+        });
+
+        const selectedMap = Object.fromEntries(
+            optional.map(feature => [
+                feature.id,
+                chosen.includes(feature.id)
+            ])
+        );
+
+        featureSelections[name] = resolveFeatures(
+            moduleData.manifest.features,
+            selectedMap
+        ).features;
+    }
+
+    return featureSelections;
 }
 
 async function runInteractiveSelection(
@@ -149,58 +240,11 @@ async function runInteractiveSelection(
             'Select at least one module'
     });
 
-    const featureSelections = {};
-
-    for (const name of selected) {
-
-        const moduleData = loadModule(
-            registry,
-            name,
-            { allowPreview: includePreview }
-        );
-
-        const optional = selectableFeatures(
-            moduleData.manifest.features
-        );
-
-        if (optional.length === 0) {
-
-            featureSelections[name] = resolveFeatures(
-                moduleData.manifest.features,
-                {}
-            ).features;
-
-            continue;
-        }
-
-        const chosen = await checkbox({
-            message: `Optional features for ${name}:`,
-            pageSize: 12,
-            choices: optional.map(feature => ({
-                name:
-                    `${feature.label}` +
-                    (feature.description
-                        ? ` — ${feature.description}`
-                        : ''),
-                value: feature.id,
-                checked: Boolean(
-                    feature.defaultEnabled
-                )
-            }))
-        });
-
-        const selectedMap = Object.fromEntries(
-            optional.map(feature => [
-                feature.id,
-                chosen.includes(feature.id)
-            ])
-        );
-
-        featureSelections[name] = resolveFeatures(
-            moduleData.manifest.features,
-            selectedMap
-        ).features;
-    }
+    const featureSelections = await promptOptionalFeatures(
+        registry,
+        selected,
+        { allowPreview: includePreview }
+    );
 
     const plan = planMultiModuleInstallation(
         registry,
@@ -269,6 +313,59 @@ async function runInteractiveSelection(
         }
     }
 
+    let dependencyProbe = null;
+
+    if (
+        plan.frontendPackages.length ||
+        plan.backendPackages.length
+    ) {
+
+        console.log(
+            '\nAnalyzing dependency compatibility...'
+        );
+
+        const detected = detectProject({
+            frontendDir: project.frontendDir,
+            backendDir: project.backendDir
+        });
+
+        try {
+
+            dependencyProbe =
+                await installRequiredDependencies(
+                    detected,
+                    plan.frontendPackages,
+                    plan.backendPackages,
+                    { dryRun: true }
+                );
+
+            for (const resolution of
+                dependencyProbe.resolutions || []
+            ) {
+
+                if (resolution.plan?.changes?.length) {
+
+                    console.log(
+                        `\nProposed dependency resolution (${resolution.target}):`
+                    );
+
+                    console.log(resolution.plan.summary);
+                }
+            }
+
+        } catch (error) {
+
+            if (error.code === 'DEPENDENCY_UNRESOLVABLE') {
+                console.error(
+                    `\n${error.message}`
+                );
+                throw error;
+            }
+
+            throw error;
+        }
+    }
+
     const proceed = await confirm({
         message: 'Apply this installation plan?',
         default: false
@@ -277,7 +374,8 @@ async function runInteractiveSelection(
     if (!proceed) {
         return {
             cancelled: true,
-            plan
+            plan,
+            dependencyProbe
         };
     }
 
@@ -286,13 +384,15 @@ async function runInteractiveSelection(
         plan,
         selected,
         featureSelections,
-        allowPreview: includePreview
+        allowPreview: includePreview,
+        dependencyProbe
     };
 }
 
 module.exports = {
     isInteractiveTerminal,
     filterModules,
+    promptOptionalFeatures,
     runInteractiveSelection,
     normalizeFeatureDefinitions
 };

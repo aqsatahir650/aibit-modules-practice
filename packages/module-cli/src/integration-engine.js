@@ -1328,6 +1328,8 @@ function applyViteAuthIntegration(
         serverPreflightSource,
         {
             backendDir,
+            entryFile: plan.backend.serverFile,
+            moduleDestination: 'modules/auth',
             signupEnabled
         }
     );
@@ -1516,7 +1518,7 @@ function applyViteAuthIntegration(
         status: complete
             ? (
                 changes.length
-                    ? 'integrated'
+                    ? (apply ? 'integrated' : 'planned')
                     : 'already-integrated'
             )
             : 'incomplete',
@@ -1596,6 +1598,8 @@ function applyApplicationIntegration(
             serverSource,
             {
                 backendDir,
+                entryFile: plan.backend.serverFile,
+                moduleDestination: 'modules/auth',
                 signupEnabled
             }
         );
@@ -1677,7 +1681,7 @@ function applyApplicationIntegration(
             status: complete
                 ? (
                     changes.length
-                        ? 'integrated'
+                        ? (apply ? 'integrated' : 'planned')
                         : 'already-integrated'
                 )
                 : 'incomplete',

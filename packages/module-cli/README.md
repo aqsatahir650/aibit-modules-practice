@@ -7,7 +7,7 @@ Common AiBit CLI for installing and maintaining hybrid modules.
 From a compatible React/Vite + Express/MySQL client project root:
 
 ```bash
-npx --yes --package=@aqsatahir650/practice-module-cli@2.0.1 aibit
+npx --yes --package=@aqsatahir650/practice-module-cli@2.0.2 aibit
 ```
 
 In an interactive terminal this detects the project, lists registry modules,
@@ -33,6 +33,15 @@ aibit setup auth --apply
 # Apply multiple modules in one planned batch
 aibit setup auth booking inventory --apply
 
+# Approve a specific dependency resolution plan (CI / non-interactive)
+aibit setup auth --apply --approve-deps=<plan-id>
+
+# Approve the printed dependency resolution plan
+aibit setup auth --apply --approve-deps
+
+# Show verbose npm conflict details when resolution fails
+aibit setup auth --apply --verbose
+
 # Repair application wiring for an already installed module
 aibit integrate auth
 aibit integrate auth --apply
@@ -48,13 +57,32 @@ aibit migrate auth --apply
 
 ## Feature selection
 
-Feature metadata comes from each module manifest.
+Feature metadata comes from each module manifest. The common CLI never hardcodes
+module-specific feature prompts; optional features are discovered from registry
+metadata for every selected module.
 
-- Required security capabilities are always enabled.
-- Optional features are shown only when they are implemented and configurable.
-- For authentication, registration (`signup`) is optional and controls `/register`
-  routing plus `signupEnabled` in the installed auth config.
-- Selected features are stored in the module installation record.
+- Required security capabilities are always enabled and cannot be deselected.
+- Optional features are shown when implemented and configurable.
+- Interactive `aibit` prompts for modules and optional features.
+- Interactive `aibit setup <module> --apply` skips module selection but still
+  prompts for optional features unless choices were supplied explicitly.
+- Non-interactive/CI sessions never hang waiting for feature prompts.
+
+```bash
+# Explicit feature choices (single module)
+aibit setup auth --apply --features signup=false
+
+# Explicit feature choices (multi-module)
+aibit setup auth inventory --apply --features auth:signup=false,inventory:foo=true
+
+# Accept registry defaults without prompting
+aibit setup auth --apply --accept-feature-defaults
+```
+
+- For authentication, disabling `signup` prevents `/register` page generation,
+  hides registration navigation, and disables the public signup API mount.
+- Selected features are stored in the module installation record and
+  `aibit-lock.json`. Integration repair and updates preserve prior selections.
 
 ## Registry options
 
@@ -134,6 +162,28 @@ rather than hardcoding port 5000.
 - Rollback does not reverse database schema changes.
 - Client customizations and CSS module styling are preserved.
 
+## Dependency conflict resolution
+
+Before writing module source, the CLI dry-runs `npm install --strict-peer-deps`
+for the shared dependency set across selected modules.
+
+Automatic without extra approval:
+
+- Install missing required dependencies
+- Reuse compatible installed dependencies
+- Choose versions inside existing declared ranges
+- Deduplicate shared requirements across modules
+
+Requires explicit approval (`--approve-deps`, plan id, or interactive confirm):
+
+- Downgrading a direct dependency
+- Changing a declared version range
+- Major upgrades outside the declared range
+- Framework majors (React, Next.js, Express, and similar)
+
+The CLI never uses `--force`, `--legacy-peer-deps`, or arbitrary npm overrides
+to bypass peer conflicts. Dry-run commands do not modify manifests or lockfiles.
+
 ## Known limitations
 
 - Application integration adapters are currently implemented for `auth`.
@@ -142,6 +192,8 @@ rather than hardcoding port 5000.
 - npm install, file install, and database migrate are not one distributed
   transaction. Failures are reported accurately; partial npm restoration is
   limited to package manifest/lockfile backups.
+- Dependency recovery restores package manifests and lockfiles; `node_modules`
+  may still need a manual `npm install` after a failed install mid-flight.
 
 ## License
 

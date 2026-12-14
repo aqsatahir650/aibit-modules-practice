@@ -2,10 +2,6 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 const {
-    installPackages
-} = require('./installer');
-
-const {
     detectProject,
     checkModuleCompatibility
 } = require('./compatibility');
@@ -13,6 +9,10 @@ const {
 const {
     resolveDependencies
 } = require('./dependency-resolver');
+
+const {
+    installWithConflictResolution
+} = require('./dependency-resolution');
 
 const {
     createSourcePlan,
@@ -34,10 +34,17 @@ const {
     normalizeFeatureDefinitions
 } = require('./feature-resolver');
 
-function installRequiredDependencies(
+async function installRequiredDependencies(
     project,
     frontendPackages,
-    backendPackages
+    backendPackages,
+    {
+        dryRun = false,
+        approveDeps = false,
+        approvePlanId = null,
+        interactiveApprover = null,
+        verbose = false
+    } = {}
 ) {
 
     const targets = [
@@ -56,76 +63,42 @@ function installRequiredDependencies(
     if (targets.length === 0) {
         return {
             installed: false,
-            targets: []
+            targets: [],
+            resolutions: []
         };
     }
+
+    const resolutions = [];
 
     for (const target of targets) {
-        installPackages(
+
+        const result = await installWithConflictResolution(
             target.directory,
             target.packages,
-            { dryRun: true }
-        );
-    }
-
-    const backups = [];
-
-    for (const directory of new Set(
-        targets.map(target => target.directory)
-    )) {
-
-        for (const filename of [
-            'package.json',
-            'package-lock.json'
-        ]) {
-
-            const file = path.join(
-                directory,
-                filename
-            );
-
-            backups.push({
-                file,
-                existed: fs.existsSync(file),
-                content: fs.existsSync(file)
-                    ? fs.readFileSync(file)
-                    : null
-            });
-        }
-    }
-
-    try {
-
-        for (const target of targets) {
-            installPackages(
-                target.directory,
-                target.packages
-            );
-        }
-
-        return {
-            installed: true,
-            targets
-        };
-
-    } catch (error) {
-
-        for (const backup of backups) {
-
-            if (backup.existed) {
-                fs.writeFileSync(
-                    backup.file,
-                    backup.content
-                );
-            } else {
-                fs.rmSync(backup.file, {
-                    force: true
-                });
+            {
+                dryRun,
+                approveDeps,
+                approvePlanId,
+                interactiveApprover,
+                verbose,
+                target: target.name
             }
-        }
+        );
 
-        throw error;
+        resolutions.push({
+            target: target.name,
+            directory: target.directory,
+            ...result
+        });
     }
+
+    return {
+        installed: resolutions.some(
+            item => item.installed
+        ),
+        targets,
+        resolutions
+    };
 }
 
 function applyFeatureConfiguration(
@@ -247,14 +220,18 @@ function planSingleModuleSetup(
     };
 }
 
-function applySingleModuleSetup(
+async function applySingleModuleSetup(
     moduleData,
     projectPaths,
     {
         features = null,
         skipDependencies = false,
         skipEnvironment = false,
-        skipIntegration = false
+        skipIntegration = false,
+        approveDeps = false,
+        approvePlanId = null,
+        interactiveApprover = null,
+        verbose = false
     } = {}
 ) {
 
@@ -281,12 +258,20 @@ function applySingleModuleSetup(
         };
     }
 
+    let dependencyInstall = null;
+
     if (!skipDependencies) {
 
-        installRequiredDependencies(
+        dependencyInstall = await installRequiredDependencies(
             planned.project,
             planned.dependencies.frontendPackages,
-            planned.dependencies.backendPackages
+            planned.dependencies.backendPackages,
+            {
+                approveDeps,
+                approvePlanId,
+                interactiveApprover,
+                verbose
+            }
         );
     }
 
@@ -339,6 +324,7 @@ function applySingleModuleSetup(
         ...planned,
         applied: true,
         status: 'installed',
+        dependencyInstall,
         sourceResult,
         environment,
         featureConfig,

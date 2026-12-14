@@ -124,6 +124,8 @@ function syncProjectLock(project) {
                 backend:
                     record.backend,
 
+                features: record.features || null,
+
                 record: path.relative(
 
                     projectRoot,
