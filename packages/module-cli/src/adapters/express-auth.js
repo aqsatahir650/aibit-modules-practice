@@ -124,6 +124,37 @@ function extractSignupFeature(source, fallback = true) {
     return match[1] === 'true';
 }
 
+function syncBackendFeatureFlags(
+    source,
+    { signupEnabled = true } = {}
+) {
+
+    const desired =
+        `{ signup: ${signupEnabled ? 'true' : 'false'} }`;
+
+    const pattern =
+        /features\s*:\s*\{\s*signup\s*:\s*(true|false)\s*\}/;
+
+    if (!pattern.test(source)) {
+        return {
+            source,
+            changed: false,
+            signupEnabled
+        };
+    }
+
+    const updated = source.replace(
+        pattern,
+        `features: ${desired}`
+    );
+
+    return {
+        source: updated,
+        changed: updated !== source,
+        signupEnabled
+    };
+}
+
 function insertAfterRequiresOrImports(
     source,
     statement,
@@ -698,7 +729,8 @@ function repairExistingBackendMount(
     source,
     {
         authSpecifier,
-        notes
+        notes,
+        signupEnabled = true
     }
 ) {
 
@@ -717,6 +749,22 @@ function repairExistingBackendMount(
     if (importFix.changed) {
         localNotes.push(
             `Corrected authentication import path to ${authSpecifier}`
+        );
+    }
+
+    // Selected features are authoritative over previously
+    // generated mount literals (e.g. signup enable/disable).
+    const featureFix = syncBackendFeatureFlags(
+        updated,
+        { signupEnabled }
+    );
+
+    updated = featureFix.source;
+    changed = changed || featureFix.changed;
+
+    if (featureFix.changed) {
+        localNotes.push(
+            `Updated authentication feature flags (signup=${signupEnabled}).`
         );
     }
 
@@ -765,10 +813,9 @@ function ensureBackendMount(
         moduleDestination
     });
 
-    const resolvedSignup = extractSignupFeature(
-        source,
-        signupEnabled
-    );
+    // Installation/feature selection is authoritative. Do not keep a
+    // stale generated features: { signup: false } after enable.
+    const resolvedSignup = Boolean(signupEnabled);
 
     const notes = [];
 
@@ -779,7 +826,8 @@ function ensureBackendMount(
 
         return repairExistingBackendMount(source, {
             authSpecifier,
-            notes
+            notes,
+            signupEnabled: resolvedSignup
         });
     }
 
@@ -1057,5 +1105,7 @@ module.exports = {
     scanBalancedCall,
     isCatchAllRegisteredBeforeAuthMount,
     replaceAuthImportSpecifiers,
-    moveCatchAllAfterAuthMount
+    moveCatchAllAfterAuthMount,
+    extractSignupFeature,
+    syncBackendFeatureFlags
 };

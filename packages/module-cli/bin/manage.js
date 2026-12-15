@@ -754,9 +754,22 @@ async function applyBatchedSetup(
         }
 
         if (module.migrationsPending) {
+            const {
+                formatNpxCommand
+            } = require('../src/cli-output');
+            const {
+                version: cliVersion
+            } = require('../package.json');
+
             console.log(
-                `\nDatabase migrations pending for ${module.name} ` +
-                `(run: aibit migrate ${module.name} --apply)`
+                `\nDatabase migrations pending for ${module.name}:`
+            );
+            console.log(
+                '  ' +
+                formatNpxCommand(
+                    cliVersion,
+                    ['migrate', module.name, '--apply']
+                )
             );
         }
     }
@@ -820,8 +833,26 @@ async function applyBatchedSetup(
                 console.error(
                     '\nDependency changes were not applied.'
                 );
+
+                const {
+                    formatNpxCommand
+                } = require('../src/cli-output');
+                const {
+                    version: cliVersion
+                } = require('../package.json');
+
+                console.error('Approve with:');
                 console.error(
-                    `Approve with: aibit setup ${moduleNames.join(' ')} --apply --approve-deps=${error.plan.id}`
+                    '  ' +
+                    formatNpxCommand(
+                        cliVersion,
+                        [
+                            'setup',
+                            ...moduleNames,
+                            '--apply',
+                            `--approve-deps=${error.plan.id}`
+                        ]
+                    )
                 );
 
                 if (options.verbose && error.plan.conflict?.raw) {
@@ -1226,13 +1257,31 @@ async function main() {
         const targetModule = moduleNames[1];
         const featureId = moduleNames[2];
 
+        const {
+            formatNpxCommand
+        } = require('../src/cli-output');
+
+        const {
+            version: cliVersion
+        } = require('../package.json');
+
         if (
             action !== 'enable' ||
             !targetModule ||
             !featureId
         ) {
             throw new Error(
-                'Usage: aibit feature enable <module> <feature> [--apply]'
+                'Usage: aibit feature enable <module> <feature> [--apply]\n' +
+                formatNpxCommand(
+                    cliVersion,
+                    [
+                        'feature',
+                        'enable',
+                        '<module>',
+                        '<feature>',
+                        '--apply'
+                    ]
+                )
             );
         }
 
@@ -1252,30 +1301,65 @@ async function main() {
                 applyEnableFeature
             } = require('../src/feature-lifecycle');
 
-            const result = applyEnableFeature(
+            let database = null;
+
+            try {
+                database =
+                    createMysqlConnectionFromEnv(
+                        project.backendDir
+                    );
+            } catch (_error) {
+                database = null;
+            }
+
+            const result = await applyEnableFeature(
                 moduleData,
                 project,
                 featureId,
-                { apply: options.apply }
+                {
+                    apply: options.apply,
+                    database
+                }
             );
 
-            if (result.alreadyEnabled) {
+            if (database) {
+                try {
+                    database.end();
+                } catch (_error) {
+                    // ignore
+                }
+            }
+
+            if (result.alreadyEnabled && result.complete) {
                 console.log(
                     `\nFeature ${featureId} is already enabled.`
                 );
                 return;
             }
 
-            console.log('\nFiles to add:');
-            console.table(
-                result.filesToAdd.map(file => ({
-                    source: file.path
-                }))
-            );
+            if (result.filesToAdd?.length) {
+                console.log('\nFiles to add:');
+                for (const file of result.filesToAdd) {
+                    console.log(`  - ${file.path}`);
+                }
+            }
 
             if (!options.apply) {
                 console.log(
-                    '\nDry run only. Re-run with --apply to enable the feature.'
+                    '\nDry run only. Re-run with:'
+                );
+                console.log(
+                    '  ' +
+                    formatNpxCommand(
+                        cliVersion,
+                        [
+                            'feature',
+                            'enable',
+                            targetModule,
+                            featureId,
+                            '--apply'
+                        ]
+                    )
                 );
                 return;
             }
@@ -1286,13 +1370,55 @@ async function main() {
 
             syncProjectLock(project);
 
+            if (!result.complete) {
+                console.error(
+                    `\nFeature ${featureId} was partially applied; ` +
+                    'application integration is incomplete.'
+                );
+
+                if (result.integration?.instructions) {
+                    for (const note of
+                        result.integration.instructions
+                    ) {
+                        console.error(`- ${note}`);
+                    }
+                }
+
+                process.exitCode = 1;
+                return;
+            }
+
             console.log(
                 `\nEnabled feature ${featureId} on ${targetModule}.`
             );
-            console.log(
-                'Run migrations if the feature added SQL files: ' +
-                `aibit migrate ${targetModule} --apply`
-            );
+
+            const pending =
+                result.migrationPlan?.pending || [];
+
+            if (!pending.length) {
+                console.log(
+                    'Database migrations are up to date. ' +
+                    'No additional migrations required.'
+                );
+            } else {
+                console.log(
+                    `\n${pending.length} migration(s) pending for the enabled feature.`
+                );
+                console.log(
+                    'Apply with explicit approval:'
+                );
+                console.log(
+                    '  ' +
+                    formatNpxCommand(
+                        cliVersion,
+                        [
+                            'migrate',
+                            targetModule,
+                            '--apply'
+                        ]
+                    )
+                );
+            }
         });
 
         return;
@@ -1854,12 +1980,27 @@ async function main() {
                 );
             }
 
-            console.log('\nPending migrations:');
-            console.table(
-                (result.pending || []).map(item => ({
-                    id: item.id
-                }))
-            );
+            const {
+                formatNpxCommand
+            } = require('../src/cli-output');
+
+            const {
+                version: cliVersion
+            } = require('../package.json');
+
+            const pending = result.pending || [];
+
+            if (!pending.length) {
+                console.log(
+                    '\nDatabase migrations are up to date. ' +
+                    'No additional migrations required.'
+                );
+            } else {
+                console.log('\nPending migrations:');
+                for (const item of pending) {
+                    console.log(`  - ${item.id}`);
+                }
+            }
 
             if (result.failed) {
                 console.error('\nMigration failed:');
@@ -1869,11 +2010,22 @@ async function main() {
             }
 
             if (options.apply) {
-                console.log('\nApplied migrations:');
-                console.table(result.appliedNow || []);
-            } else {
+                if ((result.appliedNow || []).length) {
+                    console.log('\nApplied migrations:');
+                    for (const id of result.appliedNow) {
+                        console.log(`  - ${id}`);
+                    }
+                }
+            } else if (pending.length) {
                 console.log(
-                    '\nDry run only. Re-run with --apply to execute pending migrations after review.'
+                    '\nDry run only. Apply with explicit approval:'
+                );
+                console.log(
+                    '  ' +
+                    formatNpxCommand(
+                        cliVersion,
+                        ['migrate', moduleName, '--apply']
+                    )
                 );
             }
 

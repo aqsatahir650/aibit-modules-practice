@@ -294,8 +294,22 @@ async function runInteractiveSelection(
         }
 
         if (module.migrationsPending) {
+            const {
+                formatNpxCommand
+            } = require('./cli-output');
+            const {
+                version: cliVersion
+            } = require('../package.json');
+
             console.log(
-                `\nDatabase migrations for ${module.name} remain pending until: aibit migrate ${module.name} --apply`
+                `\nDatabase migrations for ${module.name} remain pending until:`
+            );
+            console.log(
+                '  ' +
+                formatNpxCommand(
+                    cliVersion,
+                    ['migrate', module.name, '--apply']
+                )
             );
         }
     }

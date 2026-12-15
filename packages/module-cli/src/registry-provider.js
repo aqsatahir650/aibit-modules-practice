@@ -63,10 +63,96 @@ function runNpm(args, directory) {
     );
 }
 
+function registryCacheRoot(version) {
+
+    return path.join(
+        os.homedir(),
+        '.aibit',
+        'cache',
+        'registries',
+        version
+    );
+}
+
+function readCachedRegistry(version) {
+
+    const cacheRoot = registryCacheRoot(version);
+    const packageFile = path.join(
+        cacheRoot,
+        'package.json'
+    );
+    const directory = path.join(
+        cacheRoot,
+        'registry'
+    );
+
+    if (
+        !fs.existsSync(packageFile) ||
+        !fs.existsSync(
+            path.join(directory, 'registry.json')
+        )
+    ) {
+        return null;
+    }
+
+    const packageInfo = JSON.parse(
+        fs.readFileSync(packageFile, 'utf8')
+    );
+
+    if (
+        packageInfo.name !== REGISTRY_PACKAGE ||
+        packageInfo.version !== version
+    ) {
+        return null;
+    }
+
+    const registry = loadRegistry(directory);
+
+    if (registry.version !== version) {
+        return null;
+    }
+
+    return {
+        directory,
+        version: registry.version,
+        cached: true,
+        cleanup() {}
+    };
+}
+
+function writeRegistryCache(version, packageDirectory) {
+
+    const cacheRoot = registryCacheRoot(version);
+    const staging = `${cacheRoot}.staging-${process.pid}`;
+
+    fs.rmSync(staging, {
+        recursive: true,
+        force: true
+    });
+
+    fs.mkdirSync(staging, { recursive: true });
+
+    fs.cpSync(
+        packageDirectory,
+        staging,
+        { recursive: true }
+    );
+
+    fs.rmSync(cacheRoot, {
+        recursive: true,
+        force: true
+    });
+
+    fs.renameSync(staging, cacheRoot);
+
+    return path.join(cacheRoot, 'registry');
+}
+
 function retrieveRegistry({
     archive,
     localDirectory,
-    version = REGISTRY_VERSION
+    version = REGISTRY_VERSION,
+    forceRefresh = false
 } = {}) {
 
     // Local registry directory for development.
@@ -82,6 +168,7 @@ function retrieveRegistry({
         return {
             directory,
             version: registry.version,
+            cached: false,
             cleanup() {}
         };
     }
@@ -91,6 +178,18 @@ function retrieveRegistry({
         throw new Error(
             'Registry version must be an exact version'
         );
+    }
+
+    if (!archive && !forceRefresh) {
+
+        const cached = readCachedRegistry(version);
+
+        if (cached) {
+            console.log(
+                `\nUsing cached module registry ${version}.`
+            );
+            return cached;
+        }
     }
 
     const temporaryDirectory =
@@ -182,9 +281,27 @@ function retrieveRegistry({
             );
         }
 
+        if (!archive) {
+
+            const cachedDirectory = writeRegistryCache(
+                version,
+                packageDirectory
+            );
+
+            cleanup();
+
+            return {
+                directory: cachedDirectory,
+                version: registry.version,
+                cached: false,
+                cleanup() {}
+            };
+        }
+
         return {
             directory,
             version: registry.version,
+            cached: false,
             cleanup
         };
 
@@ -216,5 +333,7 @@ module.exports = {
     REGISTRY_PACKAGE,
     REGISTRY_VERSION,
     retrieveRegistry,
-    withRegistry
+    withRegistry,
+    registryCacheRoot,
+    readCachedRegistry
 };

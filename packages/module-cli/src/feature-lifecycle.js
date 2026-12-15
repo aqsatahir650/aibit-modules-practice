@@ -8,6 +8,7 @@ const {
 
 const {
     filterInventoryFiles,
+    filterMigrationFiles,
     buildFrontendIndexSource
 } = require('./feature-source');
 
@@ -19,6 +20,11 @@ const {
 const {
     readInstallationRecord
 } = require('./module-update');
+
+const {
+    listMigrationFiles,
+    planMigrations
+} = require('./migrate');
 
 function planEnableFeature(
     moduleData,
@@ -57,7 +63,8 @@ function planEnableFeature(
             featureId,
             alreadyEnabled: true,
             features: currentFeatures,
-            filesToAdd: []
+            filesToAdd: [],
+            migrationsToConsider: []
         };
     }
 
@@ -87,43 +94,47 @@ function planEnableFeature(
         file => !before.has(file.path)
     );
 
+    const migrationsDir = path.join(
+        context.integrationDir,
+        'migrations'
+    );
+
+    const onDisk = listMigrationFiles(migrationsDir);
+
+    const beforeMigrations = new Set(
+        filterMigrationFiles(
+            onDisk,
+            moduleData.manifest,
+            currentFeatures
+        ).map(file => file.name)
+    );
+
+    const afterMigrations = filterMigrationFiles(
+        onDisk,
+        moduleData.manifest,
+        nextFeatures
+    );
+
+    const migrationsToConsider = afterMigrations.filter(
+        file => !beforeMigrations.has(file.name)
+    );
+
     return {
         context,
         featureId,
         alreadyEnabled: false,
         features: nextFeatures,
-        filesToAdd
+        previousFeatures: currentFeatures,
+        filesToAdd,
+        migrationsToConsider
     };
 }
 
-function applyEnableFeature(
+function writeEnabledFeatureFiles(
     moduleData,
     project,
-    featureId,
-    { apply = false } = {}
+    plan
 ) {
-
-    const plan = planEnableFeature(
-        moduleData,
-        project,
-        featureId
-    );
-
-    if (plan.alreadyEnabled) {
-        return {
-            ...plan,
-            applied: false,
-            status: 'already-enabled'
-        };
-    }
-
-    if (!apply) {
-        return {
-            ...plan,
-            applied: false,
-            status: 'planned'
-        };
-    }
 
     const frontendRoot = fs.realpathSync(
         project.frontendDir ||
@@ -252,10 +263,7 @@ function applyEnableFeature(
         'utf8'
     );
 
-    if (
-        moduleData.manifest.name === 'auth' &&
-        plan.features.signup !== false
-    ) {
+    if (moduleData.manifest.name === 'auth') {
 
         const indexFile = path.join(
             frontendRoot,
@@ -288,15 +296,145 @@ function applyEnableFeature(
     );
 
     return {
+        added,
+        record,
+        frontendRoot,
+        backendRoot
+    };
+}
+
+function reconcileFeatureIntegration(
+    moduleData,
+    project,
+    features
+) {
+
+    const {
+        applyApplicationIntegration
+    } = require('./integration-engine');
+
+    return applyApplicationIntegration(
+        moduleData.manifest.name,
+        project,
+        {
+            apply: true,
+            features
+        }
+    );
+}
+
+async function applyEnableFeature(
+    moduleData,
+    project,
+    featureId,
+    {
+        apply = false,
+        database = null
+    } = {}
+) {
+
+    const plan = planEnableFeature(
+        moduleData,
+        project,
+        featureId
+    );
+
+    if (plan.alreadyEnabled) {
+
+        if (!apply) {
+            return {
+                ...plan,
+                applied: false,
+                status: 'already-enabled',
+                complete: true,
+                migrationPlan: null,
+                integration: null
+            };
+        }
+
+        const integration = reconcileFeatureIntegration(
+            moduleData,
+            project,
+            plan.features
+        );
+
+        return {
+            ...plan,
+            applied: Boolean(
+                integration.changed ||
+                integration.applied
+            ),
+            status: integration.complete
+                ? 'already-enabled'
+                : 'incomplete',
+            complete: Boolean(integration.complete),
+            integration,
+            migrationPlan: null
+        };
+    }
+
+    if (!apply) {
+        return {
+            ...plan,
+            applied: false,
+            status: 'planned',
+            complete: false,
+            migrationPlan: null,
+            integration: null
+        };
+    }
+
+    const written = writeEnabledFeatureFiles(
+        moduleData,
+        project,
+        plan
+    );
+
+    const integration = reconcileFeatureIntegration(
+        moduleData,
+        project,
+        plan.features
+    );
+
+    let migrationPlan = {
+        pending: plan.migrationsToConsider,
+        applied: [],
+        blockers: [],
+        offline: true
+    };
+
+    if (database) {
+
+        migrationPlan = await planMigrations({
+            migrationsDir: path.join(
+                plan.context.integrationDir,
+                'migrations'
+            ),
+            database,
+            features: plan.features,
+            featureDefinitions:
+                moduleData.manifest.features
+        });
+    }
+
+    const complete =
+        Boolean(integration.complete) &&
+        !(migrationPlan.blockers || []).length;
+
+    return {
         ...plan,
         applied: true,
-        status: 'enabled',
-        added,
-        record
+        status: complete ? 'enabled' : 'incomplete',
+        complete,
+        added: written.added,
+        record: written.record,
+        integration,
+        migrationPlan
     };
 }
 
 module.exports = {
     planEnableFeature,
-    applyEnableFeature
+    applyEnableFeature,
+    reconcileFeatureIntegration
 };

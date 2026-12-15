@@ -225,6 +225,21 @@ function printBanner(version) {
     console.log(`\nAiBit Module Manager v${version}`);
 }
 
+function formatNpxCommand(cliVersion, args = []) {
+
+    const version =
+        cliVersion ||
+        require('../package.json').version;
+
+    const tail = args.length
+        ? ` ${args.join(' ')}`
+        : '';
+
+    return (
+        `npx --yes --package=@aqsatahir650/practice-module-cli@${version} aibit${tail}`
+    );
+}
+
 module.exports = {
     supportsColor,
     printBanner,
@@ -236,5 +251,6 @@ module.exports = {
     printEnvironmentOverview,
     printCompactModulePlan,
     printCompactDependencyPlan,
-    printInstallationStatus
+    printInstallationStatus,
+    formatNpxCommand
 };
