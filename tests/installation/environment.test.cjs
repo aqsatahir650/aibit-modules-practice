@@ -6,7 +6,8 @@ const path = require('node:path');
 
 const {
     planEnvironment,
-    prepareEnvironment
+    prepareEnvironment,
+    isStrongSessionSecret
 } = require('../../packages/module-cli/src/environment');
 
 function tempBackend() {
@@ -119,6 +120,117 @@ test('preserves existing secrets', () => {
     );
 
     assert.ok(before.length <= after.length);
+
+    fs.rmSync(directory, {
+        recursive: true,
+        force: true
+    });
+});
+
+test('detects weak and empty session secrets without exposing values', () => {
+
+    const directory = tempBackend();
+
+    fs.writeFileSync(
+        path.join(directory, '.env'),
+        'SESSION_SECRET=short\nDB_HOST=localhost\n'
+    );
+
+    const plan = planEnvironment(
+        manifest,
+        { backend: { directory } }
+    );
+
+    const secret = plan.variables.find(
+        item => item.name === 'SESSION_SECRET'
+    );
+
+    assert.equal(secret.strength, 'weak');
+    assert.equal(secret.needsReplacement, true);
+    assert.equal(secret.configured, false);
+    assert.ok(isStrongSessionSecret('a'.repeat(32)));
+    assert.equal(isStrongSessionSecret('short'), false);
+
+    const preserved = prepareEnvironment(
+        manifest,
+        { backend: { directory } },
+        { replaceInvalidSecrets: false }
+    );
+
+    assert.ok(
+        preserved.deferredInvalidSecrets.includes(
+            'SESSION_SECRET'
+        )
+    );
+
+    const env = fs.readFileSync(
+        path.join(directory, '.env'),
+        'utf8'
+    );
+
+    assert.match(env, /SESSION_SECRET=short/);
+    assert.equal(
+        JSON.stringify(preserved).includes('short'),
+        false
+    );
+
+    const replaced = prepareEnvironment(
+        manifest,
+        { backend: { directory } },
+        { replaceInvalidSecrets: true }
+    );
+
+    const after = fs.readFileSync(
+        path.join(directory, '.env'),
+        'utf8'
+    );
+
+    assert.match(after, /SESSION_SECRET=[0-9a-f]{64}/);
+    assert.ok(
+        replaced.replacedSecrets.includes(
+            'SESSION_SECRET'
+        )
+    );
+    assert.doesNotMatch(after, /SESSION_SECRET=short/);
+
+    fs.rmSync(directory, {
+        recursive: true,
+        force: true
+    });
+});
+
+test('preserves valid existing session secrets', () => {
+
+    const directory = tempBackend();
+    const strong =
+        'existing-secret-value-0123456789abcdef';
+
+    assert.ok(isStrongSessionSecret(strong));
+
+    fs.writeFileSync(
+        path.join(directory, '.env'),
+        `SESSION_SECRET=${strong}\nDB_HOST=localhost\n`
+    );
+
+    const result = prepareEnvironment(
+        manifest,
+        { backend: { directory } },
+        { replaceInvalidSecrets: true }
+    );
+
+    const after = fs.readFileSync(
+        path.join(directory, '.env'),
+        'utf8'
+    );
+
+    assert.match(
+        after,
+        new RegExp(`SESSION_SECRET=${strong}`)
+    );
+    assert.equal(
+        result.replacedSecrets.length,
+        0
+    );
 
     fs.rmSync(directory, {
         recursive: true,

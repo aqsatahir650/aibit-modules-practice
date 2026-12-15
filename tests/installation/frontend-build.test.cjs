@@ -3,7 +3,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const {
+    execNpmSync
+} = require('../helpers/npm-exec.cjs');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 
@@ -70,25 +72,21 @@ test('auth frontend module builds with Vite', async t => {
         `import { defineConfig } from 'vite';\nimport react from '@vitejs/plugin-react';\nexport default defineConfig({ plugins: [react()], build: { outDir: 'dist' } });\n`
     );
 
-    execFileSync(
-        'npm',
+    execNpmSync(
         ['install', '--no-fund', '--no-audit'],
         {
             cwd: temp,
             stdio: 'pipe',
-            windowsHide: true,
-            shell: process.platform === 'win32'
+            windowsHide: true
         }
     );
 
-    execFileSync(
-        'npx',
-        ['vite', 'build'],
+    execNpmSync(
+        ['exec', '--', 'vite', 'build'],
         {
             cwd: temp,
             stdio: 'pipe',
-            windowsHide: true,
-            shell: process.platform === 'win32'
+            windowsHide: true
         }
     );
 
@@ -217,28 +215,29 @@ test('generated no-router auth integration compiles with Vite', async t => {
         'utf8'
     );
 
-    assert.match(appSource, /AiBitAuthPathRouter/);
-    assert.match(appSource, /Vite Home/);
+    const mainSource = fs.readFileSync(
+        path.join(frontend, 'src', 'main.jsx'),
+        'utf8'
+    );
 
-    execFileSync(
-        'npm',
+    assert.match(appSource, /Vite Home/);
+    assert.match(mainSource, /AiBitAuthPathRouter/);
+
+    execNpmSync(
         ['install', '--no-fund', '--no-audit'],
         {
             cwd: frontend,
             stdio: 'pipe',
-            windowsHide: true,
-            shell: process.platform === 'win32'
+            windowsHide: true
         }
     );
 
-    execFileSync(
-        'npx',
-        ['vite', 'build'],
+    execNpmSync(
+        ['exec', '--', 'vite', 'build'],
         {
             cwd: frontend,
             stdio: 'pipe',
-            windowsHide: true,
-            shell: process.platform === 'win32'
+            windowsHide: true
         }
     );
 

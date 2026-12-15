@@ -110,6 +110,55 @@ function generateSecret(config = {}) {
     return buffer.toString('hex');
 }
 
+/**
+ * Matches @aqsatahir650/practice-core-node createSessionMiddleware:
+ * secret must be a string with at least 32 UTF-8 bytes.
+ */
+function isStrongSessionSecret(value, minBytes = 32) {
+
+    return (
+        typeof value === 'string' &&
+        Buffer.byteLength(value, 'utf8') >= minBytes
+    );
+}
+
+function replaceEnvValue(file, name, value) {
+
+    const existing = readExistingFile(file);
+
+    if (existing === null) {
+
+        fs.writeFileSync(
+            file,
+            `${name}=${value}\n`,
+            {
+                encoding: 'utf8',
+                flag: 'wx'
+            }
+        );
+
+        return;
+    }
+
+    const pattern = new RegExp(
+        `^(\\s*(?:export\\s+)?${name}\\s*=).*$`,
+        'm'
+    );
+
+    let next;
+
+    if (pattern.test(existing)) {
+        next = existing.replace(pattern, `$1${value}`);
+    } else {
+        const suffix =
+            (existing.endsWith('\n') ? '' : '\n') +
+            `${name}=${value}\n`;
+        next = existing + suffix;
+    }
+
+    fs.writeFileSync(file, next, 'utf8');
+}
+
 function ensureGitignore(directory) {
 
     const gitignore = path.join(
@@ -228,7 +277,7 @@ function planEnvironment(manifest, project) {
                 String(combined[alias]).length > 0
         );
 
-        const configured =
+        const present =
         Boolean(detectedAlias) ||
         (
             name === 'DB_PASSWORD' &&
@@ -240,6 +289,49 @@ function planEnvironment(manifest, project) {
             )
         );
 
+        const rawValue = present
+            ? String(
+                combined[detectedAlias || name] ?? ''
+            )
+            : null;
+
+        const requiresStrength =
+            Boolean(config.generate) &&
+            Boolean(config.secret);
+
+        const strong = !requiresStrength ||
+            !present ||
+            isStrongSessionSecret(
+                rawValue,
+                Number(config.bytes) || 32
+            );
+
+        const emptySecret =
+            requiresStrength &&
+            present &&
+            rawValue === '';
+
+        const weakSecret =
+            requiresStrength &&
+            present &&
+            !emptySecret &&
+            !strong;
+
+        const configured =
+            present &&
+            !weakSecret &&
+            !emptySecret;
+
+        const processConflict =
+            requiresStrength &&
+            Object.prototype.hasOwnProperty.call(
+                process.env,
+                name
+            ) &&
+            present &&
+            String(process.env[name] || '') !==
+                String(rawValue || '');
+
         variables.push({
             name,
             required: Boolean(config.required),
@@ -248,12 +340,31 @@ function planEnvironment(manifest, project) {
             bytes: config.bytes,
             detect: aliases,
             configured,
+            present,
+            invalid:
+                Boolean(weakSecret || emptySecret),
+            strength: !present
+                ? 'missing'
+                : (
+                    emptySecret
+                        ? 'empty'
+                        : (
+                            weakSecret
+                                ? 'weak'
+                                : 'valid'
+                        )
+                ),
+            processConflict: Boolean(processConflict),
             documented: hasVariable(example, name),
             detectedFrom: detectedAlias || null,
             needsInput:
                 Boolean(config.required) &&
                 !configured &&
-                !config.generate
+                !config.generate &&
+                !weakSecret &&
+                !emptySecret,
+            needsReplacement:
+                Boolean(weakSecret || emptySecret)
         });
     }
 
@@ -266,7 +377,13 @@ function planEnvironment(manifest, project) {
             variable =>
                 variable.secret &&
                 variable.generate &&
-                !variable.configured
+                !variable.present
+        ),
+        invalidSecrets: variables.filter(
+            variable => variable.needsReplacement
+        ),
+        processConflicts: variables.filter(
+            variable => variable.processConflict
         ),
         missingRequired: variables.filter(
             variable => variable.needsInput
@@ -308,7 +425,8 @@ function prepareEnvironment(
     project,
     {
         applySecrets = true,
-        values = {}
+        values = {},
+        replaceInvalidSecrets = false
     } = {}
 ) {
 
@@ -322,6 +440,8 @@ function prepareEnvironment(
     const exampleLines = [];
     const environmentLines = [];
     const generated = [];
+    const replaced = [];
+    const deferredInvalid = [];
 
     for (const variable of plan.variables) {
 
@@ -334,8 +454,36 @@ function prepareEnvironment(
         }
 
         if (
-            applySecrets &&
+            variable.needsReplacement &&
             variable.generate
+        ) {
+
+            if (!replaceInvalidSecrets) {
+                deferredInvalid.push(variable.name);
+                continue;
+            }
+
+            if (!applySecrets) {
+                deferredInvalid.push(variable.name);
+                continue;
+            }
+
+            const secret = generateSecret(variable);
+
+            replaceEnvValue(
+                plan.environmentFile,
+                variable.name,
+                secret
+            );
+
+            replaced.push(variable.name);
+            continue;
+        }
+
+        if (
+            applySecrets &&
+            variable.generate &&
+            !variable.present
         ) {
 
             const secret = generateSecret(variable);
@@ -357,12 +505,33 @@ function prepareEnvironment(
 
             const provided = values[variable.name];
 
+            if (typeof provided !== 'string') {
+                throw new Error(
+                    `Missing value for ${variable.name}`
+                );
+            }
+
+            // Empty string is valid for local DB_PASSWORD.
             if (
-                typeof provided !== 'string' ||
-                !provided
+                !provided &&
+                variable.name !== 'DB_PASSWORD'
             ) {
                 throw new Error(
                     `Missing value for ${variable.name}`
+                );
+            }
+
+            if (
+                variable.generate &&
+                variable.secret &&
+                !isStrongSessionSecret(
+                    provided,
+                    Number(variable.bytes) || 32
+                )
+            ) {
+                throw new Error(
+                    `${variable.name} must be at least ` +
+                    `${Number(variable.bytes) || 32} UTF-8 bytes`
                 );
             }
 
@@ -389,6 +558,8 @@ function prepareEnvironment(
     return {
         ...refreshed,
         generatedSecrets: generated,
+        replacedSecrets: replaced,
+        deferredInvalidSecrets: deferredInvalid,
         // Never expose secret values in CLI output.
         variables: refreshed.variables.map(
             variable => ({
@@ -396,6 +567,12 @@ function prepareEnvironment(
                 required: variable.required,
                 secret: variable.secret,
                 configured: variable.configured,
+                strength: variable.strength,
+                invalid: variable.invalid,
+                needsReplacement:
+                    variable.needsReplacement,
+                processConflict:
+                    variable.processConflict,
                 documented: variable.documented,
                 detectedFrom: variable.detectedFrom,
                 needsInput: variable.needsInput
@@ -404,10 +581,109 @@ function prepareEnvironment(
     };
 }
 
+async function promptMissingEnvironment(
+    environmentPlan,
+    {
+        allowDefer = true
+    } = {}
+) {
+
+    const missing =
+        environmentPlan?.missingRequired || [];
+
+    if (!missing.length) {
+        return {
+            values: {},
+            deferred: false
+        };
+    }
+
+    const {
+        isInteractiveTerminal
+    } = require('./terminal');
+
+    if (!isInteractiveTerminal()) {
+        return {
+            values: {},
+            deferred: true
+        };
+    }
+
+    const { input, password, confirm } =
+        await import('@inquirer/prompts');
+
+    if (allowDefer) {
+
+        const configure = await confirm({
+            message:
+                'Configure missing environment values now?',
+            default: true
+        });
+
+        if (!configure) {
+            return {
+                values: {},
+                deferred: true
+            };
+        }
+    }
+
+    const values = {};
+
+    for (const variable of missing) {
+
+        const message = `${variable.name}:`;
+
+        if (variable.secret) {
+
+            const value = await password({
+                message,
+                mask: '*'
+            });
+
+            // Intentionally empty local DB password is allowed.
+            if (
+                variable.name === 'DB_PASSWORD' ||
+                (variable.detect || []).includes(
+                    'DB_PASSWORD'
+                )
+            ) {
+                values[variable.name] =
+                    value == null ? '' : String(value);
+            } else if (!value) {
+                throw new Error(
+                    `Missing value for ${variable.name}`
+                );
+            } else {
+                values[variable.name] = String(value);
+            }
+
+        } else {
+
+            const value = await input({
+                message,
+                validate: text =>
+                    String(text || '').length > 0 ||
+                    `${variable.name} is required`
+            });
+
+            values[variable.name] = String(value);
+        }
+    }
+
+    return {
+        values,
+        deferred: false
+    };
+}
+
 module.exports = {
     planEnvironment,
     prepareEnvironment,
+    promptMissingEnvironment,
     generateSecret,
+    isStrongSessionSecret,
+    replaceEnvValue,
     ensureGitignore,
     parseEnv
 };

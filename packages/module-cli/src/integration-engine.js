@@ -12,6 +12,8 @@ const {
 
 const expressAuth = require('./adapters/express-auth');
 
+const viteAuthRouting = require('./adapters/vite-auth-routing');
+
 const INTEGRATION_MANIFEST = {
     schemaVersion: 1,
     modules: {
@@ -45,8 +47,14 @@ const INTEGRATION_MANIFEST = {
 const PROVIDER_IMPORT =
     "import { AiBitProvider } from '@aqsatahir650/practice-core-react';";
 
-const AUTH_COMPONENT_IMPORT =
-    "import { Login, Register, resolveAuthConfig } from './modules/auth';";
+function buildAuthComponentImport(signupEnabled = true) {
+
+    const names = signupEnabled
+        ? 'Login, Register, resolveAuthConfig'
+        : 'Login, resolveAuthConfig';
+
+    return `import { ${names} } from './modules/auth';`;
+}
 
 function readTextFile(file) {
 
@@ -888,7 +896,8 @@ function hasLoginRoute(source) {
 
 function hasRegisterRoute(source) {
     return /path\s*=\s*['"]\/register['"]/.test(source) ||
-        /<Register[\s/>]/.test(source);
+        /<Register[\s/>]/.test(source) ||
+        /AiBitAuthPathRouter/.test(source);
 }
 
 function buildPathRouterHelper(signupEnabled) {
@@ -949,7 +958,10 @@ function ensureAuthRoutes(
 
         const importResult = ensureImportNamed(
             updated,
-            ['Login', ...(signupEnabled ? ['Register'] : [])],
+            [
+                'Login',
+                ...(signupEnabled ? ['Register'] : [])
+            ],
             './modules/auth'
         );
 
@@ -1034,122 +1046,19 @@ function ensureAuthRoutes(
         };
     }
 
-    // Applications without React Router: path-based wrapper.
-    if (/AiBitAuthPathRouter/.test(updated)) {
-        return {
-            source: updated,
-            changed: false,
-            complete: true
-        };
-    }
-
-    const importResult = insertAfterLastImport(
-        updated,
-        AUTH_COMPONENT_IMPORT
-    );
-
-    updated = importResult.source;
-    changed = changed || importResult.changed;
-
-    const helper = buildPathRouterHelper(signupEnabled);
-
-    const defaultFunction = updated.match(
-        /export\s+default\s+function\s+(\w+)/
-    );
-
-    if (defaultFunction) {
-
-        const componentName = defaultFunction[1];
-
-        updated = updated.replace(
-            /export\s+default\s+function\s+(\w+)/,
-            'function $1'
-        );
-
-        updated =
-            `${updated.trimEnd()}\n${helper}\n` +
-            'export default function AiBitIntegratedApp() {\n' +
-            '  return (\n' +
-            '    <AiBitAuthPathRouter>\n' +
-            `      <${componentName} />\n` +
-            '    </AiBitAuthPathRouter>\n' +
-            '  );\n' +
-            '}\n';
-
-        return {
-            source: updated,
-            changed: true,
-            complete: true
-        };
-    }
-
-    const defaultClass = updated.match(
-        /export\s+default\s+class\s+(\w+)/
-    );
-
-    if (defaultClass) {
-
-        const componentName = defaultClass[1];
-
-        updated = updated.replace(
-            /export\s+default\s+class\s+(\w+)/,
-            'class $1'
-        );
-
-        updated =
-            `${updated.trimEnd()}\n${helper}\n` +
-            'export default function AiBitIntegratedApp() {\n' +
-            '  return (\n' +
-            '    <AiBitAuthPathRouter>\n' +
-            `      <${componentName} />\n` +
-            '    </AiBitAuthPathRouter>\n' +
-            '  );\n' +
-            '}\n';
-
-        return {
-            source: updated,
-            changed: true,
-            complete: true
-        };
-    }
-
-    const defaultIdentifier = updated.match(
-        /export\s+default\s+(\w+)\s*;/
-    );
-
-    if (defaultIdentifier) {
-
-        const componentName = defaultIdentifier[1];
-
-        updated = updated.replace(
-            /export\s+default\s+(\w+)\s*;/,
-            ''
-        );
-
-        updated =
-            `${updated.trimEnd()}\n${helper}\n` +
-            'export default function AiBitIntegratedApp() {\n' +
-            '  return (\n' +
-            '    <AiBitAuthPathRouter>\n' +
-            `      <${componentName} />\n` +
-            '    </AiBitAuthPathRouter>\n' +
-            '  );\n' +
-            '}\n';
-
-        return {
-            source: updated,
-            changed: true,
-            complete: true
-        };
-    }
+    // Applications without React Router are handled by a dedicated
+    // generated AuthPathRouter wrapper around main.jsx, not by mutating
+    // complex App components. Keep App.jsx free of unused auth imports.
+    const cleaned = viteAuthRouting
+        .removeUnusedAuthComponentImports(updated);
 
     return {
-        source: updated,
-        changed,
+        source: cleaned.source,
+        changed: cleaned.changed,
         complete: false,
+        deferToMainPathRouter: true,
         instructions: [
-            'Add path-based Login/Register rendering that preserves the original App component, ' +
-            'or adopt a supported React Router Routes structure.'
+            'Authentication routes will be provided by AiBitAuthPathRouter in the application entry file.'
         ]
     };
 }
@@ -1170,9 +1079,16 @@ function writeUpdatedFile(file, previous, next) {
         return false;
     }
 
+    fs.mkdirSync(path.dirname(file), {
+        recursive: true
+    });
+
     const backup = `${file}.aibit-backup`;
 
-    if (!fs.existsSync(backup)) {
+    if (
+        fs.existsSync(file) &&
+        !fs.existsSync(backup)
+    ) {
         fs.copyFileSync(file, backup);
     }
 
@@ -1311,6 +1227,10 @@ function applyViteAuthIntegration(
     const blockers = [];
     let incomplete = false;
 
+    const frontendDir =
+        project.frontendDir ||
+        project.frontend?.directory;
+
     const portInfo = detectBackendPort(
         project,
         plan.backend.serverFile
@@ -1353,25 +1273,121 @@ function applyViteAuthIntegration(
         plan.frontend.appFile
     );
 
-    const appResult = ensureAuthRoutes(appSource, {
-        signupEnabled
-    });
+    const usesRouter = usesReactRouter(appSource) ||
+        (
+            plan.frontend.mainFile &&
+            usesReactRouter(
+                readTextFile(plan.frontend.mainFile)
+            )
+        );
 
-    if (appResult.instructions) {
-        instructions.push(...appResult.instructions);
-        incomplete = true;
+    let appResult;
+
+    if (usesRouter) {
+
+        appResult = ensureAuthRoutes(appSource, {
+            signupEnabled
+        });
+
+        if (appResult.instructions) {
+            instructions.push(...appResult.instructions);
+            incomplete = true;
+        }
+
+        if (!appResult.complete) {
+            incomplete = true;
+        }
+
+        transformations.push({
+            file: plan.frontend.appFile,
+            previous: appSource,
+            next: appResult.source,
+            changed: appResult.changed
+        });
+
+    } else {
+
+        // Prefer a dedicated path-router wrapper around main.jsx so
+        // complex App components keep their hooks and business logic.
+        const pathRouting =
+            viteAuthRouting.applyViteAuthPathRouting(
+                frontendDir,
+                {
+                    mainFile: plan.frontend.mainFile,
+                    appFile: plan.frontend.appFile,
+                    signupEnabled,
+                    language: plan.frontend.language
+                },
+                { apply: false }
+            );
+
+        if (pathRouting.instructions?.length) {
+            instructions.push(
+                ...pathRouting.instructions
+            );
+        }
+
+        if (!pathRouting.complete) {
+            incomplete = true;
+        }
+
+        if (pathRouting.notes?.length) {
+            notes.push(...pathRouting.notes);
+        }
+
+        for (const file of pathRouting.changes || []) {
+
+            let previous = '';
+            let next = '';
+
+            if (
+                file === pathRouting.routerFile
+            ) {
+                previous = fs.existsSync(file)
+                    ? readTextFile(file)
+                    : '';
+                next = viteAuthRouting
+                    .buildAuthPathRouterSource(
+                        signupEnabled
+                    );
+            } else if (
+                plan.frontend.mainFile &&
+                file === plan.frontend.mainFile
+            ) {
+                previous = readTextFile(file);
+                next = pathRouting.mainResult.source;
+            } else if (
+                plan.frontend.appFile &&
+                file === plan.frontend.appFile
+            ) {
+                previous = readTextFile(file);
+                next = pathRouting.appResult.source;
+            }
+
+            transformations.push({
+                file,
+                previous,
+                next,
+                changed: true
+            });
+        }
+
+        // Clean unused auth imports even when no other App changes.
+        if (
+            pathRouting.appResult?.changed &&
+            !transformations.some(
+                item =>
+                    item.file === plan.frontend.appFile
+            )
+        ) {
+            transformations.push({
+                file: plan.frontend.appFile,
+                previous: appSource,
+                next: pathRouting.appResult.source,
+                changed: true
+            });
+        }
     }
-
-    if (!appResult.complete) {
-        incomplete = true;
-    }
-
-    transformations.push({
-        file: plan.frontend.appFile,
-        previous: appSource,
-        next: appResult.source,
-        changed: appResult.changed
-    });
 
     if (plan.frontend.mainFile) {
 
@@ -1379,8 +1395,18 @@ function applyViteAuthIntegration(
             plan.frontend.mainFile
         );
 
+        let mainWorking = mainSource;
+
+        const plannedMain = transformations.find(
+            item => item.file === plan.frontend.mainFile
+        );
+
+        if (plannedMain?.next) {
+            mainWorking = plannedMain.next;
+        }
+
         const mainResult =
-            wrapMainWithProvider(mainSource);
+            wrapMainWithProvider(mainWorking);
 
         if (mainResult.instructions) {
             instructions.push(
@@ -1393,12 +1419,59 @@ function applyViteAuthIntegration(
             incomplete = true;
         }
 
-        transformations.push({
-            file: plan.frontend.mainFile,
-            previous: mainSource,
-            next: mainResult.source,
-            changed: mainResult.changed
-        });
+        if (plannedMain) {
+            plannedMain.next = mainResult.source;
+            plannedMain.changed =
+                plannedMain.changed ||
+                mainResult.changed;
+        } else {
+            transformations.push({
+                file: plan.frontend.mainFile,
+                previous: mainSource,
+                next: mainResult.source,
+                changed: mainResult.changed
+            });
+        }
+
+        if (!usesRouter) {
+
+            const pathInMain =
+                viteAuthRouting.ensurePathRouterInMain(
+                    mainResult.source,
+                    {
+                        routerImportPath:
+                            `./aibit/AiBitAuthPathRouter.${
+                                plan.frontend.language ===
+                                'typescript'
+                                    ? 'tsx'
+                                    : 'jsx'
+                            }`,
+                        signupEnabled
+                    }
+                );
+
+            const target = transformations.find(
+                item =>
+                    item.file === plan.frontend.mainFile
+            );
+
+            if (target) {
+                target.next = pathInMain.source;
+                target.changed =
+                    target.changed ||
+                    pathInMain.changed;
+            }
+
+            if (!pathInMain.complete) {
+                incomplete = true;
+                if (pathInMain.instructions) {
+                    instructions.push(
+                        ...pathInMain.instructions
+                    );
+                }
+            }
+        }
+
     } else {
         incomplete = true;
     }

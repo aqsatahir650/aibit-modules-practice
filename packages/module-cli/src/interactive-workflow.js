@@ -18,15 +18,8 @@ const {
 } = require('./compatibility');
 
 const {
-    installRequiredDependencies
-} = require('./setup-runner');
-
-function isInteractiveTerminal() {
-    return Boolean(
-        process.stdin.isTTY &&
-        process.stdout.isTTY
-    );
-}
+    isInteractiveTerminal
+} = require('./terminal');
 
 function filterModules(modules, {
     query = '',
@@ -331,6 +324,10 @@ async function runInteractiveSelection(
 
         try {
 
+            const {
+                installRequiredDependencies
+            } = require('./setup-runner');
+
             dependencyProbe =
                 await installRequiredDependencies(
                     detected,
@@ -345,11 +342,22 @@ async function runInteractiveSelection(
 
                 if (resolution.plan?.changes?.length) {
 
-                    console.log(
-                        `\nProposed dependency resolution (${resolution.target}):`
-                    );
+                    const reported =
+                        dependencyProbe.reportedPlanIds;
 
-                    console.log(resolution.plan.summary);
+                    if (
+                        !(reported instanceof Set) ||
+                        !reported.has(resolution.plan.id)
+                    ) {
+                        console.log(
+                            `\nProposed dependency resolution (${resolution.target}):`
+                        );
+                        console.log(resolution.plan.summary);
+                    }
+
+                    if (reported instanceof Set) {
+                        reported.add(resolution.plan.id);
+                    }
                 }
             }
 
@@ -366,8 +374,25 @@ async function runInteractiveSelection(
         }
     }
 
+    const pendingApprovals = (dependencyProbe?.resolutions || [])
+        .filter(item =>
+            item.plan?.needsApproval &&
+            item.plan?.changes?.length
+        )
+        .map(item => item.plan);
+
+    let confirmMessage = 'Apply this installation plan?';
+
+    if (pendingApprovals.length) {
+
+        confirmMessage =
+            'Apply this installation plan and approve the ' +
+            `dependency change${pendingApprovals.length > 1 ? 's' : ''} ` +
+            `(${pendingApprovals.map(item => item.id).join(', ')})?`;
+    }
+
     const proceed = await confirm({
-        message: 'Apply this installation plan?',
+        message: confirmMessage,
         default: false
     });
 
@@ -385,7 +410,10 @@ async function runInteractiveSelection(
         selected,
         featureSelections,
         allowPreview: includePreview,
-        dependencyProbe
+        dependencyProbe,
+        approvedDependencyPlanIds: pendingApprovals.map(
+            item => item.id
+        )
     };
 }
 

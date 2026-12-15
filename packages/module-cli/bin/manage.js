@@ -80,13 +80,17 @@ Usage:
   aibit init
   aibit setup <module> [module...] [--apply] [--preview]
       [--features <spec>] [--accept-feature-defaults]
-      [--approve-deps] [--approve-deps=<plan-id>] [--verbose]
+      [--approve-deps] [--approve-deps=<plan-id>]
+      [--replace-invalid-secrets] [--verbose]
   aibit integrate <module> [--apply]
   aibit diff <module>
   aibit outdated
   aibit update <module> [--dry-run | --apply] [--preview]
   aibit rollback <module> [--apply]
   aibit migrate <module> [--apply]
+  aibit auth create-user [--username <name>]
+      [--password-env <ENV_VAR>] [--role customer|admin]
+  aibit feature enable <module> <feature> [--apply]
 
 Feature selection:
 
@@ -148,7 +152,12 @@ function parseArguments(args) {
         acceptFeatureDefaults: false,
         featuresExplicit: false,
         featureSelections: {},
-        featureSpecs: []
+        featureSpecs: [],
+        username: null,
+        passwordEnv: null,
+        role: 'customer',
+        approvedDependencyPlanIds: [],
+        replaceInvalidSecrets: false
     };
 
     const positional = [];
@@ -168,6 +177,8 @@ function parseArguments(args) {
         } else if (value === '--accept-feature-defaults') {
             options.acceptFeatureDefaults = true;
             options.featuresExplicit = true;
+        } else if (value === '--replace-invalid-secrets') {
+            options.replaceInvalidSecrets = true;
         } else if (value === '--approve-deps') {
             options.approveDeps = true;
         } else if (value.startsWith('--approve-deps=')) {
@@ -184,6 +195,71 @@ function parseArguments(args) {
 
             options.approveDeps = planId;
             options.approvePlanId = planId;
+
+        } else if (
+            value === '--username' ||
+            value.startsWith('--username=')
+        ) {
+
+            let username = null;
+
+            if (value.startsWith('--username=')) {
+                username = value.slice('--username='.length);
+            } else {
+                username = args[++i];
+            }
+
+            if (!username || String(username).startsWith('--')) {
+                throw new Error(
+                    'Missing value for --username'
+                );
+            }
+
+            options.username = username;
+
+        } else if (
+            value === '--password-env' ||
+            value.startsWith('--password-env=')
+        ) {
+
+            let envName = null;
+
+            if (value.startsWith('--password-env=')) {
+                envName = value.slice(
+                    '--password-env='.length
+                );
+            } else {
+                envName = args[++i];
+            }
+
+            if (!envName || String(envName).startsWith('--')) {
+                throw new Error(
+                    'Missing value for --password-env'
+                );
+            }
+
+            options.passwordEnv = envName;
+
+        } else if (
+            value === '--role' ||
+            value.startsWith('--role=')
+        ) {
+
+            let role = null;
+
+            if (value.startsWith('--role=')) {
+                role = value.slice('--role='.length);
+            } else {
+                role = args[++i];
+            }
+
+            if (!role || String(role).startsWith('--')) {
+                throw new Error(
+                    'Missing value for --role'
+                );
+            }
+
+            options.role = role;
 
         } else if (
             value === '--features' ||
@@ -533,15 +609,34 @@ function summarizeSetupResults(results) {
 
 async function createDependencyApprover(options = {}) {
 
-    if (!isInteractiveTerminal()) {
+    const preApproved = new Set(
+        options.approvedDependencyPlanIds || []
+    );
+
+    if (
+        !isInteractiveTerminal() &&
+        preApproved.size === 0
+    ) {
         return null;
     }
 
     return async function approveDependencyPlan(plan) {
 
+        if (preApproved.has(plan.id)) {
+            return true;
+        }
+
+        if (!isInteractiveTerminal()) {
+            return false;
+        }
+
         console.log(
             '\nA dependency resolution requires your approval before continuing.'
         );
+
+        if (options.verbose) {
+            console.log(plan.summary);
+        }
 
         const { confirm } =
             await import('@inquirer/prompts');
@@ -659,6 +754,11 @@ async function applyBatchedSetup(
     const interactiveApprover =
         await createDependencyApprover(options);
 
+    const reportedPlanIds =
+        options.reportedPlanIds instanceof Set
+            ? options.reportedPlanIds
+            : new Set();
+
     const dependencyOptions = {
         dryRun: !options.apply,
         approveDeps: options.approveDeps,
@@ -666,7 +766,8 @@ async function applyBatchedSetup(
         interactiveApprover: options.apply
             ? interactiveApprover
             : null,
-        verbose: options.verbose
+        verbose: options.verbose,
+        reportedPlanIds
     };
 
     let dependencyInstall = null;
@@ -752,27 +853,30 @@ async function applyBatchedSetup(
             );
         }
 
-        for (const resolution of
-            dependencyInstall.resolutions || []
-        ) {
+        if (options.verbose) {
 
-            if (resolution.plan?.changes?.length) {
+            for (const resolution of
+                dependencyInstall.resolutions || []
+            ) {
 
-                console.log(
-                    `\nResolved dependency changes (${resolution.target}):`
-                );
+                if (resolution.plan?.changes?.length) {
 
-                console.table(
-                    resolution.plan.changes.map(change => ({
-                        package: change.name,
-                        from: change.fromVersion,
-                        to: change.toVersion,
-                        action: change.action,
-                        approval: change.needsApproval
-                            ? 'required'
-                            : 'automatic'
-                    }))
-                );
+                    console.log(
+                        `\nResolved dependency changes (${resolution.target}):`
+                    );
+
+                    console.table(
+                        resolution.plan.changes.map(change => ({
+                            package: change.name,
+                            from: change.fromVersion,
+                            to: change.toVersion,
+                            action: change.action,
+                            approval: change.needsApproval
+                                ? 'required'
+                                : 'automatic'
+                        }))
+                    );
+                }
             }
         }
 
@@ -824,7 +928,9 @@ async function applyBatchedSetup(
             project,
             {
                 features: module.features,
-                skipDependencies: true
+                skipDependencies: true,
+                replaceInvalidSecrets:
+                    options.replaceInvalidSecrets
             }
         );
 
@@ -1043,7 +1149,14 @@ async function runInteractive(options) {
             {
                 ...options,
                 apply: true,
-                preview: selection.allowPreview
+                preview: selection.allowPreview,
+                approvedDependencyPlanIds:
+                    selection.approvedDependencyPlanIds ||
+                    [],
+                reportedPlanIds:
+                    selection.dependencyProbe
+                        ?.reportedPlanIds ||
+                    new Set()
             },
             selection.featureSelections
         );
@@ -1081,13 +1194,152 @@ async function main() {
         'outdated',
         'update',
         'rollback',
-        'migrate'
+        'migrate',
+        'auth',
+        'feature'
     ];
 
     if (!commands.includes(command)) {
         throw new Error(
             `Unknown command: ${command}`
         );
+    }
+
+    if (command === 'feature') {
+
+        const action = moduleNames[0];
+        const targetModule = moduleNames[1];
+        const featureId = moduleNames[2];
+
+        if (
+            action !== 'enable' ||
+            !targetModule ||
+            !featureId
+        ) {
+            throw new Error(
+                'Usage: aibit feature enable <module> <feature> [--apply]'
+            );
+        }
+
+        const project = await resolveProjectForCli(
+            options
+        );
+
+        await withRegistry(options, async registry => {
+
+            const moduleData = loadModule(
+                registry,
+                targetModule,
+                { allowPreview: options.preview }
+            );
+
+            const {
+                applyEnableFeature
+            } = require('../src/feature-lifecycle');
+
+            const result = applyEnableFeature(
+                moduleData,
+                project,
+                featureId,
+                { apply: options.apply }
+            );
+
+            if (result.alreadyEnabled) {
+                console.log(
+                    `\nFeature ${featureId} is already enabled.`
+                );
+                return;
+            }
+
+            console.log('\nFiles to add:');
+            console.table(
+                result.filesToAdd.map(file => ({
+                    source: file.path
+                }))
+            );
+
+            if (!options.apply) {
+                console.log(
+                    '\nDry run only. Re-run with --apply to enable the feature.'
+                );
+                return;
+            }
+
+            const {
+                syncProjectLock
+            } = require('../src/project-lock');
+
+            syncProjectLock(project);
+
+            console.log(
+                `\nEnabled feature ${featureId} on ${targetModule}.`
+            );
+            console.log(
+                'Run migrations if the feature added SQL files: ' +
+                `aibit migrate ${targetModule} --apply`
+            );
+        });
+
+        return;
+    }
+
+    if (command === 'auth') {
+
+        const subcommand = moduleNames[0];
+
+        if (subcommand !== 'create-user') {
+            throw new Error(
+                'Usage: aibit auth create-user ' +
+                '[--username <name>] [--password-env <ENV>] [--role customer|admin]'
+            );
+        }
+
+        const project = await resolveProjectForCli(options);
+        const {
+            createAuthUser,
+            promptCreateAuthUser
+        } = require('../src/auth-provision');
+
+        let created;
+
+        if (options.username && options.passwordEnv) {
+
+            const password =
+                process.env[options.passwordEnv];
+
+            if (!password) {
+                throw new Error(
+                    `Environment variable ${options.passwordEnv} is empty or unset`
+                );
+            }
+
+            created = await createAuthUser({
+                backendDir: project.backendDir,
+                username: options.username,
+                password,
+                role: options.role || 'customer'
+            });
+
+        } else if (
+            options.username ||
+            options.passwordEnv
+        ) {
+            throw new Error(
+                'Non-interactive provisioning requires both ' +
+                '--username and --password-env'
+            );
+        } else {
+            created = await promptCreateAuthUser(
+                project.backendDir
+            );
+        }
+
+        console.log(
+            `\nCreated user ${created.username} ` +
+            `(id=${created.id}, role=${created.role})`
+        );
+
+        return;
     }
 
     const requiresModules = [
@@ -1141,19 +1393,26 @@ async function main() {
 
     const project = await resolveProjectForCli(options);
 
-    console.log('\nDetected project:');
-    console.table({
-        frontend: project.frontendDir,
-        backend: project.backendDir,
-        frontendFramework:
-            project.frontend?.framework ||
-            project.config?.frontend?.framework ||
-            null,
-        backendFramework:
-            project.backend?.framework ||
-            project.config?.backend?.framework ||
-            null
-    });
+    const {
+        printBanner,
+        printProjectDetected
+    } = require('../src/cli-output');
+
+    const {
+        version: cliVersion
+    } = require('../package.json');
+
+    printBanner(cliVersion);
+    printProjectDetected(project);
+
+    if (options.verbose) {
+        console.log('\nDetected project paths:');
+        console.table({
+            frontend: project.frontendDir,
+            backend: project.backendDir,
+            root: project.root || null
+        });
+    }
 
     if (command === 'doctor') {
 
@@ -1485,7 +1744,42 @@ async function main() {
             migrationsDir
         );
 
-        console.log('\nAvailable migrations:');
+        const selectedFeatures =
+            context.record.features || null;
+
+        let featureDefinitions = null;
+
+        await withRegistry(options, registry => {
+
+            try {
+
+                const moduleData = loadModule(
+                    registry,
+                    moduleName,
+                    { allowPreview: true }
+                );
+
+                featureDefinitions =
+                    moduleData.manifest.features || null;
+
+            } catch (_error) {
+                featureDefinitions = null;
+            }
+        });
+
+        if (selectedFeatures) {
+            console.log('\nSelected features:');
+            console.table(
+                Object.entries(selectedFeatures).map(
+                    ([id, enabled]) => ({
+                        feature: id,
+                        enabled
+                    })
+                )
+            );
+        }
+
+        console.log('\nAvailable migrations on disk:');
         console.table(
             files.map(file => ({
                 id: file.id,
@@ -1520,7 +1814,9 @@ async function main() {
             const result = await run({
                 migrationsDir,
                 database: connection,
-                apply: options.apply
+                apply: options.apply,
+                features: selectedFeatures,
+                featureDefinitions
             });
 
             connection.end();
@@ -1530,6 +1826,17 @@ async function main() {
                 console.table(result.blockers);
                 process.exitCode = 1;
                 return;
+            }
+
+            if (result.excludedByFeature?.length) {
+                console.log(
+                    '\nExcluded by feature selection:'
+                );
+                console.table(
+                    result.excludedByFeature.map(
+                        name => ({ migration: name })
+                    )
+                );
             }
 
             console.log('\nPending migrations:');

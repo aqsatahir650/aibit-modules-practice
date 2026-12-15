@@ -3,7 +3,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const {
+    execNpmSync
+} = require('../helpers/npm-exec.cjs');
 
 const {
     retrieveRegistry
@@ -22,11 +24,21 @@ const ROOT = path.resolve(__dirname, '..', '..');
 
 function run(command, args, cwd) {
 
+    if (command === 'npm') {
+        return execNpmSync(args, {
+            cwd,
+            windowsHide: true,
+            stdio: ['ignore', 'pipe', 'pipe']
+        });
+    }
+
+    const { execFileSync } = require('node:child_process');
+
     return execFileSync(command, args, {
         cwd,
         encoding: 'utf8',
         windowsHide: true,
-        shell: process.platform === 'win32',
+        shell: false,
         stdio: ['ignore', 'pipe', 'pipe']
     });
 }
@@ -59,8 +71,6 @@ test('packs required packages and installs auth from packed registry', () => {
 
     try {
 
-        run('npm', ['run', 'registry:build'], ROOT);
-
         const packages = [
             'core-node',
             'core-react',
@@ -74,6 +84,7 @@ test('packs required packages and installs auth from packed registry', () => {
                 'npm',
                 [
                     'pack',
+                    '--ignore-scripts',
                     '--pack-destination',
                     releases
                 ],
@@ -102,7 +113,7 @@ test('packs required packages and installs auth from packed registry', () => {
         assert.ok(
             archives.some(name =>
                 name.includes(
-                    'practice-module-registry-2.3.1'
+                    'practice-module-registry-2.3.2'
                 )
             )
         );
@@ -110,7 +121,7 @@ test('packs required packages and installs auth from packed registry', () => {
         assert.ok(
             archives.some(name =>
                 name.includes(
-                    'practice-module-cli-2.0.2'
+                    'practice-module-cli-2.0.3'
                 )
             )
         );
@@ -119,14 +130,14 @@ test('packs required packages and installs auth from packed registry', () => {
             releases,
             archives.find(name =>
                 name.includes(
-                    'practice-module-registry-2.3.1'
+                    'practice-module-registry-2.3.2'
                 )
             )
         );
 
         const provider = retrieveRegistry({
             archive: registryArchive,
-            version: '2.3.1'
+            version: '2.3.2'
         });
 
         try {
@@ -135,7 +146,7 @@ test('packs required packages and installs auth from packed registry', () => {
                 provider.directory
             );
 
-            assert.equal(registry.version, '2.3.1');
+            assert.equal(registry.version, '2.3.2');
 
             const moduleData = loadModule(
                 registry,
@@ -145,7 +156,7 @@ test('packs required packages and installs auth from packed registry', () => {
 
             assert.equal(
                 moduleData.manifest.version,
-                '2.3.1'
+                '2.3.2'
             );
 
             const result = installSource(
@@ -185,7 +196,7 @@ test('packs required packages and installs auth from packed registry', () => {
 
             assert.equal(
                 result.record.version,
-                '2.3.1'
+                '2.3.2'
             );
 
         } finally {

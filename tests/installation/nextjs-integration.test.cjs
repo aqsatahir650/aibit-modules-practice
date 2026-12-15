@@ -4,6 +4,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const {
+    execNpmSync
+} = require('../helpers/npm-exec.cjs');
 
 const {
     applyApplicationIntegration,
@@ -446,25 +449,21 @@ test('Next.js generated login page builds with next build when deps available', 
 
     assert.equal(result.complete, true);
 
-    execFileSync(
-        'npm',
+    execNpmSync(
         ['install', '--no-fund', '--no-audit'],
         {
             cwd: project.frontendDir,
             stdio: 'pipe',
-            windowsHide: true,
-            shell: process.platform === 'win32'
+            windowsHide: true
         }
     );
 
-    execFileSync(
-        'npx',
-        ['next', 'build'],
+    execNpmSync(
+        ['exec', '--', 'next', 'build'],
         {
             cwd: project.frontendDir,
             stdio: 'pipe',
             windowsHide: true,
-            shell: process.platform === 'win32',
             env: {
                 ...process.env,
                 NEXT_TELEMETRY_DISABLED: '1'

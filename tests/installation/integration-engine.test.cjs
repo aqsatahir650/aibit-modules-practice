@@ -180,21 +180,113 @@ test('integrates standard Vite app without React Router', () => {
         'utf8'
     );
 
+    const router = fs.readFileSync(
+        path.join(
+            project.frontendDir,
+            'src',
+            'aibit',
+            'AiBitAuthPathRouter.jsx'
+        ),
+        'utf8'
+    );
+
     const vite = fs.readFileSync(
         path.join(project.frontendDir, 'vite.config.js'),
         'utf8'
     );
 
-    assert.match(app, /AiBitAuthPathRouter/);
-    assert.match(app, /<Login\s*\/>/);
-    assert.match(app, /<Register\s*\/>/);
     assert.match(app, /function App\(/);
     assert.match(app, /Home/);
+    assert.doesNotMatch(app, /<Login\s*\/>/);
     assert.match(main, /AiBitProvider/);
+    assert.match(main, /AiBitAuthPathRouter/);
     assert.match(main, /StrictMode/);
+    assert.match(router, /<Login\s*\/>/);
+    assert.match(router, /<Register\s*\/>/);
     assert.match(vite, /server\s*:/);
     assert.match(vite, /['"]\/auth['"]/);
     assert.match(vite, /localhost:4000/);
+
+    fs.rmSync(project.root, {
+        recursive: true,
+        force: true
+    });
+});
+
+test('preserves complex App hooks and routes via path router', () => {
+
+    const project = createBaseProject({
+        app:
+            `import { useState, useEffect } from 'react';\n\n` +
+            `export default function App() {\n` +
+            `  const [items, setItems] = useState([]);\n` +
+            `  const [query, setQuery] = useState('');\n\n` +
+            `  useEffect(() => {\n` +
+            `    fetch('/api/items')\n` +
+            `      .then(response => response.json())\n` +
+            `      .then(setItems)\n` +
+            `      .catch(() => setItems([]));\n` +
+            `  }, []);\n\n` +
+            `  function handleSubmit(event) {\n` +
+            `    event.preventDefault();\n` +
+            `    setQuery('');\n` +
+            `  }\n\n` +
+            `  return (\n` +
+            `    <main>\n` +
+            `      <h1>Inventory</h1>\n` +
+            `      <form onSubmit={handleSubmit}>\n` +
+            `        <input value={query} onChange={event => setQuery(event.target.value)} />\n` +
+            `      </form>\n` +
+            `      <ul>{items.map(item => <li key={item}>{item}</li>)}</ul>\n` +
+            `    </main>\n` +
+            `  );\n` +
+            `}\n`
+    });
+
+    // Simulate a prior incomplete install that only added an unused import.
+    fs.writeFileSync(
+        path.join(project.frontendDir, 'src', 'App.jsx'),
+        `import { Login, Register, resolveAuthConfig } from './modules/auth';\n` +
+        fs.readFileSync(
+            path.join(project.frontendDir, 'src', 'App.jsx'),
+            'utf8'
+        )
+    );
+
+    const result = applyApplicationIntegration(
+        'auth',
+        project,
+        { apply: true }
+    );
+
+    assert.equal(result.complete, true);
+
+    const app = fs.readFileSync(
+        path.join(project.frontendDir, 'src', 'App.jsx'),
+        'utf8'
+    );
+
+    const main = fs.readFileSync(
+        path.join(project.frontendDir, 'src', 'main.jsx'),
+        'utf8'
+    );
+
+    assert.match(app, /useState/);
+    assert.match(app, /useEffect/);
+    assert.match(app, /Inventory/);
+    assert.doesNotMatch(
+        app,
+        /import\s*\{[^}]*Login[^}]*\}\s*from/
+    );
+    assert.match(main, /AiBitAuthPathRouter/);
+
+    const again = applyApplicationIntegration(
+        'auth',
+        project,
+        { apply: true }
+    );
+
+    assert.equal(again.complete, true);
 
     fs.rmSync(project.root, {
         recursive: true,
@@ -411,8 +503,13 @@ test('duplicate integration attempts are idempotent', () => {
         'already-integrated'
     );
 
-    const appAfterFirst = fs.readFileSync(
-        path.join(project.frontendDir, 'src', 'App.jsx'),
+    const mainAfterFirst = fs.readFileSync(
+        path.join(project.frontendDir, 'src', 'main.jsx'),
+        'utf8'
+    );
+
+    const mainAfterSecond = fs.readFileSync(
+        path.join(project.frontendDir, 'src', 'main.jsx'),
         'utf8'
     );
 
@@ -421,13 +518,14 @@ test('duplicate integration attempts are idempotent', () => {
         'utf8'
     );
 
-    assert.equal(appAfterFirst, appAfterSecond);
-    assert.match(appAfterSecond, /AiBitAuthPathRouter/);
+    assert.equal(mainAfterFirst, mainAfterSecond);
+    assert.match(mainAfterSecond, /AiBitAuthPathRouter/);
+    assert.match(appAfterSecond, /Home/);
     assert.equal(
-        (appAfterSecond.match(
-            /export default function AiBitIntegratedApp/g
-        ) || []).length,
-        1
+        (mainAfterSecond.match(
+            /AiBitAuthPathRouter/g
+        ) || []).length >= 2,
+        true
     );
 
     fs.rmSync(project.root, {
@@ -438,20 +536,39 @@ test('duplicate integration attempts are idempotent', () => {
 
 test('respects disabled signup feature', () => {
 
-    const source =
+    const routerSource = require(
+        '../../packages/module-cli/src/adapters/vite-auth-routing'
+    ).buildAuthPathRouterSource(false);
+
+    assert.match(routerSource, /<Login\s*\/>/);
+    assert.doesNotMatch(
+        routerSource,
+        /return <Register\s*\/>/
+    );
+    assert.doesNotMatch(
+        routerSource,
+        /from '\.\.\/modules\/auth'[\s\S]*Register/
+    );
+
+    const withRouter =
+        `import { Routes, Route } from 'react-router-dom';\n` +
         `export default function App() {\n` +
-        `  return <div>Home</div>;\n` +
+        `  return (\n` +
+        `    <Routes>\n` +
+        `      <Route path="/" element={<div>Home</div>} />\n` +
+        `    </Routes>\n` +
+        `  );\n` +
         `}\n`;
 
-    const result = ensureAuthRoutes(source, {
+    const result = ensureAuthRoutes(withRouter, {
         signupEnabled: false
     });
 
     assert.equal(result.complete, true);
-    assert.match(result.source, /<Login\s*\/>/);
+    assert.match(result.source, /path="\/login"/);
     assert.doesNotMatch(
         result.source,
-        /return <Register\s*\/>/
+        /path="\/register"/
     );
 });
 

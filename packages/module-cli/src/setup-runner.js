@@ -21,8 +21,13 @@ const {
 
 const {
     prepareEnvironment,
-    planEnvironment
+    planEnvironment,
+    promptMissingEnvironment
 } = require('./environment');
+
+const {
+    isInteractiveTerminal
+} = require('./terminal');
 
 const {
     applyApplicationIntegration,
@@ -43,22 +48,55 @@ async function installRequiredDependencies(
         approveDeps = false,
         approvePlanId = null,
         interactiveApprover = null,
-        verbose = false
+        verbose = false,
+        reportedPlanIds = null
     } = {}
 ) {
 
-    const targets = [
-        {
-            name: 'frontend',
-            directory: project.frontend.directory,
-            packages: frontendPackages
-        },
-        {
-            name: 'backend',
-            directory: project.backend.directory,
-            packages: backendPackages
-        }
-    ].filter(target => target.packages.length > 0);
+    const frontendDir = path.resolve(
+        project.frontend.directory
+    );
+
+    const backendDir = path.resolve(
+        project.backend.directory
+    );
+
+    const sharedManifest = frontendDir === backendDir;
+
+    let targets;
+
+    if (sharedManifest) {
+
+        const merged = [
+            ...new Set([
+                ...frontendPackages,
+                ...backendPackages
+            ])
+        ];
+
+        targets = merged.length
+            ? [{
+                name: 'shared',
+                directory: frontendDir,
+                packages: merged
+            }]
+            : [];
+
+    } else {
+
+        targets = [
+            {
+                name: 'frontend',
+                directory: frontendDir,
+                packages: frontendPackages
+            },
+            {
+                name: 'backend',
+                directory: backendDir,
+                packages: backendPackages
+            }
+        ].filter(target => target.packages.length > 0);
+    }
 
     if (targets.length === 0) {
         return {
@@ -67,6 +105,11 @@ async function installRequiredDependencies(
             resolutions: []
         };
     }
+
+    const sharedReported =
+        reportedPlanIds instanceof Set
+            ? reportedPlanIds
+            : new Set();
 
     const resolutions = [];
 
@@ -81,7 +124,8 @@ async function installRequiredDependencies(
                 approvePlanId,
                 interactiveApprover,
                 verbose,
-                target: target.name
+                target: target.name,
+                reportedPlanIds: sharedReported
             }
         );
 
@@ -97,7 +141,8 @@ async function installRequiredDependencies(
             item => item.installed
         ),
         targets,
-        resolutions
+        resolutions,
+        reportedPlanIds: sharedReported
     };
 }
 
@@ -108,10 +153,6 @@ function applyFeatureConfiguration(
 ) {
 
     if (moduleName !== 'auth' || !features) {
-        return { changed: false };
-    }
-
-    if (features.signup !== false) {
         return { changed: false };
     }
 
@@ -129,12 +170,23 @@ function applyFeatureConfiguration(
     }
 
     const source = fs.readFileSync(configFile, 'utf8');
+    const signupEnabled = features.signup !== false;
 
-    if (/signupEnabled\s*:\s*false/.test(source)) {
+    const desired = signupEnabled
+        ? 'signupEnabled: true'
+        : 'signupEnabled: false';
+
+    const already = signupEnabled
+        ? /signupEnabled\s*:\s*true/.test(source)
+        : /signupEnabled\s*:\s*false/.test(source);
+
+    if (already) {
         return { changed: false };
     }
 
-    if (!/signupEnabled\s*:\s*true/.test(source)) {
+    if (
+        !/signupEnabled\s*:\s*(true|false)/.test(source)
+    ) {
         return { changed: false };
     }
 
@@ -145,8 +197,8 @@ function applyFeatureConfiguration(
     }
 
     const updated = source.replace(
-        /signupEnabled\s*:\s*true/,
-        'signupEnabled: false'
+        /signupEnabled\s*:\s*(true|false)/,
+        desired
     );
 
     fs.writeFileSync(configFile, updated, 'utf8');
@@ -181,12 +233,14 @@ function planSingleModuleSetup(
     const dependencies = resolveDependencies(
         moduleData.manifest,
         project,
-        compatibility
+        compatibility,
+        { features: resolved.features }
     );
 
     const sourcePlan = createSourcePlan(
         moduleData,
-        project
+        project,
+        { features: resolved.features }
     );
 
     const environmentPlan = planEnvironment(
@@ -231,7 +285,8 @@ async function applySingleModuleSetup(
         approveDeps = false,
         approvePlanId = null,
         interactiveApprover = null,
-        verbose = false
+        verbose = false,
+        replaceInvalidSecrets = false
     } = {}
 ) {
 
@@ -290,14 +345,85 @@ async function applySingleModuleSetup(
 
     if (!skipEnvironment) {
 
+        const envTarget = {
+            backend: {
+                directory: projectPaths.backendDir
+            }
+        };
+
+        let promptedValues = {};
+        let replaceInvalidSecrets = false;
+
+        const plannedEnv = planEnvironment(
+            moduleData.manifest,
+            envTarget
+        );
+
+        if (
+            plannedEnv.processConflicts?.length
+        ) {
+            console.warn(
+                '\nWarning: process environment values conflict ' +
+                'with backend .env for: ' +
+                plannedEnv.processConflicts
+                    .map(item => item.name)
+                    .join(', ') +
+                '. The project .env file is authoritative.'
+            );
+        }
+
+        if (
+            plannedEnv.missingRequired?.length &&
+            isInteractiveTerminal()
+        ) {
+
+            const prompted =
+                await promptMissingEnvironment(
+                    plannedEnv
+                );
+
+            promptedValues = prompted.values || {};
+        }
+
+        if (plannedEnv.invalidSecrets?.length) {
+
+            console.warn(
+                '\nInvalid session secret detected in backend .env ' +
+                `(${plannedEnv.invalidSecrets.map(item => item.name).join(', ')}). ` +
+                'Core Node requires at least 32 UTF-8 bytes.'
+            );
+
+            if (replaceInvalidSecrets) {
+                // explicit non-interactive approval
+            } else if (isInteractiveTerminal()) {
+
+                const { confirm } =
+                    await import('@inquirer/prompts');
+
+                replaceInvalidSecrets = await confirm({
+                    message:
+                        'Generate and replace the invalid session secret?',
+                    default: false
+                });
+            }
+        }
+
         environment = prepareEnvironment(
             moduleData.manifest,
+            envTarget,
             {
-                backend: {
-                    directory: projectPaths.backendDir
-                }
+                values: promptedValues,
+                replaceInvalidSecrets
             }
         );
+
+        if (environment.deferredInvalidSecrets?.length) {
+            console.warn(
+                '\nEnvironment incomplete: invalid session secret was preserved. ' +
+                'Re-run interactively to approve replacement, or set a strong ' +
+                'SESSION_SECRET (32+ UTF-8 bytes) in the backend .env file.'
+            );
+        }
     }
 
     const featureConfig = applyFeatureConfiguration(

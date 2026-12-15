@@ -813,7 +813,8 @@ async function installWithConflictResolution(
         interactiveApprover = null,
         verbose = false,
         maxAttempts = MAX_RESOLUTION_ATTEMPTS,
-        target = null
+        target = null,
+        reportedPlanIds = null
     } = {}
 ) {
 
@@ -904,7 +905,20 @@ async function installWithConflictResolution(
 
             lastPlan = analysis.plan;
 
-            console.log(`\n${lastPlan.summary}`);
+            const alreadyReported =
+                reportedPlanIds instanceof Set &&
+                reportedPlanIds.has(lastPlan.id);
+
+            if (
+                verbose ||
+                !alreadyReported
+            ) {
+                console.log(`\n${lastPlan.summary}`);
+            }
+
+            if (reportedPlanIds instanceof Set) {
+                reportedPlanIds.add(lastPlan.id);
+            }
 
             if (dryRun) {
 

@@ -281,7 +281,8 @@ function planMultiModuleInstallation(
         const dependencies = resolveDependencies(
             manifest,
             project,
-            compatibility
+            compatibility,
+            { features: resolved.features }
         );
 
         if (!dependencies.compatible) {
@@ -353,7 +354,8 @@ function planMultiModuleInstallation(
 
             sourcePlan = createSourcePlan(
                 moduleData,
-                project
+                project,
+                { features: resolved.features }
             );
 
             if (sourcePlan.conflicts?.length) {

@@ -10,6 +10,11 @@ const {
     writeInstallationRecord
 } = require('./module-tracker');
 
+const {
+    filterInventoryFiles,
+    buildFrontendIndexSource
+} = require('./feature-source');
+
 function safeDestination(root, relativePath) {
 
     const segments = relativePath.split('/');
@@ -72,7 +77,11 @@ function pathExists(target) {
     }
 }
 
-function createSourcePlan(moduleData, project) {
+function createSourcePlan(
+    moduleData,
+    project,
+    { features = null } = {}
+) {
 
     const manifest = moduleData.manifest;
     const name = manifest.name;
@@ -109,6 +118,10 @@ function createSourcePlan(moduleData, project) {
         expectedFrontend
     );
 
+    // Tracking remains under the frontend tree for this release so
+    // baseline ownership, migrations, and three-way merge stay
+    // portable. Dual-layout (.aibit) read support lives in
+    // tracking-paths.js; full write migration is deferred.
     const integrationDir = safeDestination(
         frontendRoot,
         `aibit-integration/${name}`
@@ -192,10 +205,16 @@ function createSourcePlan(moduleData, project) {
         });
     }
 
+    const inventoryFiles = filterInventoryFiles(
+        moduleData.inventory.files,
+        manifest,
+        features
+    );
+
     const files = [];
     const seen = new Set();
 
-    for (const file of moduleData.inventory.files) {
+    for (const file of inventoryFiles) {
 
         const mapping = mappings.find(item =>
             file.path.startsWith(item.prefix)
@@ -311,7 +330,8 @@ function installSource(
     // Recalculate the plan before making changes
     const plan = createSourcePlan(
         moduleData,
-        project
+        project,
+        { features }
     );
 
     if (plan.conflicts.length > 0) {
@@ -369,6 +389,21 @@ function installSource(
             ) {
                 throw new Error(
                     `Installed file verification failed`
+                );
+            }
+
+            // Feature-aware barrel exports must not reference excluded files.
+            if (
+                file.source ===
+                    `${moduleData.manifest.frontend.source}/index.js` &&
+                features &&
+                features.signup === false
+            ) {
+
+                fs.writeFileSync(
+                    file.destination,
+                    buildFrontendIndexSource(features),
+                    'utf8'
                 );
             }
         }

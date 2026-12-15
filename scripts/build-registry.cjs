@@ -106,11 +106,6 @@ function buildRegistry() {
         path.join(PACKAGE_DIR, '.registry-build-')
     );
 
-    const backupDir = path.join(
-        stagingDir,
-        'previous-registry'
-    );
-
     const preparedDir = path.join(
         stagingDir,
         'prepared-registry'
@@ -176,38 +171,29 @@ function buildRegistry() {
             }
         );
 
-        if (fs.existsSync(OUTPUT_DIR)) {
-            fs.renameSync(OUTPUT_DIR, backupDir);
-        }
+        // Copy into the live output directory. Avoid renaming the
+        // published registry tree away — concurrent tests and Windows
+        // file locks otherwise race with EPERM/ENOENT failures.
+        fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 
-        try {
-            fs.renameSync(preparedDir, OUTPUT_DIR);
-        } catch (error) {
-            if (fs.existsSync(backupDir)) {
-                fs.renameSync(backupDir, OUTPUT_DIR);
-            }
+        fs.cpSync(preparedDir, OUTPUT_DIR, {
+            recursive: true,
+            force: true
+        });
 
-            throw error;
-        }
+        fs.rmSync(preparedDir, {
+            recursive: true,
+            force: true
+        });
 
         console.log('\nRegistry build successful.');
         console.log(`Output: ${OUTPUT_DIR}`);
 
     } finally {
-        // Preserve recovery files if restoration failed.
-        if (
-            fs.existsSync(backupDir) &&
-            !fs.existsSync(OUTPUT_DIR)
-        ) {
-            console.error(
-                `Registry backup retained: ${backupDir}`
-            );
-        } else {
-            fs.rmSync(stagingDir, {
-                recursive: true,
-                force: true
-            });
-        }
+        fs.rmSync(stagingDir, {
+            recursive: true,
+            force: true
+        });
     }
 }
 

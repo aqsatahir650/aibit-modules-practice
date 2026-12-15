@@ -2,6 +2,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
+const {
+    normalizeFeatureDefinitions,
+    resolveFeatures
+} = require('./feature-resolver');
+
+const {
+    filterMigrationFiles
+} = require('./feature-source');
+
 const TRACKING_TABLE = 'aibit_schema_migrations';
 
 function hashContent(content) {
@@ -38,6 +47,7 @@ function listMigrationFiles(migrationsDir) {
                 id: name.replace(/\.sql$/i, ''),
                 file,
                 name,
+                relativePath: `migrations/${name}`,
                 checksum: hashContent(content),
                 content
             };
@@ -164,9 +174,30 @@ async function inspectUsersCompatibility(query) {
     }
 }
 
+function resolveSelectedFeatures(
+    featureDefinitions,
+    selectedFeatures
+) {
+
+    if (!featureDefinitions) {
+        return selectedFeatures || null;
+    }
+
+    if (!selectedFeatures) {
+        return null;
+    }
+
+    return resolveFeatures(
+        normalizeFeatureDefinitions(featureDefinitions),
+        selectedFeatures
+    ).features;
+}
+
 async function planMigrations({
     migrationsDir,
-    database
+    database,
+    features = null,
+    featureDefinitions = null
 }) {
 
     const query = createQuery(database);
@@ -179,21 +210,42 @@ async function planMigrations({
             pending: [],
             applied: [],
             blockers: [compatibility.reason],
-            compatibility
+            compatibility,
+            features: features || null,
+            excludedByFeature: []
         };
     }
 
-    const files = listMigrationFiles(migrationsDir);
+    const allFiles = listMigrationFiles(migrationsDir);
+
+    const selected = resolveSelectedFeatures(
+        featureDefinitions,
+        features
+    );
+
+    const files = filterMigrationFiles(
+        allFiles,
+        { features: featureDefinitions },
+        selected
+    );
+
+    const excludedByFeature = allFiles
+        .filter(file =>
+            !files.some(item => item.id === file.id)
+        )
+        .map(file => file.name);
+
     const applied = await loadAppliedMigrations(query);
 
     const pending = [];
     const recorded = [];
     const blockers = [];
 
-    for (const file of files) {
+    // Previously applied migrations remain immutable even when
+    // a feature is later disabled — never drop tracking rows.
+    for (const file of allFiles) {
 
         if (!applied.has(file.id)) {
-            pending.push(file);
             continue;
         }
 
@@ -213,23 +265,36 @@ async function planMigrations({
         });
     }
 
+    for (const file of files) {
+
+        if (!applied.has(file.id)) {
+            pending.push(file);
+        }
+    }
+
     return {
         pending,
         applied: recorded,
         blockers,
-        compatibility
+        compatibility,
+        features: selected,
+        excludedByFeature
     };
 }
 
 async function applyMigrations({
     migrationsDir,
     database,
-    apply = false
+    apply = false,
+    features = null,
+    featureDefinitions = null
 }) {
 
     const plan = await planMigrations({
         migrationsDir,
-        database
+        database,
+        features,
+        featureDefinitions
     });
 
     if (plan.blockers.length > 0) {
@@ -251,7 +316,7 @@ async function applyMigrations({
     const query = createQuery(database);
 
     await ensureTrackingTable(query);
-    
+
     const appliedNow = [];
 
     for (const migration of plan.pending) {

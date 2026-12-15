@@ -3,7 +3,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const {
+    execNpmSync
+} = require('../helpers/npm-exec.cjs');
 
 const {
     withRegistry,
@@ -228,9 +230,13 @@ test('withRegistry cleans retrieved archive registry only after async handler co
         path.join(os.tmpdir(), 'aibit-pack-registry-')
     );
 
-    execFileSync(
-        'npm',
-        ['pack', '--pack-destination', packDir],
+    execNpmSync(
+        [
+            'pack',
+            '--ignore-scripts',
+            '--pack-destination',
+            packDir
+        ],
         {
             cwd: path.join(
                 ROOT,
@@ -238,8 +244,7 @@ test('withRegistry cleans retrieved archive registry only after async handler co
                 'module-registry'
             ),
             stdio: 'pipe',
-            windowsHide: true,
-            shell: process.platform === 'win32'
+            windowsHide: true
         }
     );
 
@@ -259,7 +264,7 @@ test('withRegistry cleans retrieved archive registry only after async handler co
     await withRegistry(
         {
             archive,
-            version: '2.3.1'
+            version: '2.3.2'
         },
         async (registry, provider) => {
 

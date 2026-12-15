@@ -8,7 +8,8 @@ const {
 function resolveDependencies(
     manifest,
     project,
-    compatibility
+    compatibility,
+    { features = null } = {}
 ) {
 
     const frontendPackages = [];
@@ -16,6 +17,65 @@ function resolveDependencies(
     const reused = [];
     const warnings = [];
     const blockers = [...compatibility.blockers];
+
+    const {
+        normalizeFeatureDefinitions
+    } = require('./feature-resolver');
+
+    const definitions = normalizeFeatureDefinitions(
+        manifest.features
+    );
+
+    if (features && definitions) {
+
+        for (const [featureId, enabled] of Object.entries(
+            features
+        )) {
+
+            if (enabled === false) {
+                continue;
+            }
+
+            const definition = definitions[featureId];
+
+            if (!definition?.npmDependencies) {
+                continue;
+            }
+
+            for (const [name, range] of Object.entries(
+                definition.npmDependencies
+            )) {
+
+                const target =
+                    definition.npmDependenciesTarget ===
+                        'backend'
+                        ? backendPackages
+                        : frontendPackages;
+
+                const dependency = detectDependency(
+                    definition.npmDependenciesTarget ===
+                        'backend'
+                        ? project.backend.directory
+                        : project.frontend.directory,
+                    name
+                );
+
+                const check = checkDependency(
+                    dependency,
+                    range
+                );
+
+                resolveCheck(
+                    check,
+                    target,
+                    definition.npmDependenciesTarget ===
+                        'backend'
+                        ? 'backend'
+                        : 'frontend'
+                );
+            }
+        }
+    }
 
     function resolveCheck(
         check,

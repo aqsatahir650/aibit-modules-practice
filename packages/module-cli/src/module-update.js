@@ -273,8 +273,31 @@ function planModuleUpdate(
         };
     }
 
+    const {
+        filterInventoryFiles,
+        shouldInstallSourceFile
+    } = require('./feature-source');
+
+    const {
+        normalizeFeatureDefinitions
+    } = require('./feature-resolver');
+
+    const selectedFeatures =
+        context.record.features || null;
+
+    const featureDefinitions =
+        normalizeFeatureDefinitions(
+            moduleData.manifest.features
+        );
+
+    const allowedInventory = filterInventoryFiles(
+        moduleData.inventory.files,
+        moduleData.manifest,
+        selectedFeatures
+    );
+
     const incomingBySource = new Map(
-        moduleData.inventory.files.map(file => [
+        allowedInventory.map(file => [
             file.path,
             file
         ])
@@ -313,6 +336,20 @@ function planModuleUpdate(
             context,
             file
         );
+
+        const featureAllowed = shouldInstallSourceFile(
+            file.source,
+            {
+                definitions: featureDefinitions,
+                selectedFeatures
+            }
+        );
+
+        // Preserve deselected feature source in place.
+        // Do not restore it from upstream or delete it on update.
+        if (!featureAllowed) {
+            continue;
+        }
 
         const incoming = incomingBySource.get(
             file.source
