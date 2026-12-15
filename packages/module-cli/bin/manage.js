@@ -670,25 +670,18 @@ async function applyBatchedSetup(
         }
     );
 
-    console.log('\nPlanned modules (dependency order):');
-    console.table(
-        plan.modules.map(module => ({
-            module: module.name,
-            version: module.version,
-            requested: module.requested,
-            alreadyInstalled: module.alreadyInstalled,
-            features: Object.entries(module.features)
-                .filter(([, enabled]) => enabled)
-                .map(([id]) => id)
-                .join(', ')
-        }))
-    );
+    const {
+        printCompactModulePlan,
+        printCompactDependencyPlan,
+        printEnvironmentOverview
+    } = require('../src/cli-output');
 
-    console.log('\nShared dependency plan:');
-    console.log({
-        frontend: plan.frontendPackages,
-        backend: plan.backendPackages,
-        reused: plan.reused
+    printCompactModulePlan(plan.modules, {
+        verbose: options.verbose
+    });
+
+    printCompactDependencyPlan(plan, {
+        verbose: options.verbose
     });
 
     if (plan.warnings.length) {
@@ -708,10 +701,16 @@ async function applyBatchedSetup(
 
     for (const module of plan.modules) {
 
-        if (module.environmentPlan?.variables) {
+        printEnvironmentOverview(
+            module.environmentPlan
+        );
+
+        if (options.verbose &&
+            module.environmentPlan?.variables
+        ) {
 
             console.log(
-                `\nEnvironment requirements (${module.name}):`
+                `\nEnvironment details (${module.name}):`
             );
 
             console.table(
@@ -727,14 +726,30 @@ async function applyBatchedSetup(
                 `\nMissing required database configuration (${module.name}):`
             );
 
-            console.table(
+            for (const item of
                 module.environmentPlan.missingRequired
-            );
+            ) {
+                console.log(`  - ${item.name}`);
+            }
+
+            if (options.verbose) {
+                console.table(
+                    module.environmentPlan.missingRequired
+                );
+            }
         }
 
-        if (module.integrationPlan) {
+        if (module.integrationPlan && options.verbose) {
             printIntegrationResult(
                 module.integrationPlan
+            );
+        } else if (
+            module.integrationPlan &&
+            !module.integrationPlan.complete
+        ) {
+            console.log(
+                `\nIntegration for ${module.name}: ` +
+                `${module.integrationPlan.status || 'incomplete'}`
             );
         }
 

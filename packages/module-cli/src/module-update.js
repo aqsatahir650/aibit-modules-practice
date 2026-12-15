@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const semver = require('semver');
 
 const {
@@ -357,9 +358,13 @@ function planModuleUpdate(
 
         if (!incoming) {
 
+            const expectedHash =
+                file.installedHash ||
+                file.originalHash;
+
             if (
                 fs.existsSync(current) &&
-                hashFile(current) !== file.originalHash
+                hashFile(current) !== expectedHash
             ) {
                 conflicts.push({
                     type: 'removed-but-customized',
@@ -380,11 +385,60 @@ function planModuleUpdate(
             incoming.path
         );
 
-        const merge = threeWayMergeFiles({
-            baselineFile: baseline,
-            currentFile: current,
-            incomingFile
-        });
+        let mergeIncoming = incomingFile;
+        let tempIncoming = null;
+
+        // Re-apply the same authorized feature transform used at
+        // install so updates merge against the transformed baseline.
+        if (
+            file.transformed ||
+            (
+                file.source ===
+                    `${moduleData.manifest.frontend.source}/index.js` &&
+                selectedFeatures &&
+                selectedFeatures.signup === false
+            )
+        ) {
+
+            const {
+                buildFrontendIndexSource
+            } = require('./feature-source');
+
+            const transformed =
+                buildFrontendIndexSource(
+                    selectedFeatures || { signup: false }
+                );
+
+            tempIncoming = path.join(
+                os.tmpdir(),
+                `aibit-incoming-${process.pid}-${Date.now()}.js`
+            );
+
+            fs.writeFileSync(
+                tempIncoming,
+                transformed,
+                'utf8'
+            );
+
+            mergeIncoming = tempIncoming;
+        }
+
+        let merge;
+
+        try {
+
+            merge = threeWayMergeFiles({
+                baselineFile: baseline,
+                currentFile: current,
+                incomingFile: mergeIncoming
+            });
+
+        } finally {
+
+            if (tempIncoming && fs.existsSync(tempIncoming)) {
+                fs.rmSync(tempIncoming, { force: true });
+            }
+        }
 
         if (!merge.ok) {
             conflicts.push({

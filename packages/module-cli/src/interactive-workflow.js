@@ -250,26 +250,14 @@ async function runInteractiveSelection(
         }
     );
 
-    console.log('\nInstallation plan:');
-    console.table(
-        plan.modules.map(module => ({
-            module: module.name,
-            version: module.version,
-            order: plan.order.indexOf(module.name) + 1,
-            features: Object.entries(module.features)
-                .filter(([, enabled]) => enabled)
-                .map(([id]) => id)
-                .join(', '),
-            alreadyInstalled: module.alreadyInstalled
-        }))
-    );
+    const {
+        printCompactModulePlan,
+        printCompactDependencyPlan,
+        printEnvironmentOverview
+    } = require('./cli-output');
 
-    console.log('\nDependencies to install:');
-    console.log({
-        frontend: plan.frontendPackages,
-        backend: plan.backendPackages,
-        reused: plan.reused
-    });
+    printCompactModulePlan(plan.modules);
+    printCompactDependencyPlan(plan);
 
     if (plan.warnings.length) {
         console.log('\nWarnings:');
@@ -288,15 +276,21 @@ async function runInteractiveSelection(
 
     for (const module of plan.modules) {
 
+        printEnvironmentOverview(
+            module.environmentPlan
+        );
+
         if (module.environmentPlan?.missingRequired?.length) {
 
             console.log(
                 `\nMissing required environment for ${module.name}:`
             );
 
-            console.table(
+            for (const item of
                 module.environmentPlan.missingRequired
-            );
+            ) {
+                console.log(`  - ${item.name}`);
+            }
         }
 
         if (module.migrationsPending) {

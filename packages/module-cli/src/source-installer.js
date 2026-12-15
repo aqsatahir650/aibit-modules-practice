@@ -357,6 +357,8 @@ function installSource(
             createdDirectories.push(directory);
         }
 
+        const installedFiles = [];
+
         for (const file of plan.files) {
 
             const source = resolveSafePath(
@@ -364,6 +366,7 @@ function installSource(
                 file.source
             );
 
+            // Always verify published registry bytes first.
             if (
                 hashFile(source) !== file.sha256
             ) {
@@ -388,11 +391,15 @@ function installSource(
                 file.sha256
             ) {
                 throw new Error(
-                    `Installed file verification failed`
+                    `Installed file verification failed: ${file.source}`
                 );
             }
 
-            // Feature-aware barrel exports must not reference excluded files.
+            let installedHash = file.sha256;
+            let transformed = false;
+
+            // Authorized feature transforms run only after the
+            // original inventory checksum has been verified.
             if (
                 file.source ===
                     `${moduleData.manifest.frontend.source}/index.js` &&
@@ -400,19 +407,35 @@ function installSource(
                 features.signup === false
             ) {
 
+                const next = buildFrontendIndexSource(
+                    features
+                );
+
                 fs.writeFileSync(
                     file.destination,
-                    buildFrontendIndexSource(features),
+                    next,
                     'utf8'
                 );
+
+                installedHash = hashFile(
+                    file.destination
+                );
+                transformed = true;
             }
+
+            installedFiles.push({
+                ...file,
+                originalHash: file.sha256,
+                installedHash,
+                transformed
+            });
         }
 
         const record = writeInstallationRecord(
             plan.integrationDir,
             moduleData,
             project,
-            plan.files,
+            installedFiles,
             { features }
         );
 

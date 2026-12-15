@@ -27,10 +27,13 @@ function writeInstallationRecord(
 
     for (const file of installedFiles) {
 
-        const original = resolveSafePath(
-            moduleData.directory,
-            file.source
-        );
+        const originalHash =
+            file.originalHash || file.sha256;
+
+        const installedHash =
+            file.installedHash || file.sha256;
+
+        const transformed = Boolean(file.transformed);
 
         const baseline = path.join(
             baselineDir,
@@ -41,15 +44,40 @@ function writeInstallationRecord(
             recursive: true
         });
 
-        fs.copyFileSync(
-            original,
-            baseline,
-            fs.constants.COPYFILE_EXCL
-        );
+        // Baseline is the content actually installed (post
+        // authorized feature transforms). Three-way merges
+        // then preserve client edits relative to that start.
+        if (transformed) {
+
+            fs.copyFileSync(
+                file.destination,
+                baseline,
+                fs.constants.COPYFILE_EXCL
+            );
+
+        } else {
+
+            const original = resolveSafePath(
+                moduleData.directory,
+                file.source
+            );
+
+            if (hashFile(original) !== originalHash) {
+                throw new Error(
+                    `Source integrity mismatch: ${file.source}`
+                );
+            }
+
+            fs.copyFileSync(
+                original,
+                baseline,
+                fs.constants.COPYFILE_EXCL
+            );
+        }
 
         if (
-            hashFile(baseline) !== file.sha256 ||
-            hashFile(file.destination) !== file.sha256
+            hashFile(baseline) !== installedHash ||
+            hashFile(file.destination) !== installedHash
         ) {
 
             throw new Error(
@@ -100,10 +128,12 @@ function writeInstallationRecord(
             baseline:
                 `baseline/${file.source}`,
 
-                originalHash: file.sha256,
+            originalHash,
 
-                installedHash: file.sha256        
-            });
+            installedHash,
+
+            transformed: transformed || undefined
+        });
     }
 
     const backend =

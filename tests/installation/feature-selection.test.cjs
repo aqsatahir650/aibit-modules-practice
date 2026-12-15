@@ -254,8 +254,14 @@ test('non-interactive manage setup accepts explicit features without hanging', (
         assert.match(output, /not-installed/);
         assert.match(output, /Installation blockers|cannot proceed safely/i);
 
-        assert.match(output, /'login'\s*│/);
-        assert.doesNotMatch(output, /'login, signup'/);
+        assert.match(
+            output,
+            /features:\s*login(?:\s|$)/
+        );
+        assert.doesNotMatch(
+            output,
+            /features:\s*login,\s*signup/
+        );
         assert.doesNotMatch(
             output,
             /Optional features for/
@@ -306,7 +312,10 @@ test('accept-feature-defaults uses registry defaults without prompting', () => {
         assert.notEqual(result.status, 0);
         assert.match(output, /not-installed/);
 
-        assert.match(output, /'login, signup'/);
+        assert.match(
+            output,
+            /features:\s*login,\s*signup/
+        );
         assert.doesNotMatch(
             output,
             /Optional features for/

@@ -123,16 +123,82 @@ function printEnvironmentOverview(environmentPlan) {
     const secrets =
         environmentPlan.missingSecrets?.length || 0;
 
+    const invalid =
+        environmentPlan.invalidSecrets?.length || 0;
+
     const lines = [
         missing
             ? `Required values missing: ${missing}`
             : 'Required values: Complete',
         secrets
             ? `Session secrets: ${secrets} will be generated`
-            : 'Session secrets: Present or not required'
+            : (
+                invalid
+                    ? `Session secrets: ${invalid} invalid (approval required to replace)`
+                    : 'Session secrets: Present or not required'
+            )
     ];
 
     printSection('Environment', lines);
+}
+
+function printCompactModulePlan(modules = [], { verbose = false } = {}) {
+
+    printSection(
+        'Selected modules',
+        modules.map(module => {
+
+            const enabled = Object.entries(
+                module.features || {}
+            )
+                .filter(([, on]) => on)
+                .map(([id]) => id)
+                .join(', ') || 'defaults';
+
+            return `${module.name}@${module.version}` +
+                (
+                    module.alreadyInstalled
+                        ? ' (already installed)'
+                        : ` · features: ${enabled}`
+                );
+        })
+    );
+
+    if (verbose) {
+        console.table(
+            modules.map(module => ({
+                module: module.name,
+                version: module.version,
+                requested: module.requested,
+                alreadyInstalled:
+                    module.alreadyInstalled,
+                features: Object.entries(
+                    module.features || {}
+                )
+                    .filter(([, enabled]) => enabled)
+                    .map(([id]) => id)
+                    .join(', ')
+            }))
+        );
+    }
+}
+
+function printCompactDependencyPlan(plan, { verbose = false } = {}) {
+
+    printDependencyOverview({
+        frontendCount: plan.frontendPackages?.length || 0,
+        backendCount: plan.backendPackages?.length || 0,
+        reusedCount: plan.reused?.length || 0
+    });
+
+    if (verbose) {
+        console.log('\nDependency details:');
+        console.log({
+            frontend: plan.frontendPackages,
+            backend: plan.backendPackages,
+            reused: plan.reused
+        });
+    }
 }
 
 function printInstallationStatus(summaryRows = []) {
@@ -168,5 +234,7 @@ module.exports = {
     printFeatureSummary,
     printDependencyOverview,
     printEnvironmentOverview,
+    printCompactModulePlan,
+    printCompactDependencyPlan,
     printInstallationStatus
 };

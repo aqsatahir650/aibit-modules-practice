@@ -335,12 +335,9 @@ async function applySingleModuleSetup(
         backendDir: projectPaths.backendDir
     });
 
-    const sourceResult = installSource(
-        moduleData,
-        updatedProject,
-        { features: planned.features }
-    );
-
+    // Prepare environment before source so a later source failure
+    // does not block automatic SESSION_SECRET generation, and a
+    // successful install always has a loadable backend secret.
     let environment = null;
 
     if (!skipEnvironment) {
@@ -425,6 +422,12 @@ async function applySingleModuleSetup(
             );
         }
     }
+
+    const sourceResult = installSource(
+        moduleData,
+        updatedProject,
+        { features: planned.features }
+    );
 
     const featureConfig = applyFeatureConfiguration(
         moduleData.manifest.name,
