@@ -97,7 +97,7 @@ test('packs required packages and installs auth from packed registry', () => {
         assert.ok(
             archives.some(name =>
                 name.includes(
-                    'practice-core-node-1.0.0'
+                    'practice-core-node-1.0.1'
                 )
             )
         );
@@ -113,7 +113,7 @@ test('packs required packages and installs auth from packed registry', () => {
         assert.ok(
             archives.some(name =>
                 name.includes(
-                    'practice-module-registry-2.3.2'
+                    'practice-module-registry-2.3.3'
                 )
             )
         );
@@ -121,7 +121,7 @@ test('packs required packages and installs auth from packed registry', () => {
         assert.ok(
             archives.some(name =>
                 name.includes(
-                    'practice-module-cli-2.0.5'
+                    'practice-module-cli-2.0.6'
                 )
             )
         );
@@ -130,14 +130,14 @@ test('packs required packages and installs auth from packed registry', () => {
             releases,
             archives.find(name =>
                 name.includes(
-                    'practice-module-registry-2.3.2'
+                    'practice-module-registry-2.3.3'
                 )
             )
         );
 
         const provider = retrieveRegistry({
             archive: registryArchive,
-            version: '2.3.2'
+            version: '2.3.3'
         });
 
         try {
@@ -146,7 +146,7 @@ test('packs required packages and installs auth from packed registry', () => {
                 provider.directory
             );
 
-            assert.equal(registry.version, '2.3.2');
+            assert.equal(registry.version, '2.3.3');
 
             const moduleData = loadModule(
                 registry,
@@ -156,7 +156,7 @@ test('packs required packages and installs auth from packed registry', () => {
 
             assert.equal(
                 moduleData.manifest.version,
-                '2.3.2'
+                '2.3.3'
             );
 
             const result = installSource(
@@ -196,7 +196,7 @@ test('packs required packages and installs auth from packed registry', () => {
 
             assert.equal(
                 result.record.version,
-                '2.3.2'
+                '2.3.3'
             );
 
         } finally {

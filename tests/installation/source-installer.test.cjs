@@ -108,7 +108,7 @@ test('creates a read-only installation plan', t => {
         fixture.project
     );
 
-    assert.equal(plan.files.length, 21);
+    assert.equal(plan.files.length, 23);
 
     assert.equal(plan.conflicts.length, 0);
 
@@ -139,7 +139,7 @@ test('installs editable authentication files', t => {
 
     assert.equal(
         result.record.version,
-        '2.3.2'
+        '2.3.3'
     );
 });
 

@@ -20,6 +20,8 @@ export default function Login({
 
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
+    const [rememberMe, setRememberMe] = useState(false);
 
     const {
         login,
@@ -32,10 +34,20 @@ export default function Login({
 
         event.preventDefault();
 
-        const result = await login({
+        if (loading) {
+            return;
+        }
+
+        const credentials = {
             username,
             password
-        });
+        };
+
+        if (config.rememberMeEnabled) {
+            credentials.rememberMe = rememberMe;
+        }
+
+        const result = await login(credentials);
 
         if (result.success) {
 
@@ -105,6 +117,7 @@ export default function Login({
                 <form
                     className={styles.form}
                     onSubmit={handleLogin}
+                    aria-busy={loading}
                 >
 
                     <input
@@ -120,30 +133,85 @@ export default function Login({
                         }
                         required
                         maxLength={100}
+                        disabled={loading}
                     />
 
-                    <input
-                        className={styles.input}
-                        type="password"
-                        name="password"
-                        aria-label={config.labels.password}
-                        placeholder={config.labels.password}
-                        autoComplete="current-password"
-                        value={password}
-                        onChange={event =>
-                            setPassword(event.target.value)
-                        }
-                        required
-                    />
+                    <div className={styles.passwordField}>
+                        <input
+                            className={styles.input}
+                            type={
+                                showPassword
+                                    ? 'text'
+                                    : 'password'
+                            }
+                            name="password"
+                            aria-label={config.labels.password}
+                            placeholder={config.labels.password}
+                            autoComplete="current-password"
+                            value={password}
+                            onChange={event =>
+                                setPassword(event.target.value)
+                            }
+                            required
+                            disabled={loading}
+                        />
+
+                        <button
+                            type="button"
+                            className={styles.passwordToggle}
+                            onClick={() =>
+                                setShowPassword(current =>
+                                    !current
+                                )
+                            }
+                            aria-pressed={showPassword}
+                            aria-label={
+                                showPassword
+                                    ? 'Hide password'
+                                    : 'Show password'
+                            }
+                            disabled={loading}
+                        >
+                            {showPassword ? 'Hide' : 'Show'}
+                        </button>
+                    </div>
+
+                    {config.rememberMeEnabled && (
+                        <label className={styles.rememberMe}>
+                            <input
+                                type="checkbox"
+                                name="rememberMe"
+                                checked={rememberMe}
+                                disabled={loading}
+                                onChange={event =>
+                                    setRememberMe(
+                                        event.target.checked
+                                    )
+                                }
+                            />
+                            <span>
+                                {config.labels.rememberMe}
+                            </span>
+                        </label>
+                    )}
 
                     <button
                         type="submit"
                         className={styles.button}
                         disabled={loading}
+                        aria-disabled={loading}
                     >
-                        {loading
-                            ? 'Logging in...'
-                            : config.labels.loginButton}
+                        {loading ? (
+                            <span className={styles.loadingLabel}>
+                                <span
+                                    className={styles.spinner}
+                                    aria-hidden="true"
+                                />
+                                Logging in...
+                            </span>
+                        ) : (
+                            config.labels.loginButton
+                        )}
                     </button>
 
                 </form>

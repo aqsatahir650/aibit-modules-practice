@@ -15,6 +15,14 @@ import {
 } from './auth.routes.js';
 
 import {
+    clampRememberMeMaxAge,
+    DEFAULT_REMEMBER_ME_MAX_AGE,
+    isRememberMeFeatureEnabled
+} from './session-lifetime.js';
+
+import {
+    DEFAULT_SESSION_MAX_AGE,
+    assertValidSessionMaxAge,
     createSessionMiddleware,
     createIdentityMiddleware,
     MySQLSessionStore,
@@ -23,10 +31,21 @@ import {
     requirePermission
 } from '@aqsatahir650/practice-core-node';
 
+export {
+    resolveLoginSessionMaxAge,
+    clampRememberMeMaxAge,
+    isRememberMeFeatureEnabled,
+    DEFAULT_REMEMBER_ME_MAX_AGE,
+    MIN_REMEMBER_ME_MAX_AGE,
+    MAX_REMEMBER_ME_MAX_AGE
+} from './session-lifetime.js';
+
 export function createAuthModule({
     database,
-    features = {}
-}) {
+    features = {},
+    sessionMaxAge = DEFAULT_SESSION_MAX_AGE,
+    rememberMeMaxAge = DEFAULT_REMEMBER_ME_MAX_AGE
+} = {}) {
 
     const repository =
         createAuthRepository(database);
@@ -35,7 +54,15 @@ export function createAuthModule({
         createAuthService(repository);
 
     const controller =
-        createAuthController(service);
+        createAuthController(service, {
+            features,
+            rememberMeEnabled:
+                isRememberMeFeatureEnabled(features),
+            sessionMaxAge:
+                assertValidSessionMaxAge(sessionMaxAge),
+            rememberMeMaxAge:
+                clampRememberMeMaxAge(rememberMeMaxAge)
+        });
 
     const router =
         createAuthRouter(
@@ -57,7 +84,9 @@ export function mountAuthModule(app, {
     sessionSecret = process.env.SESSION_SECRET,
     production =
         process.env.NODE_ENV === 'production',
-    routePrefix = '/auth'
+    routePrefix = '/auth',
+    sessionMaxAge = DEFAULT_SESSION_MAX_AGE,
+    rememberMeMaxAge = DEFAULT_REMEMBER_ME_MAX_AGE
 } = {}) {
 
     if (!app || typeof app.use !== 'function') {
@@ -66,11 +95,19 @@ export function mountAuthModule(app, {
         );
     }
 
+    const resolvedSessionMaxAge =
+        assertValidSessionMaxAge(sessionMaxAge);
+
+    const resolvedRememberMeMaxAge =
+        clampRememberMeMaxAge(rememberMeMaxAge);
+
     configureTrustedProxy(app, { production });
 
     const authModule = createAuthModule({
         database,
-        features
+        features,
+        sessionMaxAge: resolvedSessionMaxAge,
+        rememberMeMaxAge: resolvedRememberMeMaxAge
     });
 
     const sessionStore =
@@ -82,7 +119,8 @@ export function mountAuthModule(app, {
         createSessionMiddleware({
             secret: sessionSecret,
             store: sessionStore,
-            production
+            production,
+            maxAge: resolvedSessionMaxAge
         })
     );
 

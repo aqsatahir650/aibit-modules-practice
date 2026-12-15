@@ -187,6 +187,8 @@ function filterInventoryFiles(
 function buildFrontendIndexSource(selectedFeatures = {}) {
 
     const signupEnabled = selectedFeatures.signup !== false;
+    const rememberMeEnabled =
+        selectedFeatures['remember-me'] === true;
 
     const lines = [
         "export { default as Login }",
@@ -198,6 +200,14 @@ function buildFrontendIndexSource(selectedFeatures = {}) {
         lines.push(
             "export { default as Register }",
             "    from './components/Register.jsx';",
+            ''
+        );
+    }
+
+    if (rememberMeEnabled) {
+        lines.push(
+            "export { default as RememberMeField }",
+            "    from './components/RememberMeField.jsx';",
             ''
         );
     }

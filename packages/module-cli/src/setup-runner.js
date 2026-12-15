@@ -146,10 +146,48 @@ async function installRequiredDependencies(
     };
 }
 
+function setConfigBooleanFlag(source, key, enabled) {
+
+    const desired = `${key}: ${enabled ? 'true' : 'false'}`;
+    const pattern = new RegExp(
+        `${key}\\s*:\\s*(true|false)`
+    );
+
+    if (pattern.test(source)) {
+        return source.replace(pattern, desired);
+    }
+
+    if (/signupEnabled\s*:\s*(true|false)/.test(source)) {
+        return source.replace(
+            /(signupEnabled\s*:\s*(?:true|false)\s*,?)/,
+            `$1\n\n    ${desired},`
+        );
+    }
+
+    if (/apiUrl\s*:\s*['"][^'"]*['"]\s*,?/.test(source)) {
+        return source.replace(
+            /(apiUrl\s*:\s*['"][^'"]*['"]\s*,?)/,
+            `$1\n\n    ${desired},`
+        );
+    }
+
+    return source;
+}
+
+function resolveConfigFlagEnabled(featureId, features) {
+
+    if (featureId === 'signup') {
+        return features.signup !== false;
+    }
+
+    return features[featureId] === true;
+}
+
 function applyFeatureConfiguration(
     moduleName,
     projectPaths,
-    features
+    features,
+    featureDefinitions = null
 ) {
 
     if (moduleName !== 'auth' || !features) {
@@ -169,24 +207,62 @@ function applyFeatureConfiguration(
         return { changed: false };
     }
 
-    const source = fs.readFileSync(configFile, 'utf8');
-    const signupEnabled = features.signup !== false;
+    let source = fs.readFileSync(configFile, 'utf8');
+    const original = source;
 
-    const desired = signupEnabled
-        ? 'signupEnabled: true'
-        : 'signupEnabled: false';
+    const definitions = normalizeFeatureDefinitions(
+        featureDefinitions || {}
+    );
 
-    const already = signupEnabled
-        ? /signupEnabled\s*:\s*true/.test(source)
-        : /signupEnabled\s*:\s*false/.test(source);
+    const updates = [];
 
-    if (already) {
-        return { changed: false };
+    for (const [featureId, definition] of Object.entries(
+        definitions
+    )) {
+
+        const key = definition.integration?.configKey;
+
+        if (!key) {
+            continue;
+        }
+
+        updates.push({
+            key,
+            enabled: resolveConfigFlagEnabled(
+                featureId,
+                features
+            )
+        });
     }
 
-    if (
-        !/signupEnabled\s*:\s*(true|false)/.test(source)
-    ) {
+    if (!updates.length) {
+        updates.push({
+            key: 'signupEnabled',
+            enabled: features.signup !== false
+        });
+
+        if (
+            Object.prototype.hasOwnProperty.call(
+                features,
+                'remember-me'
+            )
+        ) {
+            updates.push({
+                key: 'rememberMeEnabled',
+                enabled: features['remember-me'] === true
+            });
+        }
+    }
+
+    for (const item of updates) {
+        source = setConfigBooleanFlag(
+            source,
+            item.key,
+            item.enabled
+        );
+    }
+
+    if (source === original) {
         return { changed: false };
     }
 
@@ -196,12 +272,7 @@ function applyFeatureConfiguration(
         fs.copyFileSync(configFile, backup);
     }
 
-    const updated = source.replace(
-        /signupEnabled\s*:\s*(true|false)/,
-        desired
-    );
-
-    fs.writeFileSync(configFile, updated, 'utf8');
+    fs.writeFileSync(configFile, source, 'utf8');
 
     return {
         changed: true,
@@ -432,7 +503,8 @@ async function applySingleModuleSetup(
     const featureConfig = applyFeatureConfiguration(
         moduleData.manifest.name,
         projectPaths,
-        planned.features
+        planned.features,
+        moduleData.manifest.features
     );
 
     let integration = null;

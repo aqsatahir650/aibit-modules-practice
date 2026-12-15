@@ -4,15 +4,17 @@ import {
 } from './auth.validation.js';
 
 import {
+    resolveLoginSessionMaxAge,
+    isRememberMeFeatureEnabled,
+    DEFAULT_REMEMBER_ME_MAX_AGE
+} from './session-lifetime.js';
 
+import {
+    DEFAULT_SESSION_MAX_AGE,
     establishSession,
-
     destroySession,
-
     ensureCsrfToken,
-
     setCsrfCookie
-
 } from '@aqsatahir650/practice-core-node';
 
 function handleError(error, res) {
@@ -31,7 +33,22 @@ function handleError(error, res) {
         .send('Authentication request failed');
 }
 
-export function createAuthController(service) {
+export function createAuthController(
+    service,
+    options = {}
+) {
+
+    const rememberMeEnabled =
+        options.rememberMeEnabled === true ||
+        isRememberMeFeatureEnabled(options.features);
+
+    const sessionMaxAge =
+        options.sessionMaxAge ||
+        DEFAULT_SESSION_MAX_AGE;
+
+    const rememberMeMaxAge =
+        options.rememberMeMaxAge ||
+        DEFAULT_REMEMBER_ME_MAX_AGE;
 
     function me(req, res) {
 
@@ -135,9 +152,18 @@ export function createAuthController(service) {
                 password: req.body.password
             });
 
+            const maxAge = resolveLoginSessionMaxAge({
+                rememberMeRequested:
+                    req.body?.rememberMe === true,
+                rememberMeEnabled,
+                sessionMaxAge,
+                rememberMeMaxAge
+            });
+
             await establishSession(
                 req,
-                user.id
+                user.id,
+                { maxAge }
             );
 
             const csrfToken = setCsrfCookie(

@@ -111,10 +111,37 @@ function resolveAuthModuleSpecifier({
     return relative;
 }
 
+function buildAuthFeaturesLiteral({
+    signupEnabled = true,
+    rememberMeEnabled = false
+} = {}) {
+
+    return (
+        `{ signup: ${signupEnabled ? 'true' : 'false'}, ` +
+        `'remember-me': ${rememberMeEnabled ? 'true' : 'false'} }`
+    );
+}
+
 function extractSignupFeature(source, fallback = true) {
 
     const match = source.match(
-        /features\s*:\s*\{\s*signup\s*:\s*(true|false)\s*\}/
+        /features\s*:\s*\{[^}]*\bsignup\s*:\s*(true|false)/
+    );
+
+    if (!match) {
+        return fallback;
+    }
+
+    return match[1] === 'true';
+}
+
+function extractRememberMeFeature(
+    source,
+    fallback = false
+) {
+
+    const match = source.match(
+        /features\s*:\s*\{[^}]*['"]remember-me['"]\s*:\s*(true|false)/
     );
 
     if (!match) {
@@ -126,20 +153,26 @@ function extractSignupFeature(source, fallback = true) {
 
 function syncBackendFeatureFlags(
     source,
-    { signupEnabled = true } = {}
+    {
+        signupEnabled = true,
+        rememberMeEnabled = false
+    } = {}
 ) {
 
-    const desired =
-        `{ signup: ${signupEnabled ? 'true' : 'false'} }`;
+    const desired = buildAuthFeaturesLiteral({
+        signupEnabled,
+        rememberMeEnabled
+    });
 
     const pattern =
-        /features\s*:\s*\{\s*signup\s*:\s*(true|false)\s*\}/;
+        /features\s*:\s*\{[^}]*\bsignup\s*:\s*(true|false)[^}]*\}/;
 
     if (!pattern.test(source)) {
         return {
             source,
             changed: false,
-            signupEnabled
+            signupEnabled,
+            rememberMeEnabled
         };
     }
 
@@ -151,7 +184,8 @@ function syncBackendFeatureFlags(
     return {
         source: updated,
         changed: updated !== source,
-        signupEnabled
+        signupEnabled,
+        rememberMeEnabled
     };
 }
 
@@ -730,7 +764,8 @@ function repairExistingBackendMount(
     {
         authSpecifier,
         notes,
-        signupEnabled = true
+        signupEnabled = true,
+        rememberMeEnabled = false
     }
 ) {
 
@@ -753,10 +788,13 @@ function repairExistingBackendMount(
     }
 
     // Selected features are authoritative over previously
-    // generated mount literals (e.g. signup enable/disable).
+    // generated mount literals (e.g. signup / remember-me).
     const featureFix = syncBackendFeatureFlags(
         updated,
-        { signupEnabled }
+        {
+            signupEnabled,
+            rememberMeEnabled
+        }
     );
 
     updated = featureFix.source;
@@ -764,7 +802,8 @@ function repairExistingBackendMount(
 
     if (featureFix.changed) {
         localNotes.push(
-            `Updated authentication feature flags (signup=${signupEnabled}).`
+            'Updated authentication feature flags ' +
+            `(signup=${signupEnabled}, remember-me=${rememberMeEnabled}).`
         );
     }
 
@@ -803,7 +842,8 @@ function ensureBackendMount(
         backendDir = null,
         entryFile = null,
         moduleDestination = 'modules/auth',
-        signupEnabled = true
+        signupEnabled = true,
+        rememberMeEnabled = false
     } = {}
 ) {
 
@@ -814,8 +854,9 @@ function ensureBackendMount(
     });
 
     // Installation/feature selection is authoritative. Do not keep a
-    // stale generated features: { signup: false } after enable.
+    // stale generated features literal after enable/disable.
     const resolvedSignup = Boolean(signupEnabled);
+    const resolvedRememberMe = Boolean(rememberMeEnabled);
 
     const notes = [];
 
@@ -827,7 +868,8 @@ function ensureBackendMount(
         return repairExistingBackendMount(source, {
             authSpecifier,
             notes,
-            signupEnabled: resolvedSignup
+            signupEnabled: resolvedSignup,
+            rememberMeEnabled: resolvedRememberMe
         });
     }
 
@@ -883,8 +925,10 @@ function ensureBackendMount(
     }
 
     const databaseName = databaseHandleName(updated);
-    const featuresLiteral =
-        `{ signup: ${resolvedSignup ? 'true' : 'false'} }`;
+    const featuresLiteral = buildAuthFeaturesLiteral({
+        signupEnabled: resolvedSignup,
+        rememberMeEnabled: resolvedRememberMe
+    });
 
     const catchAll = findCatchAllNotFoundMatch(updated);
     let deferredCatchAll = null;
@@ -1107,5 +1151,7 @@ module.exports = {
     replaceAuthImportSpecifiers,
     moveCatchAllAfterAuthMount,
     extractSignupFeature,
+    extractRememberMeFeature,
+    buildAuthFeaturesLiteral,
     syncBackendFeatureFlags
 };

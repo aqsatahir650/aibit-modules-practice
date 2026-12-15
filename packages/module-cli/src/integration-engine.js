@@ -1217,7 +1217,8 @@ function applyViteAuthIntegration(
     project,
     {
         apply = false,
-        signupEnabled = true
+        signupEnabled = true,
+        rememberMeEnabled = false
     } = {}
 ) {
 
@@ -1250,7 +1251,8 @@ function applyViteAuthIntegration(
             backendDir,
             entryFile: plan.backend.serverFile,
             moduleDestination: 'modules/auth',
-            signupEnabled
+            signupEnabled,
+            rememberMeEnabled
         }
     );
 
@@ -1630,6 +1632,9 @@ function applyApplicationIntegration(
     const signupEnabled =
         features?.signup !== false;
 
+    const rememberMeEnabled =
+        features?.['remember-me'] === true;
+
     const frontendDir =
         project.frontendDir ||
         project.frontend?.directory;
@@ -1673,7 +1678,8 @@ function applyApplicationIntegration(
                 backendDir,
                 entryFile: plan.backend.serverFile,
                 moduleDestination: 'modules/auth',
-                signupEnabled
+                signupEnabled,
+                rememberMeEnabled
             }
         );
 
@@ -1772,7 +1778,8 @@ function applyApplicationIntegration(
         project,
         {
             apply,
-            signupEnabled
+            signupEnabled,
+            rememberMeEnabled
         }
     );
 }

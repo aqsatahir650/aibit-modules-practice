@@ -2,6 +2,8 @@ export const defaultAuthConfig = {
     apiUrl: '/auth',
 
     signupEnabled: true,
+    rememberMeEnabled: false,
+    rememberMeMaxAgeMs: 30 * 24 * 60 * 60 * 1000,
 
     logoUrl: '',
     backgroundUrl: '',
@@ -18,6 +20,7 @@ export const defaultAuthConfig = {
         username: 'Username',
         password: 'Password',
         confirmPassword: 'Confirm Password',
+        rememberMe: 'Remember me',
         loginButton: 'Login',
         registerButton: 'Register'
     },

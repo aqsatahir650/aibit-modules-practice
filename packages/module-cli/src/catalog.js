@@ -24,6 +24,11 @@ module.exports = {
             signup: {
                 label: 'Signup',
                 required: false
+            },
+
+            'remember-me': {
+                label: 'Remember Me',
+                required: false
             }
         }
     },

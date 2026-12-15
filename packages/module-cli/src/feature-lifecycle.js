@@ -292,7 +292,8 @@ function writeEnabledFeatureFiles(
             frontendDir: frontendRoot,
             backendDir: backendRoot
         },
-        plan.features
+        plan.features,
+        moduleData.manifest.features
     );
 
     return {

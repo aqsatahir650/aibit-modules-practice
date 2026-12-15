@@ -144,28 +144,31 @@ test('syncBackendFeatureFlags updates stale signup=false mounts', () => {
         `}\n`;
 
     const synced = syncBackendFeatureFlags(source, {
-        signupEnabled: true
+        signupEnabled: true,
+        rememberMeEnabled: false
     });
 
     assert.equal(synced.changed, true);
     assert.match(
         synced.source,
-        /features:\s*\{\s*signup:\s*true\s*\}/
+        /features:\s*\{\s*signup:\s*true,\s*'remember-me':\s*false\s*\}/
     );
 
     const repaired = ensureBackendMount(source, {
-        signupEnabled: true
+        signupEnabled: true,
+        rememberMeEnabled: false
     });
 
     assert.equal(repaired.changed, true);
     assert.equal(repaired.complete, true);
     assert.match(
         repaired.source,
-        /features:\s*\{\s*signup:\s*true\s*\}/
+        /features:\s*\{\s*signup:\s*true,\s*'remember-me':\s*false\s*\}/
     );
 
     const again = ensureBackendMount(repaired.source, {
-        signupEnabled: true
+        signupEnabled: true,
+        rememberMeEnabled: false
     });
 
     assert.equal(again.changed, false);
@@ -195,7 +198,11 @@ test('feature enable plans Register.jsx and reconciles backend mount', async () 
 
     assert.match(
         fs.readFileSync(entry, 'utf8'),
-        /features:\s*\{\s*signup:\s*false\s*\}/
+        /signup:\s*false/
+    );
+    assert.match(
+        fs.readFileSync(entry, 'utf8'),
+        /['"]remember-me['"]\s*:\s*false/
     );
 
     assert.ok(
@@ -247,9 +254,10 @@ test('feature enable plans Register.jsx and reconciles backend mount', async () 
     );
 
     const after = fs.readFileSync(entry, 'utf8');
+    assert.match(after, /signup:\s*true/);
     assert.match(
         after,
-        /features:\s*\{\s*signup:\s*true\s*\}/
+        /['"]remember-me['"]\s*:\s*false/
     );
 
     const config = fs.readFileSync(
@@ -504,9 +512,10 @@ test(
         );
 
         write(entry, disabledSource);
+        assert.match(disabledSource, /signup:\s*false/);
         assert.match(
             disabledSource,
-            /features:\s*\{\s*signup:\s*false\s*\}/
+            /['"]remember-me['"]\s*:\s*false/
         );
 
         function startServer() {
@@ -653,10 +662,7 @@ test(
         }
 
         write(entry, enabledSource);
-        assert.match(
-            enabledSource,
-            /features:\s*\{\s*signup:\s*true\s*\}/
-        );
+        assert.match(enabledSource, /signup:\s*true/);
 
         const second = await startServer();
 

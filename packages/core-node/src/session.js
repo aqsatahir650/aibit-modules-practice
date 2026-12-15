@@ -38,15 +38,7 @@ export function createSessionMiddleware({
         );
     }
 
-    if (
-        !Number.isSafeInteger(maxAge) ||
-        maxAge <= 0
-    ) {
-
-        throw new Error(
-            'Invalid session lifetime'
-        );
-    }
+    assertValidSessionMaxAge(maxAge);
 
     return session({
 
@@ -75,9 +67,27 @@ export function createSessionMiddleware({
     });
 }
 
+export const DEFAULT_SESSION_MAX_AGE =
+    8 * 60 * 60 * 1000;
+
+export function assertValidSessionMaxAge(maxAge) {
+
+    if (
+        !Number.isSafeInteger(maxAge) ||
+        maxAge <= 0
+    ) {
+        throw new Error(
+            'Invalid session lifetime'
+        );
+    }
+
+    return maxAge;
+}
+
 export async function establishSession(
     req,
-    userId
+    userId,
+    options = {}
 ) {
 
     if (
@@ -90,6 +100,15 @@ export async function establishSession(
             'Cannot establish authentication session'
         );
     }
+
+    const maxAge =
+        options &&
+        Object.prototype.hasOwnProperty.call(
+            options,
+            'maxAge'
+        )
+            ? assertValidSessionMaxAge(options.maxAge)
+            : null;
 
     await new Promise((resolve, reject) => {
 
@@ -104,6 +123,13 @@ export async function establishSession(
     });
 
     req.session.userId = String(userId);
+
+    if (
+        maxAge != null &&
+        req.session.cookie
+    ) {
+        req.session.cookie.maxAge = maxAge;
+    }
 
     await new Promise((resolve, reject) => {
 

@@ -66,6 +66,48 @@ test('rejects weak session secret', () => {
     );
 });
 
+test('establishSession applies bounded cookie maxAge', async () => {
+
+    const {
+        establishSession,
+        assertValidSessionMaxAge
+    } = await import('../src/session.js');
+
+    assert.equal(
+        assertValidSessionMaxAge(1000),
+        1000
+    );
+
+    assert.throws(
+        () => assertValidSessionMaxAge(0),
+        /Invalid session lifetime/
+    );
+
+    const req = {
+        session: {
+            cookie: {
+                maxAge: 8 * 60 * 60 * 1000
+            },
+            regenerate(callback) {
+                callback(null);
+            },
+            save(callback) {
+                callback(null);
+            }
+        }
+    };
+
+    await establishSession(req, '42', {
+        maxAge: 30 * 24 * 60 * 60 * 1000
+    });
+
+    assert.equal(req.session.userId, '42');
+    assert.equal(
+        req.session.cookie.maxAge,
+        30 * 24 * 60 * 60 * 1000
+    );
+});
+
 test('requires persistent production store', () => {
 
     assert.throws(

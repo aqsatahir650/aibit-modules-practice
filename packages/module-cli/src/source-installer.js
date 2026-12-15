@@ -400,11 +400,15 @@ function installSource(
 
             // Authorized feature transforms run only after the
             // original inventory checksum has been verified.
+            // Full feature sets keep the inventory barrel as-is.
             if (
                 file.source ===
                     `${moduleData.manifest.frontend.source}/index.js` &&
                 features &&
-                features.signup === false
+                (
+                    features.signup === false ||
+                    features['remember-me'] !== true
+                )
             ) {
 
                 const next = buildFrontendIndexSource(

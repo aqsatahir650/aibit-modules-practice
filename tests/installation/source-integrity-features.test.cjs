@@ -190,7 +190,7 @@ test('login-only install verifies original then tracks transformed index', () =>
     });
 });
 
-test('login+signup install keeps original index hash', () => {
+test('login+signup+remember-me install keeps original index hash', () => {
 
     const registry = loadRegistry(REGISTRY);
     const moduleData = loadModule(registry, 'auth');
@@ -206,7 +206,8 @@ test('login+signup install keeps original index hash', () => {
         {
             features: {
                 login: true,
-                signup: true
+                signup: true,
+                'remember-me': true
             }
         }
     );
@@ -240,6 +241,7 @@ test('login+signup install keeps original index hash', () => {
     );
 
     assert.match(installed, /Register/);
+    assert.match(installed, /RememberMeField/);
 
     fs.rmSync(project.root, {
         recursive: true,

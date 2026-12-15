@@ -295,6 +295,11 @@ function planModuleUpdate(
         moduleData.inventory.files,
         moduleData.manifest,
         selectedFeatures
+    ).filter(file =>
+        moduleDestinationForSource(
+            moduleName,
+            file.path
+        )
     );
 
     const incomingBySource = new Map(
@@ -325,7 +330,16 @@ function planModuleUpdate(
             continue;
         }
 
-        if (hashFile(baseline) !== file.originalHash) {
+        // Transformed installs store post-transform content in the
+        // baseline, so integrity must use installedHash for those files.
+        const expectedBaselineHash = file.transformed
+            ? (
+                file.installedHash ||
+                file.originalHash
+            )
+            : file.originalHash;
+
+        if (hashFile(baseline) !== expectedBaselineHash) {
             conflicts.push({
                 type: 'baseline-integrity',
                 source: file.source
@@ -396,7 +410,10 @@ function planModuleUpdate(
                 file.source ===
                     `${moduleData.manifest.frontend.source}/index.js` &&
                 selectedFeatures &&
-                selectedFeatures.signup === false
+                (
+                    selectedFeatures.signup === false ||
+                    selectedFeatures['remember-me'] !== true
+                )
             )
         ) {
 
@@ -406,7 +423,7 @@ function planModuleUpdate(
 
             const transformed =
                 buildFrontendIndexSource(
-                    selectedFeatures || { signup: false }
+                    selectedFeatures
                 );
 
             tempIncoming = path.join(

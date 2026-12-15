@@ -4,6 +4,9 @@ export { default as Login }
 export { default as Register }
     from './components/Register.jsx';
 
+export { default as RememberMeField }
+    from './components/RememberMeField.jsx';
+
 export {
     default as ProtectedRoute,
     PermissionGate

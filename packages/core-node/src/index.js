@@ -122,6 +122,8 @@ export {
 } from './password.js';
 
 export {
+    DEFAULT_SESSION_MAX_AGE,
+    assertValidSessionMaxAge,
     createSessionMiddleware,
     establishSession,
     destroySession,

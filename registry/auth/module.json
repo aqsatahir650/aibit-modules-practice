@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "auth",
   "title": "Authentication",
-  "version": "2.3.2",
+  "version": "2.3.3",
   "description": "Reusable editable full-stack authentication module",
   "distribution": "hybrid",
   "features": {
@@ -37,6 +37,21 @@
       "integration": {
         "routes": ["/register"],
         "configKey": "signupEnabled"
+      }
+    },
+    "remember-me": {
+      "label": "Remember Me",
+      "description": "Optional longer-lived sessions when selected on login",
+      "required": false,
+      "default": false,
+      "configurable": true,
+      "files": [
+        "frontend/components/RememberMeField.jsx"
+      ],
+      "migrations": [],
+      "integration": {
+        "configKey": "rememberMeEnabled",
+        "backendFeatureKey": "remember-me"
       }
     }
   },
@@ -93,7 +108,7 @@
     "source": "backend",
     "destination": "modules/auth",
     "dependencies": {
-      "@aqsatahir650/practice-core-node": "1.0.0",
+      "@aqsatahir650/practice-core-node": "1.0.1",
       "mysql2": "^3.11.0"
     }
   },
