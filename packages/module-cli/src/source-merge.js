@@ -118,6 +118,7 @@ function threeWayMergeText(
 
         return {
             ok: false,
+            conflictText: result.stdout || '',
             conflict: {
                 type: 'merge-conflict',
                 message:
@@ -217,7 +218,15 @@ function threeWayMergeFiles({
     );
 
     if (!merged.ok) {
-        return merged;
+        return {
+            ok: false,
+            conflict: merged.conflict,
+            conflictText: merged.conflictText || '',
+            conflictBuffer: Buffer.from(
+                merged.conflictText || '',
+                'utf8'
+            )
+        };
     }
 
     return {

@@ -440,6 +440,12 @@ function planModuleUpdate(
             mergeIncoming = tempIncoming;
         }
 
+        const baselineBuffer = fs.readFileSync(baseline);
+        const currentBuffer = fs.readFileSync(current);
+        const incomingBuffer = fs.readFileSync(
+            mergeIncoming
+        );
+
         let merge;
 
         try {
@@ -459,9 +465,15 @@ function planModuleUpdate(
 
         if (!merge.ok) {
             conflicts.push({
-                type: 'merge-conflict',
+                type: merge.conflict?.type ||
+                    'merge-conflict',
                 source: file.source,
-                detail: merge.conflict
+                file,
+                detail: merge.conflict,
+                conflictText: merge.conflictText || '',
+                baselineBuffer,
+                currentBuffer,
+                incomingBuffer
             });
             continue;
         }
@@ -496,7 +508,13 @@ function planModuleUpdate(
     };
 }
 
-function applyModuleUpdate(plan, { apply = false } = {}) {
+function applyModuleUpdate(
+    plan,
+    {
+        apply = false,
+        preserveDestinations = []
+    } = {}
+) {
 
     if (plan.current) {
         return {
@@ -521,6 +539,12 @@ function applyModuleUpdate(plan, { apply = false } = {}) {
             backupDir: null
         };
     }
+
+    const preserved = new Set(
+        (preserveDestinations || []).map(item =>
+            String(item).split('\\').join('/')
+        )
+    );
 
     const backupDir = createBackup(
         plan.context,
@@ -562,19 +586,38 @@ function applyModuleUpdate(plan, { apply = false } = {}) {
                     ...mapped.destination.split('/')
                 );
 
+                if (
+                    preserved.has(
+                        mapped.destination
+                    ) &&
+                    fs.existsSync(destination)
+                ) {
+                    continue;
+                }
+
                 fs.mkdirSync(
                     path.dirname(destination),
                     { recursive: true }
                 );
 
-                fs.copyFileSync(
-                    resolveSafePath(
-                        plan.moduleData.directory,
-                        action.incoming.path
-                    ),
-                    destination,
-                    fs.constants.COPYFILE_EXCL
-                );
+                if (fs.existsSync(destination)) {
+                    fs.copyFileSync(
+                        resolveSafePath(
+                            plan.moduleData.directory,
+                            action.incoming.path
+                        ),
+                        destination
+                    );
+                } else {
+                    fs.copyFileSync(
+                        resolveSafePath(
+                            plan.moduleData.directory,
+                            action.incoming.path
+                        ),
+                        destination,
+                        fs.constants.COPYFILE_EXCL
+                    );
+                }
 
                 continue;
             }
@@ -586,6 +629,15 @@ function applyModuleUpdate(plan, { apply = false } = {}) {
                         plan.context,
                         action.file
                     );
+
+                const relativeDestination =
+                    String(action.file.destination || '')
+                        .split('\\')
+                        .join('/');
+
+                if (preserved.has(relativeDestination)) {
+                    continue;
+                }
 
                 fs.mkdirSync(
                     path.dirname(destination),
@@ -599,19 +651,32 @@ function applyModuleUpdate(plan, { apply = false } = {}) {
             }
         }
 
-        // Refresh baseline and installation record hashes.
+        const {
+            filterInventoryFiles,
+            buildFrontendIndexSource
+        } = require('./feature-source');
+
+        const selectedFeatures =
+            plan.selectedFeatures ||
+            plan.context.record.features ||
+            null;
+
+        const allowedInventory = filterInventoryFiles(
+            plan.moduleData.inventory.files,
+            plan.moduleData.manifest,
+            selectedFeatures
+        ).filter(file =>
+            moduleDestinationForSource(
+                plan.moduleData.manifest.name,
+                file.path
+            )
+        );
+
+        // Refresh baselines from upstream registry content.
+        // Destination installedHash stays as customized/merged content.
         const nextFiles = [];
 
-        for (const file of plan.moduleData.inventory.files) {
-
-            if (
-                !file.path.startsWith('frontend/') &&
-                !file.path.startsWith('backend/') &&
-                !file.path.startsWith('migrations/') &&
-                !file.path.startsWith('templates/')
-            ) {
-                continue;
-            }
+        for (const file of allowedInventory) {
 
             const mapped = moduleDestinationForSource(
                 plan.moduleData.manifest.name,
@@ -632,6 +697,10 @@ function applyModuleUpdate(plan, { apply = false } = {}) {
                 ...destination.split('/')
             );
 
+            if (!fs.existsSync(absolute)) {
+                continue;
+            }
+
             const baseline = path.join(
                 plan.context.integrationDir,
                 'baseline',
@@ -642,20 +711,43 @@ function applyModuleUpdate(plan, { apply = false } = {}) {
                 recursive: true
             });
 
-            fs.copyFileSync(
-                resolveSafePath(
-                    plan.moduleData.directory,
-                    file.path
-                ),
-                baseline
-            );
+            let transformed = false;
+
+            if (
+                file.path ===
+                    `${plan.moduleData.manifest.frontend.source}/index.js` &&
+                selectedFeatures &&
+                (
+                    selectedFeatures.signup === false ||
+                    selectedFeatures['remember-me'] !== true
+                )
+            ) {
+                fs.writeFileSync(
+                    baseline,
+                    buildFrontendIndexSource(
+                        selectedFeatures
+                    ),
+                    'utf8'
+                );
+                transformed = true;
+            } else {
+                fs.copyFileSync(
+                    resolveSafePath(
+                        plan.moduleData.directory,
+                        file.path
+                    ),
+                    baseline
+                );
+            }
 
             nextFiles.push({
                 source: file.path,
                 owner,
                 destination,
                 baseline: `baseline/${file.path}`,
-                originalHash: hashFile(baseline)
+                originalHash: hashFile(baseline),
+                installedHash: hashFile(absolute),
+                transformed: transformed || undefined
             });
         }
 
@@ -666,6 +758,9 @@ function applyModuleUpdate(plan, { apply = false } = {}) {
                 plan.moduleData.manifest.version,
             registryVersion:
                 plan.moduleData.registryVersion,
+            features: selectedFeatures ||
+                plan.context.record.features ||
+                null,
             updatedAt: new Date().toISOString(),
             previousVersion:
                 plan.context.record.version,
@@ -918,5 +1013,8 @@ module.exports = {
     planModuleUpdate,
     applyModuleUpdate,
     planRollback,
-    applyRollback
+    applyRollback,
+    moduleDestinationForSource,
+    resolveInstalledPath,
+    createBackup
 };

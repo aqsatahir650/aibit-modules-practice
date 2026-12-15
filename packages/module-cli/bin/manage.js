@@ -86,6 +86,10 @@ Usage:
   aibit diff <module>
   aibit outdated
   aibit update <module> [--dry-run | --apply] [--preview]
+  aibit update <module> --status
+  aibit update <module> --resolve <file>
+  aibit update <module> --continue
+  aibit update <module> --abort
   aibit rollback <module> [--apply]
   aibit migrate <module> [--apply]
   aibit auth create-user [--username <name>]
@@ -157,7 +161,11 @@ function parseArguments(args) {
         passwordEnv: null,
         role: 'customer',
         approvedDependencyPlanIds: [],
-        replaceInvalidSecrets: false
+        replaceInvalidSecrets: false,
+        status: false,
+        continueUpdate: false,
+        abortUpdate: false,
+        resolvePath: null
     };
 
     const positional = [];
@@ -174,6 +182,38 @@ function parseArguments(args) {
             options.dryRun = true;
         } else if (value === '--verbose') {
             options.verbose = true;
+        } else if (value === '--status') {
+            options.status = true;
+        } else if (value === '--continue') {
+            options.continueUpdate = true;
+        } else if (value === '--abort') {
+            options.abortUpdate = true;
+        } else if (
+            value === '--resolve' ||
+            value.startsWith('--resolve=')
+        ) {
+
+            let resolvePath = null;
+
+            if (value.startsWith('--resolve=')) {
+                resolvePath = value.slice(
+                    '--resolve='.length
+                );
+            } else {
+                resolvePath = args[++i];
+            }
+
+            if (
+                !resolvePath ||
+                String(resolvePath).startsWith('--')
+            ) {
+                throw new Error(
+                    'Missing value for --resolve'
+                );
+            }
+
+            options.resolvePath = resolvePath;
+
         } else if (value === '--accept-feature-defaults') {
             options.acceptFeatureDefaults = true;
             options.featuresExplicit = true;
@@ -1777,7 +1817,371 @@ async function main() {
 
     if (command === 'update') {
 
+        const {
+            formatNpxCommand
+        } = require('../src/cli-output');
+
+        const {
+            version: cliVersion
+        } = require('../package.json');
+
+        const {
+            createPendingUpdate,
+            resolvePendingConflict,
+            continuePendingUpdate,
+            abortPendingUpdate,
+            getUpdateStatus
+        } = require('../src/update-lifecycle');
+
+        const updateModes = [
+            options.status,
+            options.continueUpdate,
+            options.abortUpdate,
+            Boolean(options.resolvePath)
+        ].filter(Boolean).length;
+
+        if (updateModes > 1) {
+            throw new Error(
+                'Choose only one of --status, --resolve, --continue, or --abort'
+            );
+        }
+
+        if (
+            updateModes > 0 &&
+            (options.apply || options.dryRun)
+        ) {
+            throw new Error(
+                'Do not combine conflict-resolution flags with --apply or --dry-run'
+            );
+        }
+
+        function printUpdateGuidance(module, pending) {
+
+            console.log('\nNext steps:');
+            console.log(
+                '  1. Review conflict copies under ' +
+                `aibit-integration/${module}/pending-update/review/`
+            );
+            console.log(
+                '  2. Edit the live project file until both ' +
+                'client customizations and incoming changes are preserved.'
+            );
+            console.log(
+                '  3. Approve the resolution:'
+            );
+            console.log(
+                '     ' +
+                formatNpxCommand(
+                    cliVersion,
+                    [
+                        'update',
+                        module,
+                        '--resolve',
+                        '<source-or-destination-path>'
+                    ]
+                )
+            );
+            console.log(
+                '  4. Continue the update:'
+            );
+            console.log(
+                '     ' +
+                formatNpxCommand(
+                    cliVersion,
+                    ['update', module, '--continue']
+                )
+            );
+            console.log(
+                '  Or abort without changing installation metadata:'
+            );
+            console.log(
+                '     ' +
+                formatNpxCommand(
+                    cliVersion,
+                    ['update', module, '--abort']
+                )
+            );
+
+            if (pending?.conflicts?.length && options.verbose) {
+                console.log('\nReview paths:');
+                for (const conflict of pending.conflicts) {
+                    if (!conflict.review) {
+                        continue;
+                    }
+                    console.log(`  - ${conflict.source}`);
+                    console.log(
+                        `      base: ${conflict.review.base}`
+                    );
+                    console.log(
+                        `      ours: ${conflict.review.ours}`
+                    );
+                    console.log(
+                        `      theirs: ${conflict.review.theirs}`
+                    );
+                    console.log(
+                        `      proposed: ${conflict.review.proposed}`
+                    );
+                }
+            }
+        }
+
+        if (options.status) {
+            const status = getUpdateStatus(
+                project,
+                moduleName
+            );
+
+            if (!status.pending) {
+                console.log(
+                    `\nNo pending update for ${moduleName}.`
+                );
+                console.log(
+                    `Installed version: ${status.installedVersion}`
+                );
+                return;
+            }
+
+            console.log(`\nPending update for ${moduleName}:`);
+            console.log(
+                `  ${status.fromVersion} -> ${status.toVersion}`
+            );
+            console.log(
+                `  Compatible updates: ${status.compatibleUpdates}`
+            );
+            console.log(
+                `  Conflicting files: ${status.conflictingFiles}`
+            );
+
+            const unresolved = status.unresolved || [];
+            const resolved = Object.keys(
+                status.resolutions || {}
+            );
+
+            if (resolved.length) {
+                console.log('\nApproved resolutions:');
+                for (const source of resolved) {
+                    console.log(`  - ${source}`);
+                }
+            }
+
+            if (unresolved.length) {
+                console.log('\nUnresolved conflicts:');
+                for (const item of unresolved) {
+                    console.log(`  - ${item.source}`);
+                }
+            }
+
+            if (status.validation?.stale?.length) {
+                console.log(
+                    '\nStale approvals (file changed after resolve):'
+                );
+                for (const item of status.validation.stale) {
+                    console.log(
+                        `  - ${item.source} (${item.reason})`
+                    );
+                }
+            }
+
+            printUpdateGuidance(moduleName, status);
+            return;
+        }
+
+        if (options.abortUpdate) {
+            const result = abortPendingUpdate(
+                project,
+                moduleName
+            );
+
+            if (!result.aborted) {
+                console.log(
+                    `\nNo pending update to abort for ${moduleName}.`
+                );
+                return;
+            }
+
+            console.log(
+                `\nPending update for ${moduleName} aborted.`
+            );
+            console.log(
+                'Client source and installation metadata were left unchanged.'
+            );
+            return;
+        }
+
+        if (options.resolvePath) {
+
+            await withRegistry(options, registry => {
+
+                const result = resolvePendingConflict(
+                    project,
+                    moduleName,
+                    options.resolvePath,
+                    {
+                        registry,
+                        preview: options.preview
+                    }
+                );
+
+                console.log(
+                    `\nApproved resolution for ${result.conflict.source}`
+                );
+                console.log(
+                    `  destination: ${result.destination}`
+                );
+                console.log(
+                    `  contentHash: ${result.contentHash}`
+                );
+
+                const unresolved =
+                    (result.pending.conflicts || [])
+                        .filter(item =>
+                            !result.pending.resolutions?.[
+                                item.source
+                            ]
+                        );
+
+                if (unresolved.length) {
+                    console.log(
+                        `\n${unresolved.length} conflict(s) still unresolved.`
+                    );
+                    for (const item of unresolved) {
+                        console.log(`  - ${item.source}`);
+                    }
+                } else {
+                    console.log(
+                        '\nAll conflicts are approved. Continue with:'
+                    );
+                    console.log(
+                        '  ' +
+                        formatNpxCommand(
+                            cliVersion,
+                            [
+                                'update',
+                                moduleName,
+                                '--continue'
+                            ]
+                        )
+                    );
+                }
+            });
+
+            return;
+        }
+
+        if (options.continueUpdate) {
+
+            await withRegistry(options, async registry => {
+
+                const result = continuePendingUpdate(
+                    registry,
+                    project,
+                    moduleName,
+                    {
+                        preview: options.preview,
+                        apply: true
+                    }
+                );
+
+                if (!result.applied) {
+
+                    console.error(
+                        '\nCannot continue pending update yet.'
+                    );
+
+                    if (result.validation?.missing?.length) {
+                        console.error(
+                            'Unresolved conflicts:'
+                        );
+                        for (const source of
+                            result.validation.missing
+                        ) {
+                            console.error(`  - ${source}`);
+                        }
+                    }
+
+                    if (result.validation?.stale?.length) {
+                        console.error(
+                            'Stale approvals:'
+                        );
+                        for (const item of
+                            result.validation.stale
+                        ) {
+                            console.error(
+                                `  - ${item.source} (${item.reason})`
+                            );
+                        }
+                    }
+
+                    if (result.validation?.marked?.length) {
+                        console.error(
+                            'Files still contain conflict markers:'
+                        );
+                        for (const source of
+                            result.validation.marked
+                        ) {
+                            console.error(`  - ${source}`);
+                        }
+                    }
+
+                    printUpdateGuidance(
+                        moduleName,
+                        result.pendingState
+                    );
+                    process.exitCode = 1;
+                    return;
+                }
+
+                syncProjectLock(project);
+
+                console.log(
+                    `\nUpdate continued and applied for ${moduleName}.`
+                );
+                console.log(
+                    `Backup: ${result.backupDir}`
+                );
+
+                if (result.resolutionsApplied?.length) {
+                    console.log(
+                        'Preserved approved resolutions:'
+                    );
+                    for (const source of
+                        result.resolutionsApplied
+                    ) {
+                        console.log(`  - ${source}`);
+                    }
+                }
+
+                console.log(
+                    '\nDatabase migrations are not applied automatically.'
+                );
+                console.log(
+                    'Check with:'
+                );
+                console.log(
+                    '  ' +
+                    formatNpxCommand(
+                        cliVersion,
+                        ['migrate', moduleName]
+                    )
+                );
+            });
+
+            return;
+        }
+
         await withRegistry(options, registry => {
+
+            const existing = getUpdateStatus(
+                project,
+                moduleName
+            );
+
+            if (existing.pending && options.apply) {
+                throw new Error(
+                    `A pending update already exists for ${moduleName}. ` +
+                    'Use --status, --continue, or --abort.'
+                );
+            }
 
             const plan = planModuleUpdate(
                 registry,
@@ -1786,30 +2190,118 @@ async function main() {
                 { preview: options.preview }
             );
 
-            console.log('\nUpdate plan:');
-            console.table(
-                plan.actions.map(action => ({
-                    type: action.type,
-                    source:
-                        action.file?.source ||
-                        action.incoming?.path,
-                    strategy: action.strategy || null
-                }))
+            if (plan.current) {
+                console.log(
+                    `\n${moduleName} is already up to date ` +
+                    `(${plan.context.record.version}).`
+                );
+                return;
+            }
+
+            const compatible = plan.actions.length;
+            const conflicting = plan.conflicts.length;
+
+            console.log(`\nUpdate plan for ${moduleName}:`);
+            console.log(
+                `  ${plan.context.record.version} -> ` +
+                `${plan.moduleData.manifest.version}`
+            );
+            console.log(
+                `  Compatible updates: ${compatible}`
+            );
+            console.log(
+                `  Conflicting files: ${conflicting}`
             );
 
-            if (plan.conflicts.length > 0) {
-
-                console.error('\nUpdate conflicts:');
-                console.table(plan.conflicts);
-
-                throw new Error(
-                    'Update requires manual review'
+            if (compatible && options.verbose) {
+                console.log('\nCompatible changes:');
+                console.table(
+                    plan.actions.map(action => ({
+                        type: action.type,
+                        source:
+                            action.file?.source ||
+                            action.incoming?.path,
+                        strategy: action.strategy || null
+                    }))
                 );
+            }
+
+            if (conflicting > 0) {
+
+                console.log('\nConflicting files:');
+                for (const conflict of plan.conflicts) {
+                    console.log(`  - ${conflict.source}`);
+                    if (
+                        options.verbose &&
+                        conflict.detail?.message
+                    ) {
+                        console.log(
+                            `      ${conflict.detail.message}`
+                        );
+                    }
+                }
+
+                if (!options.apply) {
+                    console.log(
+                        '\nDry run only. No files or metadata changed.'
+                    );
+                    console.log(
+                        'To open conflict resolution (without overwriting live files):'
+                    );
+                    console.log(
+                        '  ' +
+                        formatNpxCommand(
+                            cliVersion,
+                            [
+                                'update',
+                                moduleName,
+                                '--apply'
+                            ]
+                        )
+                    );
+                    process.exitCode = 1;
+                    return;
+                }
+
+                const pendingState = createPendingUpdate(
+                    plan
+                );
+
+                console.log(
+                    '\nConflict resolution opened.'
+                );
+                console.log(
+                    'Live project files were not overwritten.'
+                );
+                console.log(
+                    `Review material: ${pendingState.pendingDir}`
+                );
+
+                printUpdateGuidance(
+                    moduleName,
+                    pendingState.pending
+                );
+                process.exitCode = 1;
+                return;
             }
 
             if (!options.apply) {
                 console.log(
                     '\nDry run completed. No files changed.'
+                );
+                console.log(
+                    'Apply with:'
+                );
+                console.log(
+                    '  ' +
+                    formatNpxCommand(
+                        cliVersion,
+                        [
+                            'update',
+                            moduleName,
+                            '--apply'
+                        ]
+                    )
                 );
                 return;
             }
