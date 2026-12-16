@@ -13,7 +13,7 @@ const {
 const REGISTRY_PACKAGE =
     '@aqsatahir650/practice-module-registry';
 
-const REGISTRY_VERSION = '2.3.3';
+const REGISTRY_VERSION = '2.3.4';
 
 function runNpm(args, directory) {
 
@@ -309,7 +309,17 @@ function retrieveRegistry({
 
         cleanup();
 
-        throw error;
+        const detail =
+            error?.message ||
+            String(error);
+
+        throw new Error(
+            `Module registry ${version} is unavailable ` +
+            `(${REGISTRY_PACKAGE}@${version}). ` +
+            'Use --registry-dir <path>, --registry-file <archive>, ' +
+            'or --registry-version <published-version>. ' +
+            `Details: ${detail}`
+        );
     }
 }
 

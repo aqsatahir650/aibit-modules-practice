@@ -83,7 +83,9 @@ function createProject() {
             name: 'frontend',
             dependencies: {
                 react: '19.0.0',
-                vite: '6.0.0'
+                vite: '6.0.0',
+                axios: '1.21.1',
+                '@aqsatahir650/practice-core-react': '1.0.0'
             }
         })
     );
@@ -94,9 +96,34 @@ function createProject() {
             name: 'backend',
             private: true,
             type: 'commonjs',
-            main: 'src/index.js'
+            main: 'src/index.js',
+            dependencies: {
+                express: '5.1.0',
+                mysql2: '3.11.0',
+                '@aqsatahir650/practice-core-node': '1.0.1'
+            }
         })
     );
+
+    function stubPkg(root, name, version) {
+        const parts = name.startsWith('@')
+            ? name.split('/')
+            : [name];
+        write(
+            path.join(
+                root,
+                'node_modules',
+                ...parts,
+                'package.json'
+            ),
+            JSON.stringify({ name, version })
+        );
+    }
+
+    stubPkg(backend, '@aqsatahir650/practice-core-node', '1.0.1');
+    stubPkg(backend, 'mysql2', '3.11.0');
+    stubPkg(frontend, 'axios', '1.21.1');
+    stubPkg(frontend, '@aqsatahir650/practice-core-react', '1.0.0');
 
     write(
         path.join(frontend, 'src', 'main.jsx'),
@@ -331,7 +358,7 @@ test('auth.config conflict can be resolved and continued', async () => {
         )
     );
 
-    const blocked = applyModuleUpdate(plan, {
+    const blocked = await applyModuleUpdate(plan, {
         apply: true
     });
 
@@ -380,7 +407,7 @@ test('auth.config conflict can be resolved and continued', async () => {
     assert.equal(status.pending, true);
     assert.equal(status.unresolved.length, 0);
 
-    const continued = continuePendingUpdate(
+    const continued = await continuePendingUpdate(
         registry,
         project,
         'auth',
@@ -426,7 +453,7 @@ test('auth.config conflict can be resolved and continued', async () => {
         fs.readFileSync(paths.recordFile, 'utf8')
     );
 
-    assert.equal(record.version, '2.3.3');
+    assert.equal(record.version, '2.3.4');
     assert.equal(record.features.signup, true);
     assert.equal(
         record.features['remember-me'],
@@ -503,7 +530,7 @@ test('auth.config conflict can be resolved and continued', async () => {
     });
 });
 
-test('stale resolution is rejected before continue', () => {
+test('stale resolution is rejected before continue', async () => {
 
     const project = createProject();
     const paths = pathsFor(project);
@@ -636,7 +663,7 @@ test('stale resolution is rejected before continue', () => {
         '\n// changed after resolve\n'
     );
 
-    const continued = continuePendingUpdate(
+    const continued = await continuePendingUpdate(
         registry,
         project,
         'auth',

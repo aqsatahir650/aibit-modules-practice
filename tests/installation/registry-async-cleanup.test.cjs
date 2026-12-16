@@ -264,7 +264,7 @@ test('withRegistry cleans retrieved archive registry only after async handler co
     await withRegistry(
         {
             archive,
-            version: '2.3.3'
+            version: '2.3.4'
         },
         async (registry, provider) => {
 
@@ -383,3 +383,31 @@ test('legacy non-awaited async handler deletes registry before await completes',
         force: true
     });
 });
+
+test(
+    'unavailable registry versions surface actionable recovery guidance',
+    () => {
+
+        assert.throws(
+            () => retrieveRegistry({
+                version: '0.0.0',
+                forceRefresh: true
+            }),
+            error => {
+                assert.match(
+                    String(error.message),
+                    /Module registry 0\.0\.0 is unavailable/
+                );
+                assert.match(
+                    String(error.message),
+                    /--registry-dir/
+                );
+                assert.match(
+                    String(error.message),
+                    /--registry-file/
+                );
+                return true;
+            }
+        );
+    }
+);

@@ -44,6 +44,9 @@ function normalizeFeatureDefinitions(rawFeatures) {
                             feature.npmDependencies ||
                             feature.dependenciesNpm ||
                             {},
+                        npmDependenciesTarget:
+                            feature.npmDependenciesTarget ||
+                            'frontend',
                         environment:
                             feature.environment || {},
                         migrations:
@@ -90,6 +93,9 @@ function normalizeFeatureDefinitions(rawFeatures) {
                     npmDependencies:
                         definition.npmDependencies ||
                         {},
+                    npmDependenciesTarget:
+                        definition.npmDependenciesTarget ||
+                        'frontend',
                     environment:
                         definition.environment || {},
                     migrations:

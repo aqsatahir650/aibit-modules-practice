@@ -1072,5 +1072,7 @@ module.exports = {
     chooseCandidateVersion,
     readPackageVersionMetadata,
     buildChangeFromConflict,
+    listPackageVersions,
+    runNpmView,
     NpmInstallError
 };

@@ -174,36 +174,31 @@ function setConfigBooleanFlag(source, key, enabled) {
     return source;
 }
 
-function resolveConfigFlagEnabled(featureId, features) {
-
-    if (featureId === 'signup') {
-        return features.signup !== false;
-    }
-
-    return features[featureId] === true;
-}
-
 function applyFeatureConfiguration(
     moduleName,
     projectPaths,
     features,
-    featureDefinitions = null
+    featureDefinitions = null,
+    manifest = null
 ) {
 
-    if (moduleName !== 'auth' || !features) {
+    if (!features) {
         return { changed: false };
     }
 
-    const configFile = path.join(
-        projectPaths.frontendDir,
-        'src',
-        'modules',
-        'auth',
-        'config',
-        'auth.config.js'
+    const {
+        resolveModuleConfigFile,
+        resolveConfigFlagEnabled:
+            resolveFlag
+    } = require('./feature-state');
+
+    const configFile = resolveModuleConfigFile(
+        moduleName,
+        projectPaths,
+        manifest
     );
 
-    if (!fs.existsSync(configFile)) {
+    if (!configFile || !fs.existsSync(configFile)) {
         return { changed: false };
     }
 
@@ -228,14 +223,11 @@ function applyFeatureConfiguration(
 
         updates.push({
             key,
-            enabled: resolveConfigFlagEnabled(
-                featureId,
-                features
-            )
+            enabled: resolveFlag(featureId, features)
         });
     }
 
-    if (!updates.length) {
+    if (!updates.length && moduleName === 'auth') {
         updates.push({
             key: 'signupEnabled',
             enabled: features.signup !== false
@@ -252,6 +244,10 @@ function applyFeatureConfiguration(
                 enabled: features['remember-me'] === true
             });
         }
+    }
+
+    if (!updates.length) {
+        return { changed: false };
     }
 
     for (const item of updates) {
@@ -504,7 +500,8 @@ async function applySingleModuleSetup(
         moduleData.manifest.name,
         projectPaths,
         planned.features,
-        moduleData.manifest.features
+        moduleData.manifest.features,
+        moduleData.manifest
     );
 
     let integration = null;
@@ -538,9 +535,141 @@ function repairModuleIntegration(
     projectPaths,
     {
         apply = false,
-        features = null
+        features = null,
+        featureDefinitions = null,
+        manifest = null,
+        moduleData = null
     } = {}
 ) {
+
+    const definitions =
+        featureDefinitions ||
+        moduleData?.manifest?.features ||
+        null;
+
+    const resolvedManifest =
+        manifest ||
+        moduleData?.manifest ||
+        null;
+
+    let featureConfig = { changed: false };
+    let featureInconsistencies = [];
+
+    if (features && moduleData) {
+
+        const {
+            inspectFeatureState
+        } = require('./feature-state');
+
+        const {
+            normalizeFeatureDefinitions,
+            resolveFeatures
+        } = require('./feature-resolver');
+
+        const normalized = normalizeFeatureDefinitions(
+            moduleData.manifest.features
+        );
+
+        const resolved = resolveFeatures(
+            normalized,
+            features
+        ).features;
+
+        for (const [featureId, enabled] of Object.entries(
+            resolved
+        )) {
+
+            if (!enabled || normalized[featureId]?.required) {
+                continue;
+            }
+
+            if (!normalized[featureId]?.configurable) {
+                continue;
+            }
+
+            const state = inspectFeatureState(
+                moduleData,
+                projectPaths,
+                featureId,
+                { features: resolved }
+            );
+
+            if (!state.complete) {
+                featureInconsistencies.push(
+                    ...state.inconsistencies
+                );
+            }
+        }
+    }
+
+    if (apply && features) {
+        featureConfig = applyFeatureConfiguration(
+            moduleName,
+            projectPaths,
+            features,
+            definitions,
+            resolvedManifest
+        );
+    } else if (!apply && features && definitions) {
+
+        const {
+            resolveModuleConfigFile,
+            readConfigBooleanFlag,
+            resolveConfigFlagEnabled
+        } = require('./feature-state');
+
+        const configFile = resolveModuleConfigFile(
+            moduleName,
+            projectPaths,
+            resolvedManifest
+        );
+
+        if (configFile && fs.existsSync(configFile)) {
+
+            const source = fs.readFileSync(
+                configFile,
+                'utf8'
+            );
+
+            const normalized = normalizeFeatureDefinitions(
+                definitions
+            );
+
+            for (const [featureId, definition] of
+                Object.entries(normalized)
+            ) {
+
+                const key =
+                    definition.integration?.configKey;
+
+                if (!key) {
+                    continue;
+                }
+
+                const expected = resolveConfigFlagEnabled(
+                    featureId,
+                    features
+                );
+
+                const actual = readConfigBooleanFlag(
+                    source,
+                    key
+                );
+
+                if (actual !== expected) {
+                    featureConfig = {
+                        changed: true,
+                        planned: true,
+                        file: configFile,
+                        key,
+                        expected,
+                        actual
+                    };
+                    break;
+                }
+            }
+        }
+    }
 
     const inspection = inspectIntegrationState(
         moduleName,
@@ -548,16 +677,22 @@ function repairModuleIntegration(
         { features }
     );
 
-    if (inspection.alreadyIntegrated) {
+    const hasFeatureDrift =
+        featureConfig.changed ||
+        featureInconsistencies.length > 0;
+
+    if (inspection.alreadyIntegrated && !hasFeatureDrift) {
         return {
             ...inspection,
             applied: false,
             status: 'already-integrated',
-            complete: true
+            complete: true,
+            featureConfig,
+            featureInconsistencies
         };
     }
 
-    return applyApplicationIntegration(
+    const integration = applyApplicationIntegration(
         moduleName,
         projectPaths,
         {
@@ -565,6 +700,87 @@ function repairModuleIntegration(
             features
         }
     );
+
+    if (apply && features && !featureConfig.changed) {
+        featureConfig = applyFeatureConfiguration(
+            moduleName,
+            projectPaths,
+            features,
+            definitions,
+            resolvedManifest
+        );
+    }
+
+    // After apply, re-check optional feature completeness when
+    // module metadata is available.
+    let remaining = featureInconsistencies;
+
+    if (apply && moduleData && features) {
+
+        const {
+            inspectFeatureState
+        } = require('./feature-state');
+
+        const {
+            normalizeFeatureDefinitions,
+            resolveFeatures
+        } = require('./feature-resolver');
+
+        const normalized = normalizeFeatureDefinitions(
+            moduleData.manifest.features
+        );
+
+        const resolved = resolveFeatures(
+            normalized,
+            features
+        ).features;
+
+        remaining = [];
+
+        for (const [featureId, enabled] of Object.entries(
+            resolved
+        )) {
+
+            if (!enabled || normalized[featureId]?.required) {
+                continue;
+            }
+
+            if (!normalized[featureId]?.configurable) {
+                continue;
+            }
+
+            const state = inspectFeatureState(
+                moduleData,
+                projectPaths,
+                featureId,
+                { features: resolved }
+            );
+
+            if (!state.complete) {
+                remaining.push(...state.inconsistencies);
+            }
+        }
+    }
+
+    return {
+        ...integration,
+        featureConfig,
+        featureInconsistencies: remaining,
+        complete:
+            Boolean(integration.complete) &&
+            remaining.length === 0,
+        status:
+            remaining.length
+                ? 'incomplete'
+                : integration.status,
+        applied: Boolean(
+            apply &&
+            (
+                integration.applied ||
+                featureConfig.changed
+            )
+        )
+    };
 }
 
 module.exports = {
@@ -573,5 +789,6 @@ module.exports = {
     planSingleModuleSetup,
     applySingleModuleSetup,
     repairModuleIntegration,
-    normalizeFeatureDefinitions
+    normalizeFeatureDefinitions,
+    setConfigBooleanFlag
 };

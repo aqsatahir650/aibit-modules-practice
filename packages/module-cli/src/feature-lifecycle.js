@@ -26,6 +26,13 @@ const {
     planMigrations
 } = require('./migrate');
 
+const {
+    inspectFeatureState,
+    planFeatureFileAdditions,
+    projectRoots,
+    mapFeatureSourceDestination
+} = require('./feature-state');
+
 function planEnableFeature(
     moduleData,
     project,
@@ -57,14 +64,72 @@ function planEnableFeature(
         context.record.features ||
         resolveFeatures(definitions, {}).features;
 
-    if (currentFeatures[featureId] !== false) {
+    // Explicit selections win; missing keys use manifest defaults.
+    const resolvedCurrent = resolveFeatures(
+        definitions,
+        currentFeatures
+    ).features;
+
+    if (resolvedCurrent[featureId] === true) {
+
+        const assessment = inspectFeatureState(
+            moduleData,
+            project,
+            featureId,
+            { features: resolvedCurrent }
+        );
+
+        if (assessment.complete) {
+            return {
+                context,
+                featureId,
+                alreadyEnabled: true,
+                needsReconciliation: false,
+                complete: true,
+                features: resolvedCurrent,
+                inconsistencies: [],
+                filesToAdd: [],
+                migrationsToConsider: []
+            };
+        }
+
+        const planned = planFeatureFileAdditions(
+            moduleData,
+            project,
+            featureId,
+            resolvedCurrent
+        );
+
+        const migrationsDir = path.join(
+            context.integrationDir,
+            'migrations'
+        );
+
+        const onDisk = listMigrationFiles(migrationsDir);
+
+        const migrationsToConsider = filterMigrationFiles(
+            onDisk,
+            moduleData.manifest,
+            planned.nextFeatures
+        ).filter(file =>
+            assessment.inconsistencies.some(
+                item =>
+                    item.type === 'missing-migration' &&
+                    item.migration === file.name
+            )
+        );
+
         return {
             context,
             featureId,
             alreadyEnabled: true,
-            features: currentFeatures,
-            filesToAdd: [],
-            migrationsToConsider: []
+            needsReconciliation: true,
+            complete: false,
+            features: planned.nextFeatures,
+            previousFeatures: resolvedCurrent,
+            inconsistencies: assessment.inconsistencies,
+            filesToAdd: planned.filesToAdd,
+            migrationsToConsider
         };
     }
 
@@ -123,8 +188,11 @@ function planEnableFeature(
         context,
         featureId,
         alreadyEnabled: false,
+        needsReconciliation: false,
+        complete: false,
         features: nextFeatures,
         previousFeatures: currentFeatures,
+        inconsistencies: [],
         filesToAdd,
         migrationsToConsider
     };
@@ -136,17 +204,15 @@ function writeEnabledFeatureFiles(
     plan
 ) {
 
-    const frontendRoot = fs.realpathSync(
-        project.frontendDir ||
-        project.frontend.directory
-    );
-
-    const backendRoot = fs.realpathSync(
-        project.backendDir ||
-        project.backend.directory
-    );
+    const { frontendRoot, backendRoot } =
+        projectRoots(project);
 
     const added = [];
+    const existingSources = new Set(
+        (plan.context.record.files || []).map(
+            file => file.source
+        )
+    );
 
     for (const file of plan.filesToAdd) {
 
@@ -155,46 +221,30 @@ function writeEnabledFeatureFiles(
             file.path
         );
 
-        let destinationRoot = frontendRoot;
-        let relative = null;
+        const mapped = mapFeatureSourceDestination(
+            moduleData.manifest.name,
+            file.path,
+            { frontendRoot, backendRoot }
+        );
 
-        if (file.path.startsWith('frontend/')) {
-            relative =
-                `src/modules/${moduleData.manifest.name}/` +
-                file.path.slice('frontend/'.length);
-            destinationRoot = frontendRoot;
-        } else if (file.path.startsWith('backend/')) {
-            relative =
-                `modules/${moduleData.manifest.name}/` +
-                file.path.slice('backend/'.length);
-            destinationRoot = backendRoot;
-        } else if (file.path.startsWith('migrations/')) {
-            relative =
-                `aibit-integration/${moduleData.manifest.name}/` +
-                file.path;
-            destinationRoot = frontendRoot;
-        } else {
+        if (!mapped) {
             continue;
         }
 
-        const destination = path.join(
-            destinationRoot,
-            ...relative.split('/')
-        );
+        const destination = mapped.absolute;
 
-        if (fs.existsSync(destination)) {
-            continue;
+        if (!fs.existsSync(destination)) {
+
+            fs.mkdirSync(path.dirname(destination), {
+                recursive: true
+            });
+
+            fs.copyFileSync(
+                source,
+                destination,
+                fs.constants.COPYFILE_EXCL
+            );
         }
-
-        fs.mkdirSync(path.dirname(destination), {
-            recursive: true
-        });
-
-        fs.copyFileSync(
-            source,
-            destination,
-            fs.constants.COPYFILE_EXCL
-        );
 
         const baseline = path.join(
             plan.context.integrationDir,
@@ -210,11 +260,20 @@ function writeEnabledFeatureFiles(
             fs.copyFileSync(source, baseline);
         }
 
+        if (existingSources.has(file.path)) {
+            continue;
+        }
+
+        const sha256 = hashFile(destination);
+
         added.push({
             source: file.path,
-            destination: relative.replace(/\\/g, '/'),
-            sha256: hashFile(destination)
+            destination: mapped.relative,
+            owner: mapped.owner,
+            sha256
         });
+
+        existingSources.add(file.path);
     }
 
     const record = {
@@ -224,13 +283,7 @@ function writeEnabledFeatureFiles(
             ...plan.context.record.files,
             ...added.map(item => {
 
-                const owner = item.source.startsWith(
-                    'backend/'
-                )
-                    ? 'backend'
-                    : 'frontend';
-
-                const root = owner === 'backend'
+                const root = item.owner === 'backend'
                     ? backendRoot
                     : frontendRoot;
 
@@ -241,7 +294,7 @@ function writeEnabledFeatureFiles(
 
                 return {
                     source: item.source,
-                    owner,
+                    owner: item.owner,
                     destination: path.relative(
                         root,
                         absolute
@@ -254,53 +307,99 @@ function writeEnabledFeatureFiles(
         ]
     };
 
+    const installationFile = path.join(
+        plan.context.integrationDir,
+        'installation.json'
+    );
+
+    const previousInstallation = fs.existsSync(
+        installationFile
+    )
+        ? fs.readFileSync(installationFile, 'utf8')
+        : null;
+
     fs.writeFileSync(
-        path.join(
-            plan.context.integrationDir,
-            'installation.json'
-        ),
+        installationFile,
         JSON.stringify(record, null, 2) + '\n',
         'utf8'
     );
 
-    if (moduleData.manifest.name === 'auth') {
+    const indexFile = path.join(
+        frontendRoot,
+        'src',
+        'modules',
+        moduleData.manifest.name,
+        'index.js'
+    );
 
-        const indexFile = path.join(
-            frontendRoot,
-            'src',
-            'modules',
-            'auth',
-            'index.js'
+    let previousBarrel = null;
+
+    if (
+        moduleData.manifest.name === 'auth' &&
+        fs.existsSync(indexFile)
+    ) {
+        previousBarrel = fs.readFileSync(
+            indexFile,
+            'utf8'
         );
 
-        if (fs.existsSync(indexFile)) {
-            fs.writeFileSync(
-                indexFile,
-                buildFrontendIndexSource(plan.features),
-                'utf8'
-            );
-        }
+        fs.writeFileSync(
+            indexFile,
+            buildFrontendIndexSource(plan.features),
+            'utf8'
+        );
     }
 
     const {
         applyFeatureConfiguration
     } = require('./setup-runner');
 
-    applyFeatureConfiguration(
-        moduleData.manifest.name,
-        {
-            frontendDir: frontendRoot,
-            backendDir: backendRoot
-        },
-        plan.features,
-        moduleData.manifest.features
-    );
+    let featureConfig;
+
+    try {
+
+        featureConfig = applyFeatureConfiguration(
+            moduleData.manifest.name,
+            {
+                frontendDir: frontendRoot,
+                backendDir: backendRoot
+            },
+            plan.features,
+            moduleData.manifest.features,
+            moduleData.manifest
+        );
+
+    } catch (error) {
+
+        if (previousInstallation != null) {
+            fs.writeFileSync(
+                installationFile,
+                previousInstallation,
+                'utf8'
+            );
+        }
+
+        if (previousBarrel != null) {
+            fs.writeFileSync(
+                indexFile,
+                previousBarrel,
+                'utf8'
+            );
+        }
+
+        throw error;
+    }
 
     return {
         added,
         record,
         frontendRoot,
-        backendRoot
+        backendRoot,
+        featureConfig,
+        previousInstallation,
+        previousBarrel,
+        indexFile,
+        installationFile
     };
 }
 
@@ -324,6 +423,143 @@ function reconcileFeatureIntegration(
     );
 }
 
+async function syncFeatureDependencies(
+    moduleData,
+    project,
+    features,
+    {
+        apply = false,
+        featureId = null
+    } = {}
+) {
+
+    const {
+        installRequiredDependencies
+    } = require('./setup-runner');
+
+    const {
+        inspectFeatureDependencies,
+        projectRoots
+    } = require('./feature-state');
+
+    const {
+        detectProject
+    } = require('./compatibility');
+
+    const definitions = normalizeFeatureDefinitions(
+        moduleData.manifest.features
+    );
+
+    const featureIds = featureId
+        ? [featureId]
+        : Object.keys(features || {}).filter(
+            id => features[id] === true
+        );
+
+    const issues = [];
+
+    for (const id of featureIds) {
+
+        if (!definitions[id]) {
+            continue;
+        }
+
+        issues.push(
+            ...inspectFeatureDependencies(
+                moduleData,
+                project,
+                features,
+                id
+            )
+        );
+    }
+
+    const frontendPackages = [];
+    const backendPackages = [];
+    const blockers = [];
+
+    for (const issue of issues) {
+
+        if (issue.status === 'incompatible') {
+            blockers.push(issue);
+            continue;
+        }
+
+        const spec = `${issue.name}@${issue.range}`;
+
+        if (issue.target === 'backend') {
+            if (!backendPackages.includes(spec)) {
+                backendPackages.push(spec);
+            }
+        } else if (!frontendPackages.includes(spec)) {
+            frontendPackages.push(spec);
+        }
+    }
+
+    const packageCount =
+        frontendPackages.length + backendPackages.length;
+
+    if (!apply) {
+        return {
+            applied: false,
+            frontendPackages,
+            backendPackages,
+            blockers,
+            missing: packageCount > 0 || blockers.length > 0,
+            issues
+        };
+    }
+
+    if (blockers.length) {
+        return {
+            applied: false,
+            blockers,
+            frontendPackages,
+            backendPackages,
+            missing: true,
+            issues
+        };
+    }
+
+    if (packageCount === 0) {
+        return {
+            applied: false,
+            frontendPackages: [],
+            backendPackages: [],
+            blockers: [],
+            missing: false,
+            issues: []
+        };
+    }
+
+    const roots = projectRoots(project);
+
+    const detected = detectProject({
+        frontendDir: roots.frontendRoot,
+        backendDir: roots.backendRoot
+    });
+
+    const installResult = await installRequiredDependencies(
+        detected,
+        frontendPackages,
+        backendPackages,
+        {
+            dryRun: false,
+            approveDeps: true
+        }
+    );
+
+    return {
+        applied: Boolean(installResult.installed),
+        frontendPackages,
+        backendPackages,
+        blockers: [],
+        missing: false,
+        issues: [],
+        installResult
+    };
+}
+
 async function applyEnableFeature(
     moduleData,
     project,
@@ -340,7 +576,7 @@ async function applyEnableFeature(
         featureId
     );
 
-    if (plan.alreadyEnabled) {
+    if (plan.alreadyEnabled && !plan.needsReconciliation) {
 
         if (!apply) {
             return {
@@ -349,7 +585,8 @@ async function applyEnableFeature(
                 status: 'already-enabled',
                 complete: true,
                 migrationPlan: null,
-                integration: null
+                integration: null,
+                dependencySync: null
             };
         }
 
@@ -359,83 +596,218 @@ async function applyEnableFeature(
             plan.features
         );
 
+        const {
+            applyFeatureConfiguration
+        } = require('./setup-runner');
+
+        const roots = projectRoots(project);
+
+        const featureConfig = applyFeatureConfiguration(
+            moduleData.manifest.name,
+            {
+                frontendDir: roots.frontendRoot,
+                backendDir: roots.backendRoot
+            },
+            plan.features,
+            moduleData.manifest.features,
+            moduleData.manifest
+        );
+
+        const dependencySync = await syncFeatureDependencies(
+            moduleData,
+            project,
+            plan.features,
+            { apply: true, featureId }
+        );
+
+        const reassessment = inspectFeatureState(
+            moduleData,
+            project,
+            featureId,
+            {
+                features: plan.features,
+                database
+            }
+        );
+
+        const complete =
+            reassessment.complete &&
+            Boolean(integration.complete) &&
+            !(dependencySync.blockers || []).length &&
+            !dependencySync.missing;
+
         return {
             ...plan,
             applied: Boolean(
                 integration.changed ||
-                integration.applied
+                integration.applied ||
+                featureConfig.changed ||
+                dependencySync.applied
             ),
-            status: integration.complete
+            status: complete
                 ? 'already-enabled'
                 : 'incomplete',
-            complete: Boolean(integration.complete),
+            complete,
+            inconsistencies: reassessment.inconsistencies,
             integration,
-            migrationPlan: null
+            featureConfig,
+            dependencySync,
+            migrationPlan: reassessment.migrationPlan
         };
     }
 
     if (!apply) {
+        const dependencySync = await syncFeatureDependencies(
+            moduleData,
+            project,
+            plan.features,
+            { apply: false, featureId }
+        );
+
         return {
             ...plan,
             applied: false,
-            status: 'planned',
+            status: plan.needsReconciliation
+                ? 'needs-reconciliation'
+                : 'planned',
             complete: false,
             migrationPlan: null,
-            integration: null
+            integration: null,
+            dependencySync
         };
     }
 
-    const written = writeEnabledFeatureFiles(
-        moduleData,
-        project,
-        plan
-    );
+    let written = null;
 
-    const integration = reconcileFeatureIntegration(
-        moduleData,
-        project,
-        plan.features
-    );
+    try {
 
-    let migrationPlan = {
-        pending: plan.migrationsToConsider,
-        applied: [],
-        blockers: [],
-        offline: true
-    };
+        written = writeEnabledFeatureFiles(
+            moduleData,
+            project,
+            plan
+        );
 
-    if (database) {
+        const integration = reconcileFeatureIntegration(
+            moduleData,
+            project,
+            plan.features
+        );
 
-        migrationPlan = await planMigrations({
-            migrationsDir: path.join(
-                plan.context.integrationDir,
-                'migrations'
-            ),
-            database,
-            features: plan.features,
-            featureDefinitions:
-                moduleData.manifest.features
-        });
+        if (!integration.complete) {
+
+            return {
+                ...plan,
+                applied: true,
+                status: 'incomplete',
+                complete: false,
+                added: written.added,
+                record: written.record,
+                integration,
+                featureConfig: written.featureConfig,
+                dependencySync: null,
+                migrationPlan: {
+                    pending: plan.migrationsToConsider,
+                    applied: [],
+                    blockers: integration.blockers || [],
+                    offline: true
+                }
+            };
+        }
+
+        const dependencySync = await syncFeatureDependencies(
+            moduleData,
+            project,
+            plan.features,
+            { apply: true, featureId }
+        );
+
+        let migrationPlan = {
+            pending: plan.migrationsToConsider,
+            applied: [],
+            blockers: [],
+            offline: !database
+        };
+
+        if (database) {
+
+            migrationPlan = await planMigrations({
+                migrationsDir: path.join(
+                    plan.context.integrationDir,
+                    'migrations'
+                ),
+                database,
+                features: plan.features,
+                featureDefinitions:
+                    moduleData.manifest.features
+            });
+        }
+
+        const reassessment = inspectFeatureState(
+            moduleData,
+            project,
+            featureId,
+            {
+                features: plan.features,
+                database
+            }
+        );
+
+        const complete =
+            reassessment.complete &&
+            Boolean(integration.complete) &&
+            !(migrationPlan.blockers || []).length &&
+            !(dependencySync.blockers || []).length &&
+            !dependencySync.missing;
+
+        return {
+            ...plan,
+            applied: true,
+            status: complete
+                ? (
+                    plan.needsReconciliation
+                        ? 'reconciled'
+                        : 'enabled'
+                )
+                : 'incomplete',
+            complete,
+            inconsistencies: reassessment.inconsistencies,
+            added: written.added,
+            record: written.record,
+            integration,
+            featureConfig: written.featureConfig,
+            dependencySync,
+            migrationPlan
+        };
+
+    } catch (error) {
+
+        if (written?.previousInstallation != null) {
+            fs.writeFileSync(
+                written.installationFile,
+                written.previousInstallation,
+                'utf8'
+            );
+        }
+
+        if (
+            written?.previousBarrel != null &&
+            written?.indexFile
+        ) {
+            fs.writeFileSync(
+                written.indexFile,
+                written.previousBarrel,
+                'utf8'
+            );
+        }
+
+        throw error;
     }
-
-    const complete =
-        Boolean(integration.complete) &&
-        !(migrationPlan.blockers || []).length;
-
-    return {
-        ...plan,
-        applied: true,
-        status: complete ? 'enabled' : 'incomplete',
-        complete,
-        added: written.added,
-        record: written.record,
-        integration,
-        migrationPlan
-    };
 }
 
 module.exports = {
     planEnableFeature,
     applyEnableFeature,
-    reconcileFeatureIntegration
+    reconcileFeatureIntegration,
+    writeEnabledFeatureFiles,
+    syncFeatureDependencies
 };

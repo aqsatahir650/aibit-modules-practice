@@ -69,7 +69,9 @@ function createProject() {
             name: 'frontend',
             dependencies: {
                 react: '19.0.0',
-                vite: '6.0.0'
+                vite: '6.0.0',
+                axios: '1.21.1',
+                '@aqsatahir650/practice-core-react': '1.0.0'
             }
         })
     );
@@ -80,9 +82,34 @@ function createProject() {
             name: 'backend',
             private: true,
             type: 'commonjs',
-            main: 'src/index.js'
+            main: 'src/index.js',
+            dependencies: {
+                express: '5.1.0',
+                mysql2: '3.11.0',
+                '@aqsatahir650/practice-core-node': '1.0.1'
+            }
         })
     );
+
+    function stubPkg(root, name, version) {
+        const parts = name.startsWith('@')
+            ? name.split('/')
+            : [name];
+        write(
+            path.join(
+                root,
+                'node_modules',
+                ...parts,
+                'package.json'
+            ),
+            JSON.stringify({ name, version })
+        );
+    }
+
+    stubPkg(backend, '@aqsatahir650/practice-core-node', '1.0.1');
+    stubPkg(backend, 'mysql2', '3.11.0');
+    stubPkg(frontend, 'axios', '1.21.1');
+    stubPkg(frontend, '@aqsatahir650/practice-core-react', '1.0.0');
 
     write(
         path.join(frontend, 'src', 'main.jsx'),
@@ -339,7 +366,7 @@ test('safe update merges Login improvements and preserves features', async () =>
     assert.match(mergedLogin, /CLIENT_CUSTOM_MARKER/);
     assert.match(mergedLogin, /showPassword/);
 
-    const applied = applyModuleUpdate(plan, {
+    const applied = await applyModuleUpdate(plan, {
         apply: true
     });
 
@@ -365,7 +392,7 @@ test('safe update merges Login improvements and preserves features', async () =>
         fs.readFileSync(paths.recordFile, 'utf8')
     );
 
-    assert.equal(afterRecord.version, '2.3.3');
+    assert.equal(afterRecord.version, '2.3.4');
     assert.equal(
         afterRecord.features['remember-me'],
         false
@@ -423,7 +450,7 @@ test('safe update merges Login improvements and preserves features', async () =>
     });
 });
 
-test('conflicting Login edits block update and remain recoverable', () => {
+test('conflicting Login edits block update and remain recoverable', async () => {
 
     const registry = loadRegistry(REGISTRY);
     const moduleData = loadModule(registry, 'auth');
@@ -484,7 +511,7 @@ test('conflicting Login edits block update and remain recoverable', () => {
         )
     );
 
-    const blocked = applyModuleUpdate(plan, {
+    const blocked = await applyModuleUpdate(plan, {
         apply: true
     });
 
@@ -509,7 +536,7 @@ test('conflicting Login edits block update and remain recoverable', () => {
     });
 });
 
-test('successful update can roll back baselines and source', () => {
+test('successful update can roll back baselines and source', async () => {
 
     const registry = loadRegistry(REGISTRY);
     const moduleData = loadModule(registry, 'auth');
@@ -576,7 +603,7 @@ test('successful update can roll back baselines and source', () => {
         return;
     }
 
-    const applied = applyModuleUpdate(plan, {
+    const applied = await applyModuleUpdate(plan, {
         apply: true
     });
 

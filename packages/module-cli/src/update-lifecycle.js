@@ -566,13 +566,15 @@ function hydrateActions(pending, pendingDir, moduleData) {
     });
 }
 
-function continuePendingUpdate(
+async function continuePendingUpdate(
     registry,
     project,
     moduleName,
     {
         preview = false,
-        apply = true
+        apply = true,
+        approveDeps = true,
+        verbose = false
     } = {}
 ) {
 
@@ -649,6 +651,22 @@ function continuePendingUpdate(
         moduleData
     );
 
+    const {
+        planModuleDependencySync
+    } = require('./dependency-sync');
+
+    const dependencyPlan = planModuleDependencySync(
+        moduleData,
+        project,
+        {
+            features: pending.features ||
+                context.record.features ||
+                null,
+            previousRecord: context.record,
+            checkAvailability: true
+        }
+    );
+
     const plan = {
         context,
         moduleData,
@@ -656,15 +674,26 @@ function continuePendingUpdate(
         actions,
         conflicts: [],
         pendingResolutions: pending.resolutions,
-        selectedFeatures: pending.features
+        selectedFeatures: pending.features,
+        dependencyPlan
     };
 
-    const result = applyModuleUpdate(plan, {
+    const result = await applyModuleUpdate(plan, {
         apply: true,
+        approveDeps,
+        verbose,
         preserveDestinations: Object.values(
             pending.resolutions
         ).map(item => item.destination)
     });
+
+    if (!result.applied) {
+        return {
+            ...result,
+            pendingCleared: false,
+            resolutionsApplied: []
+        };
+    }
 
     clearPendingUpdate(context);
 

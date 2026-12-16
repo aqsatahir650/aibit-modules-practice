@@ -261,6 +261,20 @@ function planModuleUpdate(
         );
     }
 
+    const {
+        planModuleDependencySync
+    } = require('./dependency-sync');
+
+    const dependencyPlan = planModuleDependencySync(
+        moduleData,
+        project,
+        {
+            features: context.record.features || null,
+            previousRecord: context.record,
+            checkAvailability: true
+        }
+    );
+
     if (
         moduleData.manifest.version ===
         context.record.version
@@ -270,7 +284,8 @@ function planModuleUpdate(
             moduleData,
             current: true,
             actions: [],
-            conflicts: []
+            conflicts: [],
+            dependencyPlan
         };
     }
 
@@ -499,20 +514,59 @@ function planModuleUpdate(
         });
     }
 
+    const migrationDir = path.join(
+        moduleData.directory,
+        moduleData.manifest.migrations?.source ||
+            'migrations'
+    );
+
+    const migrations = fs.existsSync(migrationDir)
+        ? fs.readdirSync(migrationDir)
+            .filter(name => name.endsWith('.sql'))
+            .sort()
+            .map(name => `migrations/${name}`)
+        : [];
+
+    const configChanges = actions.filter(action =>
+        String(
+            action.file?.source ||
+            action.incoming?.path ||
+            ''
+        ).includes('config/')
+    );
+
+    const integrationChanges = actions.filter(action => {
+        const source = String(
+            action.file?.source ||
+            action.incoming?.path ||
+            ''
+        );
+        return (
+            source.includes('index.js') ||
+            source.includes('routes')
+        );
+    });
+
     return {
         context,
         moduleData,
         current: false,
         actions,
-        conflicts
+        conflicts,
+        dependencyPlan,
+        migrations,
+        configChanges,
+        integrationChanges
     };
 }
 
-function applyModuleUpdate(
+async function applyModuleUpdate(
     plan,
     {
         apply = false,
-        preserveDestinations = []
+        preserveDestinations = [],
+        approveDeps = true,
+        verbose = false
     } = {}
 ) {
 
@@ -538,6 +592,86 @@ function applyModuleUpdate(
             applied: false,
             backupDir: null
         };
+    }
+
+    const {
+        applyModuleDependencySync,
+        refreshDependencyMetadata
+    } = require('./dependency-sync');
+
+    let dependencyResult = null;
+
+    if (plan.dependencyPlan) {
+
+        if (!plan.dependencyPlan.compatible) {
+            return {
+                ...plan,
+                applied: false,
+                backupDir: null,
+                status: 'blocked-dependencies',
+                blockers: [
+                    ...(plan.dependencyPlan.blockers || []),
+                    ...(plan.dependencyPlan.unavailable || [])
+                        .filter(item =>
+                            item.reason === 'version-not-found'
+                        )
+                        .map(item => ({
+                            name: item.name,
+                            message:
+                                `Required dependency unavailable: ` +
+                                `${item.name}@${item.range}`
+                        }))
+                ]
+            };
+        }
+
+        try {
+
+            dependencyResult =
+                await applyModuleDependencySync(
+                    plan.moduleData,
+                    {
+                        frontendDir:
+                            plan.context.frontendRoot,
+                        backendDir:
+                            plan.context.backendRoot,
+                        root: plan.context.frontendRoot,
+                        frontend: {
+                            directory:
+                                plan.context.frontendRoot
+                        },
+                        backend: {
+                            directory:
+                                plan.context.backendRoot
+                        }
+                    },
+                    plan.dependencyPlan,
+                    {
+                        apply: true,
+                        approveDeps,
+                        verbose,
+                        context: plan.context
+                    }
+                );
+
+            if (dependencyResult.record) {
+                plan.context.record =
+                    dependencyResult.record;
+            }
+
+        } catch (error) {
+
+            return {
+                ...plan,
+                applied: false,
+                backupDir: null,
+                status: 'dependency-failed',
+                dependencyError: error,
+                dependencyRestore:
+                    error.dependencyRestore || null,
+                complete: false
+            };
+        }
     }
 
     const preserved = new Set(
@@ -751,7 +885,7 @@ function applyModuleUpdate(
             });
         }
 
-        const nextRecord = {
+        let nextRecord = {
             ...plan.context.record,
             schemaVersion: 2,
             version:
@@ -771,6 +905,27 @@ function applyModuleUpdate(
             files: nextFiles
         };
 
+        if (plan.dependencyPlan?.declared) {
+            nextRecord = refreshDependencyMetadata(
+                nextRecord,
+                plan.dependencyPlan.declared,
+                {
+                    frontendDir:
+                        plan.context.frontendRoot,
+                    backendDir:
+                        plan.context.backendRoot,
+                    frontend: {
+                        directory:
+                            plan.context.frontendRoot
+                    },
+                    backend: {
+                        directory:
+                            plan.context.backendRoot
+                    }
+                }
+            );
+        }
+
         fs.writeFileSync(
             plan.context.recordFile,
             JSON.stringify(nextRecord, null, 2) + '\n'
@@ -780,12 +935,30 @@ function applyModuleUpdate(
             ...plan,
             applied: true,
             backupDir,
-            record: nextRecord
+            record: nextRecord,
+            dependencyResult,
+            complete: true,
+            status: 'updated'
         };
 
     } catch (error) {
 
         error.backupDir = backupDir;
+
+        if (dependencyResult?.packageBackups) {
+
+            const {
+                restoreProjectPackageState
+            } = require('./dependency-sync');
+
+            error.dependencyRestore =
+                restoreProjectPackageState(
+                    dependencyResult.packageBackups
+                );
+        }
+
+        error.complete = false;
+        error.status = 'source-failed-after-deps';
         throw error;
     }
 }

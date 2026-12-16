@@ -93,7 +93,7 @@ aibit setup auth --apply --accept-feature-defaults
 --preview
 ```
 
-Default registry package version: `2.3.3`.
+Default registry package version: `2.3.4`.
 
 
 Only `ready` modules are installable by default. Preview modules require

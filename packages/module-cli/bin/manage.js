@@ -85,11 +85,12 @@ Usage:
   aibit integrate <module> [--apply]
   aibit diff <module>
   aibit outdated
-  aibit update <module> [--dry-run | --apply] [--preview]
+  aibit update <module> [--dry-run | --apply] [--preview] [--verbose]
   aibit update <module> --status
   aibit update <module> --resolve <file>
   aibit update <module> --continue
   aibit update <module> --abort
+  aibit repair <module> [--apply] [--verbose]
   aibit rollback <module> [--apply]
   aibit migrate <module> [--apply]
   aibit auth create-user [--username <name>]
@@ -1279,6 +1280,7 @@ async function main() {
         'diff',
         'outdated',
         'update',
+        'repair',
         'rollback',
         'migrate',
         'auth',
@@ -1377,10 +1379,45 @@ async function main() {
                 return;
             }
 
+            if (
+                result.needsReconciliation ||
+                result.status === 'needs-reconciliation'
+            ) {
+                console.log(
+                    `\nFeature ${featureId} is marked enabled ` +
+                    'but its installation is incomplete:'
+                );
+
+                for (const issue of
+                    result.inconsistencies || []
+                ) {
+                    console.log(
+                        `  - ${issue.message || issue.type}`
+                    );
+                }
+            }
+
             if (result.filesToAdd?.length) {
                 console.log('\nFiles to add:');
                 for (const file of result.filesToAdd) {
                     console.log(`  - ${file.path}`);
+                }
+            }
+
+            if (
+                result.dependencySync?.frontendPackages
+                    ?.length ||
+                result.dependencySync?.backendPackages
+                    ?.length
+            ) {
+                console.log('\nDependencies to sync:');
+                for (const spec of [
+                    ...(result.dependencySync
+                        .frontendPackages || []),
+                    ...(result.dependencySync
+                        .backendPackages || [])
+                ]) {
+                    console.log(`  - ${spec}`);
                 }
             }
 
@@ -1412,9 +1449,17 @@ async function main() {
 
             if (!result.complete) {
                 console.error(
-                    `\nFeature ${featureId} was partially applied; ` +
-                    'application integration is incomplete.'
+                    `\nFeature ${featureId} was not fully ` +
+                    'activated; required operations remain incomplete.'
                 );
+
+                for (const issue of
+                    result.inconsistencies || []
+                ) {
+                    console.error(
+                        `- ${issue.message || issue.type}`
+                    );
+                }
 
                 if (result.integration?.instructions) {
                     for (const note of
@@ -1429,7 +1474,9 @@ async function main() {
             }
 
             console.log(
-                `\nEnabled feature ${featureId} on ${targetModule}.`
+                result.status === 'reconciled'
+                    ? `\nReconciled feature ${featureId} on ${targetModule}.`
+                    : `\nEnabled feature ${featureId} on ${targetModule}.`
             );
 
             const pending =
@@ -1528,6 +1575,7 @@ async function main() {
         'integrate',
         'diff',
         'update',
+        'repair',
         'rollback',
         'migrate'
     ];
@@ -1660,72 +1708,146 @@ async function main() {
             );
         }
 
-        let features = installed.features;
+        await withRegistry(options, async registry => {
 
-        if (!features) {
+            const moduleData = loadModule(
+                registry,
+                moduleName,
+                { allowPreview: true }
+            );
 
-            await withRegistry(options, registry => {
-
-                const moduleData = loadModule(
-                    registry,
-                    moduleName,
-                    { allowPreview: true }
-                );
-
-                features = resolveFeatures(
+            const features =
+                installed.features ||
+                resolveFeatures(
                     moduleData.manifest.features,
                     {}
                 ).features;
-            });
-        }
 
-        const result = repairModuleIntegration(
-            moduleName,
-            project,
-            {
-                apply: options.apply,
-                features
+            const {
+                applyEnableFeature,
+                planEnableFeature
+            } = require('../src/feature-lifecycle');
+
+            const {
+                normalizeFeatureDefinitions
+            } = require('../src/feature-resolver');
+
+            const definitions =
+                normalizeFeatureDefinitions(
+                    moduleData.manifest.features
+                );
+
+            const featureRepairResults = [];
+
+            for (const [featureId, enabled] of
+                Object.entries(features)
+            ) {
+
+                if (
+                    !enabled ||
+                    definitions[featureId]?.required ||
+                    definitions[featureId]?.configurable ===
+                        false
+                ) {
+                    continue;
+                }
+
+                const planned = planEnableFeature(
+                    moduleData,
+                    project,
+                    featureId
+                );
+
+                if (!planned.needsReconciliation) {
+                    continue;
+                }
+
+                const featureResult =
+                    await applyEnableFeature(
+                        moduleData,
+                        project,
+                        featureId,
+                        {
+                            apply: options.apply,
+                            database: null
+                        }
+                    );
+
+                featureRepairResults.push(featureResult);
             }
-        );
 
-        if (options.apply && features) {
-            applyFeatureConfiguration(
+            const result = repairModuleIntegration(
                 moduleName,
                 project,
-                features
+                {
+                    apply: options.apply,
+                    features,
+                    featureDefinitions:
+                        moduleData.manifest.features,
+                    manifest: moduleData.manifest,
+                    moduleData
+                }
             );
-        }
 
-        printIntegrationResult(result);
+            if (featureRepairResults.length) {
+                console.log(
+                    '\nFeature installation inconsistencies detected:'
+                );
 
-        if (
-            result.status === 'already-integrated' ||
-            (
-                result.complete &&
-                !result.changes?.length
-            )
-        ) {
+                for (const featureResult of
+                    featureRepairResults
+                ) {
+                    console.log(
+                        `\n  ${featureResult.featureId}:`
+                    );
+
+                    for (const issue of
+                        featureResult.inconsistencies || []
+                    ) {
+                        console.log(
+                            `    - ${issue.message || issue.type}`
+                        );
+                    }
+                }
+            }
+
+            printIntegrationResult(result);
+
+            if (
+                result.status === 'already-integrated' &&
+                !featureRepairResults.length
+            ) {
+                console.log(
+                    '\nIntegration already complete. No changes applied.'
+                );
+                return;
+            }
+
+            if (!options.apply) {
+                console.log(
+                    '\nDry run only. Re-run with --apply to repair integration.'
+                );
+                return;
+            }
+
+            const incompleteFeatures =
+                featureRepairResults.filter(
+                    item => !item.complete
+                );
+
+            if (
+                result.blockers?.length ||
+                !result.complete ||
+                incompleteFeatures.length
+            ) {
+                process.exitCode = 1;
+                return;
+            }
+
             console.log(
-                '\nIntegration already complete. No changes applied.'
+                '\nIntegration repair applied successfully.'
             );
-            return;
-        }
-
-        if (!options.apply) {
-            console.log(
-                '\nDry run only. Re-run with --apply to repair integration.'
-            );
-            return;
-        }
-
-        if (result.blockers?.length || !result.complete) {
-            process.exitCode = 1;
-            return;
-        }
-
-        console.log(
-            '\nIntegration repair applied successfully.'
-        );
+        });
 
         return;
     }
@@ -2072,17 +2194,35 @@ async function main() {
 
             await withRegistry(options, async registry => {
 
-                const result = continuePendingUpdate(
+                const result = await continuePendingUpdate(
                     registry,
                     project,
                     moduleName,
                     {
                         preview: options.preview,
-                        apply: true
+                        apply: true,
+                        approveDeps: true,
+                        verbose: options.verbose
                     }
                 );
 
                 if (!result.applied) {
+
+                    if (result.status === 'dependency-failed') {
+                        console.error(
+                            '\nDependency installation failed during continue.'
+                        );
+                        if (result.dependencyRestore) {
+                            console.error(
+                                result.dependencyRestore.note
+                            );
+                            console.error(
+                                result.dependencyRestore.recovery
+                            );
+                        }
+                        process.exitCode = 1;
+                        return;
+                    }
 
                     console.error(
                         '\nCannot continue pending update yet.'
@@ -2169,7 +2309,7 @@ async function main() {
             return;
         }
 
-        await withRegistry(options, registry => {
+        await withRegistry(options, async registry => {
 
             const existing = getUpdateStatus(
                 project,
@@ -2195,6 +2335,27 @@ async function main() {
                     `\n${moduleName} is already up to date ` +
                     `(${plan.context.record.version}).`
                 );
+
+                if (
+                    plan.dependencyPlan?.needsInstall ||
+                    plan.dependencyPlan?.needsMetadataRefresh
+                ) {
+                    console.log(
+                        'Dependency tracking needs repair. Run:'
+                    );
+                    console.log(
+                        '  ' +
+                        formatNpxCommand(
+                            cliVersion,
+                            [
+                                'repair',
+                                moduleName,
+                                '--apply'
+                            ]
+                        )
+                    );
+                }
+
                 return;
             }
 
@@ -2212,6 +2373,137 @@ async function main() {
             console.log(
                 `  Conflicting files: ${conflicting}`
             );
+
+            const deps = plan.dependencyPlan;
+
+            if (deps) {
+                const changes = deps.changes || [];
+                const newDeps = changes.filter(
+                    item => item.kind === 'new'
+                );
+                const upgrades = changes.filter(
+                    item =>
+                        item.kind === 'upgrade' ||
+                        item.kind === 'upgrade-satisfied'
+                );
+                const reusedChanges = changes.filter(
+                    item => item.kind === 'reuse'
+                );
+                const incompatible = (
+                    deps.blockers || []
+                ).filter(
+                    item =>
+                        item.status === 'incompatible'
+                );
+
+                console.log(
+                    `  New dependencies: ${newDeps.length}`
+                );
+                console.log(
+                    `  Dependency upgrades: ${upgrades.length}`
+                );
+                console.log(
+                    `  Reused dependencies: ` +
+                    `${Math.max(
+                        deps.reused.length,
+                        reusedChanges.length
+                    )}`
+                );
+                console.log(
+                    `  Dependencies to install: ` +
+                    `${deps.frontendPackages.length + deps.backendPackages.length}`
+                );
+                if (deps.unavailable?.length) {
+                    console.log(
+                        `  Unavailable required versions: ` +
+                        `${deps.unavailable.length}`
+                    );
+                }
+                if (incompatible.length) {
+                    console.log(
+                        `  Incompatible dependency requirements: ` +
+                        `${incompatible.length}`
+                    );
+                }
+                if (options.verbose) {
+                    if (newDeps.length) {
+                        console.log('\nNew dependencies:');
+                        for (const item of newDeps) {
+                            console.log(
+                                `  - ${item.target} ${item.name}@${item.requiredRange}`
+                            );
+                        }
+                    }
+                    if (upgrades.length) {
+                        console.log('\nDependency upgrades:');
+                        for (const item of upgrades) {
+                            console.log(
+                                `  - ${item.target} ${item.name}: ` +
+                                `${item.previousRange || '(none)'} -> ` +
+                                `${item.requiredRange}` +
+                                (item.installedVersion
+                                    ? ` (installed ${item.installedVersion})`
+                                    : '')
+                            );
+                        }
+                    }
+                    if (deps.frontendPackages.length ||
+                        deps.backendPackages.length) {
+                        console.log('\nInstall specs:');
+                        for (const spec of [
+                            ...deps.frontendPackages.map(
+                                item => `frontend ${item}`
+                            ),
+                            ...deps.backendPackages.map(
+                                item => `backend ${item}`
+                            )
+                        ]) {
+                            console.log(`  - ${spec}`);
+                        }
+                    }
+                    if (deps.reused.length) {
+                        console.log('\nReused dependencies:');
+                        for (const name of deps.reused) {
+                            console.log(`  - ${name}`);
+                        }
+                    }
+                    if (deps.trackingDrift?.length) {
+                        console.log('\nTracking drift:');
+                        for (const item of deps.trackingDrift) {
+                            console.log(
+                                `  - ${item.name}: tracked ${item.tracked}, installed ${item.installed}`
+                            );
+                        }
+                    }
+                    if (deps.blockers?.length) {
+                        console.log('\nDependency blockers:');
+                        for (const item of deps.blockers) {
+                            console.log(
+                                `  - ${item.name}: ${item.message || item.status}`
+                            );
+                        }
+                    }
+                }
+            }
+
+            if (plan.migrations?.length) {
+                console.log(
+                    `  Applicable migrations: ` +
+                    `${plan.migrations.length}` +
+                    ` (never auto-applied)`
+                );
+            }
+
+            if (
+                plan.configChanges?.length ||
+                plan.integrationChanges?.length
+            ) {
+                console.log(
+                    `  Configuration/integration changes: ` +
+                    `${(plan.configChanges || []).length +
+                        (plan.integrationChanges || []).length}`
+                );
+            }
 
             if (compatible && options.verbose) {
                 console.log('\nCompatible changes:');
@@ -2306,14 +2598,147 @@ async function main() {
                 return;
             }
 
-            const result = applyModuleUpdate(plan, {
-                apply: true
+            const result = await applyModuleUpdate(plan, {
+                apply: true,
+                approveDeps: true,
+                verbose: options.verbose
             });
+
+            if (!result.applied) {
+                console.error(
+                    '\nUpdate was not applied.'
+                );
+                if (result.status === 'dependency-failed') {
+                    console.error(
+                        'Dependency installation failed before source changes.'
+                    );
+                    if (result.dependencyRestore) {
+                        console.error(
+                            result.dependencyRestore.note
+                        );
+                        console.error(
+                            result.dependencyRestore.recovery
+                        );
+                    }
+                }
+                if (result.blockers?.length) {
+                    for (const blocker of result.blockers) {
+                        console.error(
+                            `- ${blocker.name || ''}: ` +
+                            `${blocker.message || blocker.reason || ''}`
+                        );
+                    }
+                }
+                process.exitCode = 1;
+                return;
+            }
 
             syncProjectLock(project);
 
             console.log(
                 `\nUpdate applied. Backup: ${result.backupDir}`
+            );
+        });
+
+        return;
+    }
+
+    if (command === 'repair') {
+
+        const {
+            formatNpxCommand
+        } = require('../src/cli-output');
+
+        const {
+            version: cliVersion
+        } = require('../package.json');
+
+        const {
+            repairModuleDependencies
+        } = require('../src/dependency-sync');
+
+        await withRegistry(options, async registry => {
+
+            const moduleData = loadModule(
+                registry,
+                moduleName,
+                { allowPreview: options.preview }
+            );
+
+            const result = await repairModuleDependencies(
+                moduleData,
+                project,
+                {
+                    apply: options.apply,
+                    approveDeps: true,
+                    verbose: options.verbose
+                }
+            );
+
+            const deps = result.dependencyPlan;
+
+            console.log(
+                `\nDependency repair plan for ${moduleName}:`
+            );
+            console.log(
+                `  Installed module version: ` +
+                `${result.context.record.version}`
+            );
+            console.log(
+                `  Registry module version: ` +
+                `${moduleData.manifest.version}`
+            );
+            console.log(
+                `  Packages to install: ` +
+                `${deps.frontendPackages.length + deps.backendPackages.length}`
+            );
+            console.log(
+                `  Tracking drift entries: ` +
+                `${deps.trackingDrift.length}`
+            );
+
+            if (options.verbose) {
+                for (const item of deps.trackingDrift) {
+                    console.log(
+                        `  - ${item.name}: tracked ${item.tracked} -> installed ${item.installed} (required ${item.required})`
+                    );
+                }
+                for (const spec of [
+                    ...deps.frontendPackages,
+                    ...deps.backendPackages
+                ]) {
+                    console.log(`  - install ${spec}`);
+                }
+            }
+
+            if (!options.apply) {
+                console.log(
+                    '\nDry run only. Re-run with:'
+                );
+                console.log(
+                    '  ' +
+                    formatNpxCommand(
+                        cliVersion,
+                        ['repair', moduleName, '--apply']
+                    )
+                );
+                return;
+            }
+
+            if (!result.complete && !result.applied) {
+                console.error(
+                    '\nDependency repair could not complete.'
+                );
+                process.exitCode = 1;
+                return;
+            }
+
+            syncProjectLock(project);
+
+            console.log(
+                result.status === 'already-synchronized'
+                    ? '\nDependency metadata refreshed; packages already satisfied.'
+                    : '\nDependency repair applied successfully.'
             );
         });
 

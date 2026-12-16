@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "auth",
   "title": "Authentication",
-  "version": "2.3.3",
+  "version": "2.3.4",
   "description": "Reusable editable full-stack authentication module",
   "distribution": "hybrid",
   "features": {
@@ -36,7 +36,9 @@
       "migrations": [],
       "integration": {
         "routes": ["/register"],
-        "configKey": "signupEnabled"
+        "configKey": "signupEnabled",
+        "backendFeatureKey": "signup",
+        "exports": ["Register"]
       }
     },
     "remember-me": {
@@ -51,7 +53,8 @@
       "migrations": [],
       "integration": {
         "configKey": "rememberMeEnabled",
-        "backendFeatureKey": "remember-me"
+        "backendFeatureKey": "remember-me",
+        "exports": ["RememberMeField"]
       }
     }
   },

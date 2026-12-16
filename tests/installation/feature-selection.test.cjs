@@ -420,8 +420,8 @@ test('project lock persists selected features', () => {
         {
             schemaVersion: 2,
             module: 'auth',
-            version: '2.3.3',
-            registryVersion: '2.3.3',
+            version: '2.3.4',
+            registryVersion: '2.3.4',
             backend: {
                 distribution: 'source',
                 destination: 'modules/auth'
