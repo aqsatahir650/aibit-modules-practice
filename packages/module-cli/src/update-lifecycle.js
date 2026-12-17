@@ -357,11 +357,13 @@ function resolvePendingConflict(
         pending
     } = state;
 
+    let moduleData = null;
+
     if (
         pending.toVersion &&
         registry
     ) {
-        const moduleData = loadModule(
+        moduleData = loadModule(
             registry,
             moduleName,
             { allowPreview: preview }
@@ -396,7 +398,8 @@ function resolvePendingConflict(
     if (!fileRecord.destination) {
         const mapped = moduleDestinationForSource(
             moduleName,
-            conflict.source
+            conflict.source,
+            moduleData?.manifest || null
         );
 
         if (!mapped) {

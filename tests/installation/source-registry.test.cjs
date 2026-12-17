@@ -46,16 +46,18 @@ test('loads the source registry', () => {
 
     const registry = loadRegistry(REGISTRY_DIR);
 
-    assert.equal(registry.version, '2.3.4');
+    assert.equal(registry.version, '2.4.0');
 });
 
-test('discovers authentication dynamically', () => {
+test('discovers ready modules dynamically', () => {
 
     const registry = loadRegistry(REGISTRY_DIR);
     const modules = listModules(registry);
 
-    assert.equal(modules.length, 1);
-    assert.equal(modules[0].name, 'auth');
+    assert.deepEqual(
+        modules.map(module => module.name).sort(),
+        ['auth', 'auth-advanced']
+    );
 });
 
 test('excludes unfinished booking module', () => {

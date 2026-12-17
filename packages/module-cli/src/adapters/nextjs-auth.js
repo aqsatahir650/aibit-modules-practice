@@ -1184,6 +1184,10 @@ module.exports = {
     applyNextAuthIntegration,
     findNextConfig,
     ensureNextAuthRewrite,
+    createDefaultNextConfig,
+    writeUpdatedFile,
+    readTextFile,
+    resolveProviderImportFrom,
     providerWrapperSource,
     loginPageSource,
     registerPageSource

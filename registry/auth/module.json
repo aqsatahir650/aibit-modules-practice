@@ -5,6 +5,7 @@
   "version": "2.3.4",
   "description": "Reusable editable full-stack authentication module",
   "distribution": "hybrid",
+  "incompatibleModules": ["auth-advanced"],
   "features": {
     "login": {
       "label": "Login",

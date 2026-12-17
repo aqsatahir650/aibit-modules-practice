@@ -12,8 +12,16 @@ const {
 
 const {
     filterInventoryFiles,
-    buildFrontendIndexSource
+    buildBarrelTransform,
+    shouldInstallAdmin,
+    adminSourcePrefix,
+    adminDestinationFor
 } = require('./feature-source');
+
+const {
+    resolveFeatures,
+    validateFeatureConstraints
+} = require('./feature-resolver');
 
 function safeDestination(root, relativePath) {
 
@@ -80,7 +88,12 @@ function pathExists(target) {
 function createSourcePlan(
     moduleData,
     project,
-    { features = null } = {}
+    {
+        features = null,
+        installAdmin = false,
+        adminDirectory = null,
+        frontendCount = 1
+    } = {}
 ) {
 
     const manifest = moduleData.manifest;
@@ -88,6 +101,21 @@ function createSourcePlan(
 
     if (!/^[a-z][a-z0-9-]*$/.test(name)) {
         throw new Error('Invalid module name');
+    }
+
+    if (features && manifest.featureConstraints) {
+
+        const constraints = validateFeatureConstraints(
+            manifest,
+            resolveFeatures(
+                manifest.features,
+                features
+            ).features
+        );
+
+        if (!constraints.ok) {
+            throw new Error(constraints.errors.join('\n'));
+        }
     }
 
     const frontendRoot = fs.realpathSync(
@@ -149,13 +177,91 @@ function createSourcePlan(
         );
     }
 
+    const conflicts = [];
+
+    // Optional admin target: installed only when an admin feature is
+    // selected or the caller explicitly forces it.
+    const includeAdmin = shouldInstallAdmin(
+        manifest,
+        features,
+        { installAdmin }
+    );
+
+    let adminDir = null;
+    let adminDestination = null;
+    let adminInstallable = false;
+
+    if (includeAdmin) {
+
+        adminDestination = adminDestinationFor(manifest);
+
+        if (
+            !/^src\/modules\/[a-z][a-z0-9-]*$/.test(
+                adminDestination
+            ) ||
+            adminDestination === expectedFrontend
+        ) {
+            throw new Error(
+                'Unsupported admin destination'
+            );
+        }
+
+        if (adminDirectory) {
+
+            let requested;
+
+            try {
+                requested = fs.realpathSync(
+                    path.resolve(adminDirectory)
+                );
+            } catch {
+                requested = null;
+            }
+
+            if (!requested) {
+                conflicts.push(
+                    `Admin directory does not exist: ${adminDirectory}`
+                );
+            } else if (
+                requested.toLowerCase() !==
+                    frontendRoot.toLowerCase()
+            ) {
+                conflicts.push(
+                    'Installing the admin target into a separate ' +
+                    'frontend application is not supported yet. ' +
+                    `Use the module frontend (${frontendRoot}) ` +
+                    'as the admin directory.'
+                );
+            } else {
+                adminInstallable = true;
+            }
+
+        } else if (frontendCount > 1) {
+
+            conflicts.push(
+                'Multiple frontend applications were detected. ' +
+                'Choose the admin frontend explicitly with ' +
+                '--admin-directory <path> (adminDirectory option).'
+            );
+
+        } else {
+            adminInstallable = true;
+        }
+
+        if (adminInstallable) {
+            adminDir = safeDestination(
+                frontendRoot,
+                adminDestination
+            );
+        }
+    }
+
     const directories = [
         frontendDir,
         integrationDir,
-        backendDir
+        backendDir,
+        adminDir
     ].filter(Boolean);
-
-    const conflicts = [];
 
     for (const directory of directories) {
 
@@ -172,6 +278,16 @@ function createSourcePlan(
             destination: expectedFrontend
         }
     ];
+
+    if (adminInstallable) {
+
+        mappings.push({
+            prefix: adminSourcePrefix(manifest),
+            root: frontendRoot,
+            owner: 'frontend',
+            destination: adminDestination
+        });
+    }
 
     if (manifest.migrations?.source) {
 
@@ -208,7 +324,11 @@ function createSourcePlan(
     const inventoryFiles = filterInventoryFiles(
         moduleData.inventory.files,
         manifest,
-        features
+        features,
+        {
+            installAdmin,
+            moduleDirectory: moduleData.directory
+        }
     );
 
     const files = [];
@@ -318,20 +438,37 @@ function createSourcePlan(
         directories,
         files,
 
+        adminIncluded: adminInstallable,
+        adminDir,
+        adminDestination: adminInstallable
+            ? adminDestination
+            : null,
+
         conflicts: [...new Set(conflicts)]
     };
 }
+
 function installSource(
     moduleData,
     project,
-    { features = null } = {}
+    {
+        features = null,
+        installAdmin = false,
+        adminDirectory = null,
+        frontendCount = 1
+    } = {}
 ) {
 
     // Recalculate the plan before making changes
     const plan = createSourcePlan(
         moduleData,
         project,
-        { features }
+        {
+            features,
+            installAdmin,
+            adminDirectory,
+            frontendCount
+        }
     );
 
     if (plan.conflicts.length > 0) {
@@ -401,19 +538,14 @@ function installSource(
             // Authorized feature transforms run only after the
             // original inventory checksum has been verified.
             // Full feature sets keep the inventory barrel as-is.
-            if (
-                file.source ===
-                    `${moduleData.manifest.frontend.source}/index.js` &&
-                features &&
-                (
-                    features.signup === false ||
-                    features['remember-me'] !== true
-                )
-            ) {
+            const next = buildBarrelTransform(
+                moduleData.manifest,
+                file.source,
+                features,
+                { moduleDirectory: moduleData.directory }
+            );
 
-                const next = buildFrontendIndexSource(
-                    features
-                );
+            if (next != null) {
 
                 fs.writeFileSync(
                     file.destination,
@@ -440,7 +572,11 @@ function installSource(
             moduleData,
             project,
             installedFiles,
-            { features }
+            {
+                features,
+                installAdmin: plan.adminIncluded,
+                adminDestination: plan.adminDestination
+            }
         );
 
         return {

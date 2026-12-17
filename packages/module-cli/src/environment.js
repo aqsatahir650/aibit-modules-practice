@@ -2,6 +2,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
+const {
+    normalizeFeatureDefinitions,
+    resolveFeatures
+} = require('./feature-resolver');
+
+const {
+    getTablePrefixConfig,
+    isValidTablePrefix
+} = require('./table-prefix');
+
 function readExistingFile(file) {
 
     try {
@@ -217,10 +227,117 @@ function ensureGitignore(directory) {
     };
 }
 
-function planEnvironment(manifest, project) {
+const OPTIONAL_PROVIDER_PATTERN = /^(?:GOOGLE_|GITHUB_|SMTP_)/;
+const GENERATED_SECRET_PATTERN =
+    /^(?:JWT_|OTP_HMAC_|ENCRYPTION_)/;
 
-    const requirements =
-        manifest.environment?.backend || {};
+/**
+ * Backend requirements for a module, merged with the environment
+ * declared by every selected feature.
+ *
+ * Optional provider settings (GOOGLE_*, GITHUB_*, SMTP_*) are never
+ * required and never generated. JWT/OTP/ENCRYPTION secrets default to
+ * generated random-hex values when missing.
+ */
+function collectEnvironmentRequirements(
+    manifest,
+    { features = null } = {}
+) {
+
+    const requirements = {};
+
+    for (const [name, config] of Object.entries(
+        manifest.environment?.backend || {}
+    )) {
+        requirements[name] = { ...config };
+    }
+
+    // Modules with prefixed tables (auth-advanced) keep the prefix in
+    // the backend .env so the runtime mount and `migrate` agree.
+    const prefixConfig = getTablePrefixConfig(manifest);
+
+    if (prefixConfig && !requirements[prefixConfig.envVar]) {
+
+        const fromProcess = process.env[prefixConfig.envVar];
+
+        requirements[prefixConfig.envVar] = {
+            required: false,
+            secret: false,
+            generate: false,
+            default: isValidTablePrefix(fromProcess)
+                ? fromProcess
+                : prefixConfig.default
+        };
+    }
+
+    if (features && manifest.features) {
+
+        const definitions = normalizeFeatureDefinitions(
+            manifest.features
+        );
+
+        const resolved = resolveFeatures(
+            definitions,
+            features,
+            { throwOnConstraintViolation: false }
+        ).features;
+
+        for (const [featureId, definition] of Object.entries(
+            definitions
+        )) {
+
+            if (!resolved[featureId]) {
+                continue;
+            }
+
+            for (const [name, config] of Object.entries(
+                definition.environment || {}
+            )) {
+
+                const existing = requirements[name];
+
+                requirements[name] = existing
+                    ? {
+                        ...config,
+                        ...existing,
+                        required: Boolean(
+                            existing.required || config.required
+                        )
+                    }
+                    : { ...config };
+            }
+        }
+    }
+
+    for (const [name, config] of Object.entries(requirements)) {
+
+        if (OPTIONAL_PROVIDER_PATTERN.test(name)) {
+            config.required = false;
+            config.generate = false;
+            continue;
+        }
+
+        if (
+            GENERATED_SECRET_PATTERN.test(name) &&
+            config.secret &&
+            !config.generate
+        ) {
+            config.generate = 'random-hex';
+            config.bytes = Number.isSafeInteger(config.bytes)
+                ? config.bytes
+                : 32;
+        }
+    }
+
+    return requirements;
+}
+
+function planEnvironment(manifest, project, options = {}) {
+
+    const requirements = collectEnvironmentRequirements(
+        manifest,
+        { features: options?.features || null }
+    );
 
     const directory = fs.realpathSync(
         project.backend.directory
@@ -338,6 +455,13 @@ function planEnvironment(manifest, project) {
             secret: Boolean(config.secret),
             generate: config.generate || false,
             bytes: config.bytes,
+            default: typeof config.default === 'string'
+                ? config.default
+                : null,
+            declared: Object.prototype.hasOwnProperty.call(
+                combined,
+                name
+            ),
             detect: aliases,
             configured,
             present,
@@ -426,13 +550,15 @@ function prepareEnvironment(
     {
         applySecrets = true,
         values = {},
-        replaceInvalidSecrets = false
+        replaceInvalidSecrets = false,
+        features = null
     } = {}
 ) {
 
     const plan = planEnvironment(
         manifest,
-        project
+        project,
+        { features }
     );
 
     ensureGitignore(plan.directory);
@@ -538,6 +664,19 @@ function prepareEnvironment(
             environmentLines.push(
                 `${variable.name}=${provided}`
             );
+            continue;
+        }
+
+        // Non-secret defaults (for example AUTH_TABLE_PREFIX) are
+        // written once when the variable is not declared at all.
+        if (
+            variable.default !== null &&
+            !variable.secret &&
+            !variable.declared
+        ) {
+            environmentLines.push(
+                `${variable.name}=${variable.default}`
+            );
         }
     }
 
@@ -552,7 +691,8 @@ function prepareEnvironment(
 
     const refreshed = planEnvironment(
         manifest,
-        project
+        project,
+        { features }
     );
 
     return {
@@ -678,6 +818,7 @@ async function promptMissingEnvironment(
 }
 
 module.exports = {
+    collectEnvironmentRequirements,
     planEnvironment,
     prepareEnvironment,
     promptMissingEnvironment,

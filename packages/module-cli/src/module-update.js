@@ -118,7 +118,27 @@ function resolveInstalledPath(context, file) {
     return destination;
 }
 
-function moduleDestinationForSource(moduleName, sourcePath) {
+function moduleDestinationForSource(
+    moduleName,
+    sourcePath,
+    manifest = null
+) {
+
+    if (sourcePath.startsWith('admin/')) {
+
+        // Admin target is owned by the frontend project and lives in
+        // its own module directory (manifest.admin.destination).
+        const destination =
+            manifest?.admin?.destination ||
+            'src/modules/auth-admin';
+
+        return {
+            owner: 'frontend',
+            destination:
+                `${destination}/` +
+                sourcePath.slice('admin/'.length)
+        };
+    }
 
     if (sourcePath.startsWith('backend/')) {
         return {
@@ -309,11 +329,16 @@ function planModuleUpdate(
     const allowedInventory = filterInventoryFiles(
         moduleData.inventory.files,
         moduleData.manifest,
-        selectedFeatures
+        selectedFeatures,
+        {
+            installAdmin: Boolean(context.record.installAdmin),
+            moduleDirectory: moduleData.directory
+        }
     ).filter(file =>
         moduleDestinationForSource(
             moduleName,
-            file.path
+            file.path,
+            moduleData.manifest
         )
     );
 
@@ -419,27 +444,29 @@ function planModuleUpdate(
 
         // Re-apply the same authorized feature transform used at
         // install so updates merge against the transformed baseline.
-        if (
-            file.transformed ||
-            (
-                file.source ===
-                    `${moduleData.manifest.frontend.source}/index.js` &&
-                selectedFeatures &&
-                (
-                    selectedFeatures.signup === false ||
-                    selectedFeatures['remember-me'] !== true
-                )
-            )
-        ) {
+        const {
+            buildFrontendIndexSource,
+            buildBarrelTransform
+        } = require('./feature-source');
 
-            const {
-                buildFrontendIndexSource
-            } = require('./feature-source');
+        let transformed = buildBarrelTransform(
+            moduleData.manifest,
+            file.source,
+            selectedFeatures,
+            { moduleDirectory: moduleData.directory }
+        );
 
-            const transformed =
-                buildFrontendIndexSource(
-                    selectedFeatures
-                );
+        if (transformed == null && file.transformed) {
+
+            transformed =
+                moduleData.manifest.name === 'auth-advanced'
+                    ? fs.readFileSync(incomingFile, 'utf8')
+                    : buildFrontendIndexSource(
+                        selectedFeatures
+                    );
+        }
+
+        if (transformed != null) {
 
             tempIncoming = path.join(
                 os.tmpdir(),
@@ -704,7 +731,8 @@ async function applyModuleUpdate(
 
                 const mapped = moduleDestinationForSource(
                     plan.moduleData.manifest.name,
-                    action.incoming.path
+                    action.incoming.path,
+                    plan.moduleData.manifest
                 );
 
                 if (!mapped) {
@@ -787,7 +815,7 @@ async function applyModuleUpdate(
 
         const {
             filterInventoryFiles,
-            buildFrontendIndexSource
+            buildBarrelTransform
         } = require('./feature-source');
 
         const selectedFeatures =
@@ -798,11 +826,18 @@ async function applyModuleUpdate(
         const allowedInventory = filterInventoryFiles(
             plan.moduleData.inventory.files,
             plan.moduleData.manifest,
-            selectedFeatures
+            selectedFeatures,
+            {
+                installAdmin: Boolean(
+                    plan.context.record.installAdmin
+                ),
+                moduleDirectory: plan.moduleData.directory
+            }
         ).filter(file =>
             moduleDestinationForSource(
                 plan.moduleData.manifest.name,
-                file.path
+                file.path,
+                plan.moduleData.manifest
             )
         );
 
@@ -814,7 +849,8 @@ async function applyModuleUpdate(
 
             const mapped = moduleDestinationForSource(
                 plan.moduleData.manifest.name,
-                file.path
+                file.path,
+                plan.moduleData.manifest
             );
 
             if (!mapped) {
@@ -847,20 +883,17 @@ async function applyModuleUpdate(
 
             let transformed = false;
 
-            if (
-                file.path ===
-                    `${plan.moduleData.manifest.frontend.source}/index.js` &&
-                selectedFeatures &&
-                (
-                    selectedFeatures.signup === false ||
-                    selectedFeatures['remember-me'] !== true
-                )
-            ) {
+            const barrel = buildBarrelTransform(
+                plan.moduleData.manifest,
+                file.path,
+                selectedFeatures,
+                { moduleDirectory: plan.moduleData.directory }
+            );
+
+            if (barrel != null) {
                 fs.writeFileSync(
                     baseline,
-                    buildFrontendIndexSource(
-                        selectedFeatures
-                    ),
+                    barrel,
                     'utf8'
                 );
                 transformed = true;

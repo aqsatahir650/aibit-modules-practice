@@ -11,6 +11,12 @@ const {
 } = require('./feature-resolver');
 
 const {
+    findInstalledModules,
+    collectModuleConflictBlockers,
+    checkSelectedModulesCompatibility
+} = require('./module-conflicts');
+
+const {
     checkModuleCompatibility,
     detectProject
 } = require('./compatibility');
@@ -207,7 +213,9 @@ function planMultiModuleInstallation(
     {
         allowPreview = false,
         featureSelections = {},
-        installedModules = []
+        installedModules = [],
+        installAdmin = false,
+        adminDirectory = null
     } = {}
 ) {
 
@@ -234,9 +242,41 @@ function planMultiModuleInstallation(
         installedModules.map(item => item.module)
     );
 
+    // Installation records / aibit-lock are authoritative for module
+    // collision checks, in addition to any list the caller supplies.
+    const installedForConflicts = (() => {
+
+        const merged = new Map();
+
+        for (const item of findInstalledModules(projectPaths)) {
+            merged.set(item.module, item);
+        }
+
+        for (const item of installedModules) {
+            if (!merged.has(item.module)) {
+                merged.set(item.module, {
+                    module: item.module,
+                    version: item.version || null,
+                    features: item.features || null,
+                    source: 'caller'
+                });
+            }
+        }
+
+        return [...merged.values()];
+    })();
+
     const modules = [];
     const blockers = [];
     const warnings = [];
+
+    blockers.push(
+        ...checkSelectedModulesCompatibility(
+            discovery.order.map(
+                name => discovery.graph.get(name).moduleData.manifest
+            )
+        ).blockers
+    );
     const destinationOwners = new Map();
     const routeOwners = new Map();
 
@@ -269,8 +309,39 @@ function planMultiModuleInstallation(
 
         const resolved = resolveFeatures(
             featureDefinitions,
-            selectedFeatures
+            selectedFeatures,
+            {
+                manifest,
+                throwOnConstraintViolation: false
+            }
         );
+
+        const constraintErrors = resolved.constraintErrors || [];
+
+        for (const message of constraintErrors) {
+            blockers.push({
+                module: name,
+                type: 'feature-constraint',
+                message
+            });
+        }
+
+        if (!installed.has(name)) {
+
+            const conflictCheck = collectModuleConflictBlockers(
+                manifest,
+                resolved.features,
+                projectPaths,
+                { installed: installedForConflicts, registry }
+            );
+
+            blockers.push(
+                ...conflictCheck.blockers.map(item => ({
+                    ...item,
+                    module: name
+                }))
+            );
+        }
 
         const compatibility =
             checkModuleCompatibility(
@@ -350,12 +421,18 @@ function planMultiModuleInstallation(
 
         let sourcePlan = null;
 
-        if (!installed.has(name)) {
+        if (!installed.has(name) && !constraintErrors.length) {
 
             sourcePlan = createSourcePlan(
                 moduleData,
                 project,
-                { features: resolved.features }
+                {
+                    features: resolved.features,
+                    installAdmin,
+                    adminDirectory,
+                    frontendCount:
+                        projectPaths.detection?.frontends?.length || 1
+                }
             );
 
             if (sourcePlan.conflicts?.length) {
@@ -394,7 +471,8 @@ function planMultiModuleInstallation(
                 backend: {
                     directory: projectPaths.backendDir
                 }
-            }
+            },
+            { features: resolved.features }
         );
 
         let integrationPlan = null;
@@ -409,13 +487,17 @@ function planMultiModuleInstallation(
                     projectPaths,
                     {
                         apply: false,
-                        features: resolved.features
+                        features: resolved.features,
+                        installAdmin: Boolean(
+                            sourcePlan?.adminIncluded
+                        )
                     }
                 );
 
             const routePrefix =
                 manifest.integration?.routePrefix ||
-                (name === 'auth' ? '/auth' : null);
+                (name === 'auth' ? '/auth' : null) ||
+                (name === 'auth-advanced' ? '/api/v1/auth' : null);
 
             if (routePrefix) {
 
@@ -481,7 +563,10 @@ function planMultiModuleInstallation(
     };
 }
 
-const INTEGRATION_SUPPORTED = new Set(['auth']);
+const INTEGRATION_SUPPORTED = new Set([
+    'auth',
+    'auth-advanced'
+]);
 
 module.exports = {
     collectModuleDependencies,

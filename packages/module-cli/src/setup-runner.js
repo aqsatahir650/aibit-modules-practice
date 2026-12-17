@@ -39,6 +39,10 @@ const {
     normalizeFeatureDefinitions
 } = require('./feature-resolver');
 
+const {
+    collectModuleConflictBlockers
+} = require('./module-conflicts');
+
 async function installRequiredDependencies(
     project,
     frontendPackages,
@@ -186,6 +190,15 @@ function applyFeatureConfiguration(
         return { changed: false };
     }
 
+    // auth-advanced has no boolean flags in its client config; the
+    // backend /config endpoint is the source of truth for the UI.
+    if (
+        moduleName === 'auth-advanced' ||
+        manifest?.name === 'auth-advanced'
+    ) {
+        return { changed: false };
+    }
+
     const {
         resolveModuleConfigFile,
         resolveConfigFlagEnabled:
@@ -279,7 +292,11 @@ function applyFeatureConfiguration(
 function planSingleModuleSetup(
     moduleData,
     projectPaths,
-    { features = null } = {}
+    {
+        features = null,
+        installAdmin = false,
+        adminDirectory = null
+    } = {}
 ) {
 
     const project = detectProject({
@@ -289,7 +306,11 @@ function planSingleModuleSetup(
 
     const resolved = resolveFeatures(
         moduleData.manifest.features,
-        features || {}
+        features || {},
+        {
+            manifest: moduleData.manifest,
+            throwOnConstraintViolation: false
+        }
     );
 
     const compatibility = checkModuleCompatibility(
@@ -304,11 +325,35 @@ function planSingleModuleSetup(
         { features: resolved.features }
     );
 
-    const sourcePlan = createSourcePlan(
-        moduleData,
-        project,
-        { features: resolved.features }
+    // Module collisions and feature constraints block both
+    // dry-run planning and apply.
+    const moduleConflicts = collectModuleConflictBlockers(
+        moduleData.manifest,
+        resolved.features,
+        projectPaths
     );
+
+    const constraintErrors = resolved.constraintErrors || [];
+
+    const sourcePlan = constraintErrors.length
+        ? {
+            module: moduleData.manifest.name,
+            version: moduleData.manifest.version,
+            files: [],
+            directories: [],
+            conflicts: []
+        }
+        : createSourcePlan(
+            moduleData,
+            project,
+            {
+                features: resolved.features,
+                installAdmin,
+                adminDirectory,
+                frontendCount:
+                    projectPaths.detection?.frontends?.length || 1
+            }
+        );
 
     const environmentPlan = planEnvironment(
         moduleData.manifest,
@@ -316,7 +361,8 @@ function planSingleModuleSetup(
             backend: {
                 directory: projectPaths.backendDir
             }
-        }
+        },
+        { features: resolved.features }
     );
 
     const integrationPlan =
@@ -325,7 +371,8 @@ function planSingleModuleSetup(
             projectPaths,
             {
                 apply: false,
-                features: resolved.features
+                features: resolved.features,
+                installAdmin: Boolean(sourcePlan.adminIncluded)
             }
         );
 
@@ -337,7 +384,11 @@ function planSingleModuleSetup(
         dependencies,
         sourcePlan,
         environmentPlan,
-        integrationPlan
+        integrationPlan,
+        moduleConflicts,
+        constraintErrors,
+        installAdmin,
+        adminDirectory
     };
 }
 
@@ -353,19 +404,23 @@ async function applySingleModuleSetup(
         approvePlanId = null,
         interactiveApprover = null,
         verbose = false,
-        replaceInvalidSecrets = false
+        replaceInvalidSecrets = false,
+        installAdmin = false,
+        adminDirectory = null
     } = {}
 ) {
 
     const planned = planSingleModuleSetup(
         moduleData,
         projectPaths,
-        { features }
+        { features, installAdmin, adminDirectory }
     );
 
     if (
         planned.dependencies.blockers.length > 0 ||
-        planned.sourcePlan.conflicts.length > 0
+        planned.sourcePlan.conflicts.length > 0 ||
+        planned.moduleConflicts.blockers.length > 0 ||
+        planned.constraintErrors.length > 0
     ) {
         return {
             ...planned,
@@ -373,6 +428,13 @@ async function applySingleModuleSetup(
             status: 'blocked',
             blockers: [
                 ...planned.dependencies.blockers,
+                ...planned.moduleConflicts.blockers,
+                ...planned.constraintErrors.map(
+                    message => ({
+                        type: 'feature-constraint',
+                        message
+                    })
+                ),
                 ...planned.sourcePlan.conflicts.map(
                     item => ({ message: item })
                 )
@@ -420,7 +482,8 @@ async function applySingleModuleSetup(
 
         const plannedEnv = planEnvironment(
             moduleData.manifest,
-            envTarget
+            envTarget,
+            { features: planned.features }
         );
 
         if (
@@ -477,7 +540,8 @@ async function applySingleModuleSetup(
             envTarget,
             {
                 values: promptedValues,
-                replaceInvalidSecrets
+                replaceInvalidSecrets,
+                features: planned.features
             }
         );
 
@@ -493,7 +557,13 @@ async function applySingleModuleSetup(
     const sourceResult = installSource(
         moduleData,
         updatedProject,
-        { features: planned.features }
+        {
+            features: planned.features,
+            installAdmin,
+            adminDirectory,
+            frontendCount:
+                projectPaths.detection?.frontends?.length || 1
+        }
     );
 
     const featureConfig = applyFeatureConfiguration(
@@ -513,7 +583,10 @@ async function applySingleModuleSetup(
             projectPaths,
             {
                 apply: true,
-                features: planned.features
+                features: planned.features,
+                installAdmin: Boolean(
+                    sourceResult.plan?.adminIncluded
+                )
             }
         );
     }

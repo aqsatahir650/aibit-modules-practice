@@ -53,7 +53,8 @@ function normalizeFeatureDefinitions(rawFeatures) {
                             feature.migrations || [],
                         integration:
                             feature.integration || null,
-                        configurable: feature.configurable !== false
+                        configurable: feature.configurable !== false,
+                        ...(feature.admin ? { admin: true } : {})
                     }
                 ];
             })
@@ -103,14 +104,66 @@ function normalizeFeatureDefinitions(rawFeatures) {
                     integration:
                         definition.integration || null,
                     configurable:
-                        definition.configurable !== false
+                        definition.configurable !== false,
+                    ...(definition.admin ? { admin: true } : {})
                 }
             ]
         )
     );
 }
 
-function resolveFeatures(definitionsInput, selected = {}) {
+/**
+ * Validates manifest-level feature constraints against a resolved
+ * feature map.
+ *
+ * featureConstraints.requireAnyOf is a list of groups; at least one
+ * feature from every group must be enabled.
+ */
+function validateFeatureConstraints(
+    manifestOrConstraints,
+    resolvedFeatures
+) {
+
+    const constraints =
+        manifestOrConstraints?.featureConstraints ||
+        manifestOrConstraints ||
+        {};
+
+    const errors = [];
+
+    const groups = Array.isArray(constraints.requireAnyOf)
+        ? constraints.requireAnyOf
+        : [];
+
+    for (const group of groups) {
+
+        if (!Array.isArray(group) || group.length === 0) {
+            continue;
+        }
+
+        const satisfied = group.some(
+            id => Boolean(resolvedFeatures?.[id])
+        );
+
+        if (!satisfied) {
+            errors.push(
+                'At least one of the following features must ' +
+                `be enabled: ${group.join(', ')}`
+            );
+        }
+    }
+
+    return {
+        ok: errors.length === 0,
+        errors
+    };
+}
+
+function resolveFeatures(
+    definitionsInput,
+    selected = {},
+    options = {}
+) {
 
     const definitions = normalizeFeatureDefinitions(
         definitionsInput
@@ -205,10 +258,33 @@ function resolveFeatures(definitionsInput, selected = {}) {
         }
     }
 
+    const constraintSource =
+        options?.manifest?.featureConstraints ||
+        options?.featureConstraints ||
+        null;
+
+    let constraintErrors = [];
+
+    if (constraintSource) {
+
+        constraintErrors = validateFeatureConstraints(
+            constraintSource,
+            resolved
+        ).errors;
+
+        if (
+            constraintErrors.length > 0 &&
+            options.throwOnConstraintViolation !== false
+        ) {
+            throw new Error(constraintErrors.join('\n'));
+        }
+    }
+
     return {
         features: resolved,
         automaticallyEnabled,
-        definitions
+        definitions,
+        constraintErrors
     };
 }
 
@@ -368,6 +444,7 @@ function defaultFeatureSelections(definitionsInput) {
 
 module.exports = {
     resolveFeatures,
+    validateFeatureConstraints,
     normalizeFeatureDefinitions,
     selectableFeatures,
     parseFeaturesOption,

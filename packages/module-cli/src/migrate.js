@@ -174,6 +174,219 @@ async function inspectUsersCompatibility(query) {
     }
 }
 
+const TABLE_PREFIX_PLACEHOLDER = '{{PREFIX}}';
+
+// Must match auth-advanced runtime validateConfig TABLE_PREFIX_REGEX.
+const TABLE_PREFIX_PATTERN = /^[A-Za-z0-9_]{0,20}$/;
+
+const ADVANCED_SCHEMA_MODULES = new Set(['auth-advanced']);
+
+/**
+ * Resolves the table prefix: explicit option, then
+ * AUTH_TABLE_PREFIX, then an empty prefix.
+ */
+function resolveTablePrefix(tablePrefix) {
+
+    const value =
+        tablePrefix != null
+            ? tablePrefix
+            : (process.env.AUTH_TABLE_PREFIX ?? '');
+
+    if (
+        typeof value !== 'string' ||
+        !TABLE_PREFIX_PATTERN.test(value)
+    ) {
+        throw new Error(
+            'Invalid table prefix. Use up to 32 letters, ' +
+            'digits, or underscores.'
+        );
+    }
+
+    return value;
+}
+
+/**
+ * Substitutes {{PREFIX}} for execution only. Checksums are always
+ * computed from the original file content; migration files are
+ * never rewritten.
+ */
+function applyTablePrefix(content, tablePrefix) {
+
+    const prefix = resolveTablePrefix(tablePrefix);
+
+    return content.split(TABLE_PREFIX_PLACEHOLDER).join(prefix);
+}
+
+function isAdvancedSchemaModule(moduleName) {
+    return ADVANCED_SCHEMA_MODULES.has(moduleName);
+}
+
+async function readTableColumns(query, table) {
+
+    try {
+
+        const rows = await query(
+            `SHOW COLUMNS FROM \`${table}\``
+        );
+
+        return new Set(rows.map(row => row.Field));
+
+    } catch (error) {
+
+        if (error.code === 'ER_NO_SUCH_TABLE') {
+            return null;
+        }
+
+        throw error;
+    }
+}
+
+function looksLikeBasicUsers(columns) {
+    return columns.has('userId');
+}
+
+function looksLikeAdvancedUsers(columns) {
+    return (
+        columns.has('id') &&
+        columns.has('email_normalized') &&
+        columns.has('account_status')
+    );
+}
+
+/**
+ * Module-aware schema compatibility check.
+ *
+ * - auth-advanced: inspects `<prefix>users`. A basic-auth `users`
+ *   table (userId column) blocks an unprefixed install; a prefixed
+ *   table that has the wrong shape is reported.
+ * - other modules: keeps the basic-auth users check and additionally
+ *   reports when `users` already belongs to auth-advanced.
+ */
+async function inspectSchemaCompatibility({
+    query,
+    moduleName = null,
+    tablePrefix = null
+} = {}) {
+
+    const prefix = resolveTablePrefix(tablePrefix);
+
+    if (!isAdvancedSchemaModule(moduleName)) {
+
+        if (moduleName == null) {
+
+            return {
+                ...(await inspectUsersCompatibility(query)),
+                schemaFamily: 'basic',
+                tablePrefix: prefix,
+                warnings: []
+            };
+        }
+
+        const warnings = [];
+
+        const columns = await readTableColumns(query, 'users');
+
+        if (columns && looksLikeAdvancedUsers(columns)) {
+            return {
+                compatible: false,
+                reason:
+                    'Existing users table belongs to auth-advanced ' +
+                    '(id/email_normalized columns). Installing ' +
+                    `${moduleName} would conflict with it.`,
+                schemaFamily: 'basic',
+                tablePrefix: prefix,
+                warnings
+            };
+        }
+
+        const basic = await inspectUsersCompatibility(query);
+
+        if (!basic.compatible) {
+            return {
+                ...basic,
+                schemaFamily: 'basic',
+                tablePrefix: prefix,
+                warnings
+            };
+        }
+
+        if (prefix) {
+
+            const prefixed = await readTableColumns(
+                query,
+                `${prefix}users`
+            );
+
+            if (prefixed && looksLikeAdvancedUsers(prefixed)) {
+                warnings.push(
+                    `Table ${prefix}users belongs to auth-advanced; ` +
+                    `${moduleName} uses unprefixed tables and will ` +
+                    'not share it.'
+                );
+            }
+        }
+
+        return {
+            ...basic,
+            schemaFamily: 'basic',
+            tablePrefix: prefix,
+            warnings
+        };
+    }
+
+    const table = `${prefix}users`;
+
+    const columns = await readTableColumns(query, table);
+
+    if (!columns) {
+        return {
+            compatible: true,
+            missingTable: true,
+            schemaFamily: 'advanced',
+            tablePrefix: prefix,
+            warnings: []
+        };
+    }
+
+    if (looksLikeAdvancedUsers(columns)) {
+        return {
+            compatible: true,
+            schemaFamily: 'advanced',
+            tablePrefix: prefix,
+            warnings: []
+        };
+    }
+
+    if (looksLikeBasicUsers(columns)) {
+
+        return {
+            compatible: false,
+            reason: prefix
+                ? `Table ${table} belongs to basic auth ` +
+                  '(userId column), not auth-advanced. ' +
+                  'Choose a different table prefix.'
+                : 'Existing users table belongs to basic auth ' +
+                  '(userId column). Install auth-advanced with a ' +
+                  'table prefix (for example --table-prefix auth_ ' +
+                  'or AUTH_TABLE_PREFIX=auth_) so it does not ' +
+                  'collide with basic auth tables.',
+            schemaFamily: 'advanced',
+            tablePrefix: prefix,
+            warnings: []
+        };
+    }
+
+    return {
+        compatible: false,
+        reason:
+            `Existing table ${table} does not match the ` +
+            'auth-advanced schema. Choose a different table prefix.',
+        schemaFamily: 'advanced',
+        tablePrefix: prefix,
+        warnings: []
+    };
+}
+
 function resolveSelectedFeatures(
     featureDefinitions,
     selectedFeatures
@@ -197,13 +410,24 @@ async function planMigrations({
     migrationsDir,
     database,
     features = null,
-    featureDefinitions = null
+    featureDefinitions = null,
+    moduleName = null,
+    tablePrefix = null
 }) {
 
     const query = createQuery(database);
 
-    const compatibility =
-        await inspectUsersCompatibility(query);
+    const resolvedPrefix = resolveTablePrefix(tablePrefix);
+
+    // Modules that predate table prefixes keep the original
+    // users-table check; named modules use the schema-aware one.
+    const compatibility = moduleName == null
+        ? await inspectUsersCompatibility(query)
+        : await inspectSchemaCompatibility({
+            query,
+            moduleName,
+            tablePrefix: resolvedPrefix
+        });
 
     if (!compatibility.compatible) {
         return {
@@ -212,7 +436,8 @@ async function planMigrations({
             blockers: [compatibility.reason],
             compatibility,
             features: features || null,
-            excludedByFeature: []
+            excludedByFeature: [],
+            tablePrefix: resolvedPrefix
         };
     }
 
@@ -223,11 +448,13 @@ async function planMigrations({
         features
     );
 
-    const files = filterMigrationFiles(
-        allFiles,
-        { features: featureDefinitions },
-        selected
-    );
+    const files = featureDefinitions
+        ? filterMigrationFiles(
+            allFiles,
+            { features: featureDefinitions },
+            selected
+        )
+        : allFiles;
 
     const excludedByFeature = allFiles
         .filter(file =>
@@ -278,7 +505,8 @@ async function planMigrations({
         blockers,
         compatibility,
         features: selected,
-        excludedByFeature
+        excludedByFeature,
+        tablePrefix: resolvedPrefix
     };
 }
 
@@ -287,14 +515,18 @@ async function applyMigrations({
     database,
     apply = false,
     features = null,
-    featureDefinitions = null
+    featureDefinitions = null,
+    moduleName = null,
+    tablePrefix = null
 }) {
 
     const plan = await planMigrations({
         migrationsDir,
         database,
         features,
-        featureDefinitions
+        featureDefinitions,
+        moduleName,
+        tablePrefix
     });
 
     if (plan.blockers.length > 0) {
@@ -321,9 +553,31 @@ async function applyMigrations({
 
     for (const migration of plan.pending) {
 
+        // Prefix substitution happens only on the in-memory copy
+        // used for execution; checksum was computed from the
+        // original file content.
         const statements = splitSqlStatements(
-            migration.content
+            applyTablePrefix(
+                migration.content,
+                plan.tablePrefix
+            )
         );
+
+        if (statements.some(
+            statement => /\{\{[A-Z_]+\}\}/.test(statement)
+        )) {
+            return {
+                ...plan,
+                appliedNow,
+                failed: {
+                    migration: migration.name,
+                    code: null,
+                    message:
+                        'Unresolved template placeholder in migration SQL.',
+                    note: 'No statements from this migration were executed.'
+                }
+            };
+        }
 
         try {
 
@@ -382,5 +636,9 @@ module.exports = {
     listMigrationFiles,
     planMigrations,
     applyMigrations,
+    inspectSchemaCompatibility,
+    resolveTablePrefix,
+    applyTablePrefix,
+    TABLE_PREFIX_PLACEHOLDER,
     TRACKING_TABLE
 };

@@ -1,13 +1,19 @@
 {
   "schemaVersion": 1,
   "name": "AiBit Modules",
-  "version": "2.3.4",
+  "version": "2.4.0",
   "description": "Central registry for reusable hybrid modules",
   "modules": [
     {
       "name": "auth",
       "title": "Authentication",
       "manifest": "auth/module.json",
+      "status": "ready"
+    },
+    {
+      "name": "auth-advanced",
+      "title": "Advanced Authentication",
+      "manifest": "auth-advanced/module.json",
       "status": "ready"
     },
     {

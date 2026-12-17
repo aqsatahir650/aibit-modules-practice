@@ -79,6 +79,17 @@ aibit setup auth inventory --apply --features auth:signup=false,inventory:foo=tr
 aibit setup auth --apply --accept-feature-defaults
 ```
 
+PowerShell: quote the feature spec so commas are not treated as argument
+separators, and call the `aibit` executable (or `npx aibit`):
+
+```powershell
+aibit setup auth-advanced --apply --accept-feature-defaults `
+  --features "login=true,email-login=true,signup=false,phone-login=false"
+
+# Minimal login-only: set every optional feature you do not want to false.
+# Unspecified optional features keep registry defaults (often true).
+```
+
 - For authentication, disabling `signup` prevents `/register` page generation,
   hides registration navigation, and disables the public signup API mount.
 - Selected features are stored in the module installation record and
@@ -93,7 +104,7 @@ aibit setup auth --apply --accept-feature-defaults
 --preview
 ```
 
-Default registry package version: `2.3.4`.
+Default registry package version: `2.4.0`.
 
 
 Only `ready` modules are installable by default. Preview modules require

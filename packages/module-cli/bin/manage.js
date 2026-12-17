@@ -82,6 +82,7 @@ Usage:
       [--features <spec>] [--accept-feature-defaults]
       [--approve-deps] [--approve-deps=<plan-id>]
       [--replace-invalid-secrets] [--verbose]
+      [--install-admin] [--admin-directory <path>]
   aibit integrate <module> [--apply]
   aibit diff <module>
   aibit outdated
@@ -92,7 +93,7 @@ Usage:
   aibit update <module> --abort
   aibit repair <module> [--apply] [--verbose]
   aibit rollback <module> [--apply]
-  aibit migrate <module> [--apply]
+  aibit migrate <module> [--apply] [--table-prefix <prefix>]
   aibit auth create-user [--username <name>]
       [--password-env <ENV_VAR>] [--role customer|admin]
   aibit feature enable <module> <feature> [--apply]
@@ -166,7 +167,10 @@ function parseArguments(args) {
         status: false,
         continueUpdate: false,
         abortUpdate: false,
-        resolvePath: null
+        resolvePath: null,
+        tablePrefix: null,
+        installAdmin: false,
+        adminDirectory: null
     };
 
     const positional = [];
@@ -183,6 +187,42 @@ function parseArguments(args) {
             options.dryRun = true;
         } else if (value === '--verbose') {
             options.verbose = true;
+        } else if (value === '--install-admin') {
+            options.installAdmin = true;
+        } else if (
+            value === '--table-prefix' ||
+            value.startsWith('--table-prefix=') ||
+            value === '--admin-directory' ||
+            value.startsWith('--admin-directory=')
+        ) {
+
+            const flag = value.startsWith('--table-prefix')
+                ? '--table-prefix'
+                : '--admin-directory';
+
+            let raw = null;
+
+            if (value.startsWith(`${flag}=`)) {
+                raw = value.slice(flag.length + 1);
+            } else {
+                raw = args[++i];
+            }
+
+            // `--table-prefix=` (empty) explicitly means no prefix.
+            if (
+                raw == null ||
+                String(raw).startsWith('--') ||
+                (flag === '--admin-directory' && !raw)
+            ) {
+                throw new Error(`Missing value for ${flag}`);
+            }
+
+            if (flag === '--table-prefix') {
+                options.tablePrefix = String(raw);
+            } else {
+                options.adminDirectory = path.resolve(raw);
+            }
+
         } else if (value === '--status') {
             options.status = true;
         } else if (value === '--continue') {
@@ -707,7 +747,9 @@ async function applyBatchedSetup(
         {
             allowPreview: options.preview,
             featureSelections,
-            installedModules: installed
+            installedModules: installed,
+            installAdmin: options.installAdmin,
+            adminDirectory: options.adminDirectory
         }
     );
 
@@ -1017,7 +1059,9 @@ async function applyBatchedSetup(
                 features: module.features,
                 skipDependencies: true,
                 replaceInvalidSecrets:
-                    options.replaceInvalidSecrets
+                    options.replaceInvalidSecrets,
+                installAdmin: options.installAdmin,
+                adminDirectory: options.adminDirectory
             }
         );
 
@@ -2806,6 +2850,7 @@ async function main() {
             context.record.features || null;
 
         let featureDefinitions = null;
+        let migrationManifest = null;
 
         await withRegistry(options, registry => {
 
@@ -2820,10 +2865,48 @@ async function main() {
                 featureDefinitions =
                     moduleData.manifest.features || null;
 
+                migrationManifest = moduleData.manifest;
+
             } catch (_error) {
                 featureDefinitions = null;
             }
         });
+
+        // auth-advanced tables are prefixed: --table-prefix, then the
+        // prefix stored in installation.json, then AUTH_TABLE_PREFIX
+        // (process or backend .env), then the module's manifest default.
+        let tablePrefix = options.tablePrefix;
+        let tablePrefixSource = 'cli';
+
+        const {
+            readRecordedTablePrefix,
+            resolveEffectiveTablePrefix
+        } = require('../src/table-prefix');
+
+        if (
+            tablePrefix == null &&
+            (
+                migrationManifest?.migrations?.tablePrefix ||
+                readRecordedTablePrefix(context.record) != null
+            )
+        ) {
+
+            const resolvedPrefix = resolveEffectiveTablePrefix({
+                record: context.record,
+                manifest: migrationManifest,
+                backendDir: project.backendDir
+            });
+
+            tablePrefix = resolvedPrefix.value;
+            tablePrefixSource = resolvedPrefix.source;
+        }
+
+        if (tablePrefix != null) {
+            console.log(
+                `\nTable prefix: ${tablePrefix || '(none)'}` +
+                ` [${tablePrefixSource}]`
+            );
+        }
 
         if (selectedFeatures) {
             console.log('\nSelected features:');
@@ -2874,7 +2957,9 @@ async function main() {
                 database: connection,
                 apply: options.apply,
                 features: selectedFeatures,
-                featureDefinitions
+                featureDefinitions,
+                moduleName,
+                tablePrefix
             });
 
             connection.end();

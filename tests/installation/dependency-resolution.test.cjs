@@ -384,6 +384,41 @@ test('compatible upgrade candidate prefers peer-satisfying version', () => {
     fs.rmSync(root, { recursive: true, force: true });
 });
 
+test('chooseCandidateVersion ignores prereleases for stable ranges', () => {
+
+    const root = makeTempProject({
+        name: 'prerelease-fixture',
+        private: true
+    });
+
+    clearMetadataCache();
+
+    const semver = require('semver');
+
+    assert.equal(
+        semver.satisfies(
+            '3.26.0-canary.20250708T225111',
+            '^3.24.2',
+            { includePrerelease: true }
+        ),
+        true
+    );
+
+    const result = chooseCandidateVersion({
+        directory: root,
+        packageName: 'zod',
+        peerRange: '^3.24.2',
+        preferredVersion: '3.26.0-canary.20250708T225111',
+        currentVersion: '3.24.2'
+    });
+
+    assert.ok(result.version);
+    assert.equal(semver.prerelease(result.version), null);
+    assert.ok(semver.satisfies(result.version, '^3.24.2'));
+
+    fs.rmSync(root, { recursive: true, force: true });
+});
+
 test('separate root/frontend/backend manifests target the correct package environment', () => {
 
     const root = fs.mkdtempSync(

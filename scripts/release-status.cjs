@@ -207,6 +207,14 @@ function artifactName(pkgName, version) {
     return `${pkgName.replace('@', '').replace('/', '-')}-${version}.tgz`;
 }
 
+function parseNpmJson(stdout) {
+    try {
+        return JSON.parse(stdout || 'null');
+    } catch {
+        return undefined;
+    }
+}
+
 function inspectPublished(name, version) {
 
     const versionsResult = runNpm([
@@ -217,39 +225,57 @@ function inspectPublished(name, version) {
         `--registry=${REGISTRY}`
     ]);
 
-    if (!versionsResult.ok) {
-        return {
-            status: 'registry-unknown',
-            versions: [],
-            versionPublished: null,
-            error:
-                versionsResult.stderr ||
-                versionsResult.stdout ||
-                'npm view failed'
-        };
-    }
-
     let versions = [];
 
-    try {
-        const parsed = JSON.parse(
-            versionsResult.stdout || '[]'
-        );
-        versions = Array.isArray(parsed)
-            ? parsed
-            : typeof parsed === 'string'
-                ? [parsed]
-                : [];
-    } catch {
-        return {
-            status: 'registry-unknown',
-            versions: [],
-            versionPublished: null,
-            error: 'Could not parse npm view response'
-        };
+    if (versionsResult.ok) {
+        const parsed = parseNpmJson(versionsResult.stdout);
+
+        if (Array.isArray(parsed)) {
+            versions = parsed;
+        } else if (typeof parsed === 'string') {
+            versions = [parsed];
+        }
     }
 
-    if (!versions.includes(version)) {
+    // GitHub Packages sometimes returns an empty versions list even when
+    // a concrete version exists. Probe the exact version as a fallback so
+    // we never recommend republishing an already-published artifact.
+    let versionPublished = versions.includes(version);
+
+    if (!versionPublished) {
+        const probe = runNpm([
+            'view',
+            `${name}@${version}`,
+            'version',
+            '--json',
+            `--registry=${REGISTRY}`
+        ]);
+
+        if (probe.ok) {
+            const probed = parseNpmJson(probe.stdout);
+            versionPublished =
+                probed === version ||
+                String(probe.stdout || '').trim().replace(/^"|"$/g, '') ===
+                    version;
+
+            if (versionPublished && !versions.includes(version)) {
+                versions = [...versions, version];
+            }
+        } else if (!versionsResult.ok && versions.length === 0) {
+            return {
+                status: 'registry-unknown',
+                versions: [],
+                versionPublished: null,
+                error:
+                    versionsResult.stderr ||
+                    probe.stderr ||
+                    versionsResult.stdout ||
+                    'npm view failed'
+            };
+        }
+    }
+
+    if (!versionPublished) {
         return {
             status: 'not-published',
             versions,
@@ -277,11 +303,9 @@ function inspectPublished(name, version) {
         };
     }
 
-    let shasum = null;
+    let shasum = parseNpmJson(distResult.stdout);
 
-    try {
-        shasum = JSON.parse(distResult.stdout);
-    } catch {
+    if (typeof shasum !== 'string') {
         shasum = String(distResult.stdout || '').trim();
     }
 
@@ -290,7 +314,7 @@ function inspectPublished(name, version) {
         versions,
         versionPublished: true,
         shasum:
-            typeof shasum === 'string'
+            typeof shasum === 'string' && shasum.length > 0
                 ? shasum
                 : null,
         error: null

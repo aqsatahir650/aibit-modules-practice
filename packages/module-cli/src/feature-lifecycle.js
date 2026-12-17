@@ -27,6 +27,10 @@ const {
 } = require('./migrate');
 
 const {
+    readRecordedTablePrefix
+} = require('./table-prefix');
+
+const {
     inspectFeatureState,
     planFeatureFileAdditions,
     projectRoots,
@@ -224,7 +228,8 @@ function writeEnabledFeatureFiles(
         const mapped = mapFeatureSourceDestination(
             moduleData.manifest.name,
             file.path,
-            { frontendRoot, backendRoot }
+            { frontendRoot, backendRoot },
+            moduleData.manifest
         );
 
         if (!mapped) {
@@ -333,9 +338,12 @@ function writeEnabledFeatureFiles(
     );
 
     let previousBarrel = null;
+    let previousAdminBarrel = null;
+    let adminIndexFile = null;
 
     if (
-        moduleData.manifest.name === 'auth' &&
+        (moduleData.manifest.name === 'auth' ||
+            moduleData.manifest.name === 'auth-advanced') &&
         fs.existsSync(indexFile)
     ) {
         previousBarrel = fs.readFileSync(
@@ -345,9 +353,57 @@ function writeEnabledFeatureFiles(
 
         fs.writeFileSync(
             indexFile,
-            buildFrontendIndexSource(plan.features),
+            buildFrontendIndexSource(plan.features, {
+                manifest: moduleData.manifest,
+                moduleDirectory: moduleData.directory
+            }),
             'utf8'
         );
+    }
+
+    if (
+        moduleData.manifest.name === 'auth-advanced' &&
+        moduleData.manifest.admin
+    ) {
+        const {
+            buildAuthAdvancedBarrelSource,
+            shouldInstallAdmin
+        } = require('./feature-source');
+
+        if (
+            shouldInstallAdmin(
+                moduleData.manifest,
+                plan.features
+            )
+        ) {
+            adminIndexFile = path.join(
+                frontendRoot,
+                ...(moduleData.manifest.admin.destination ||
+                    'src/modules/auth-admin').split('/'),
+                'index.js'
+            );
+
+            if (fs.existsSync(adminIndexFile)) {
+                previousAdminBarrel = fs.readFileSync(
+                    adminIndexFile,
+                    'utf8'
+                );
+
+                fs.writeFileSync(
+                    adminIndexFile,
+                    buildAuthAdvancedBarrelSource(
+                        plan.features,
+                        {
+                            manifest: moduleData.manifest,
+                            moduleDirectory:
+                                moduleData.directory,
+                            barrelPath: `${moduleData.manifest.admin.source || 'admin'}/index.js`
+                        }
+                    ),
+                    'utf8'
+                );
+            }
+        }
     }
 
     const {
@@ -387,6 +443,17 @@ function writeEnabledFeatureFiles(
             );
         }
 
+        if (
+            previousAdminBarrel != null &&
+            adminIndexFile
+        ) {
+            fs.writeFileSync(
+                adminIndexFile,
+                previousAdminBarrel,
+                'utf8'
+            );
+        }
+
         throw error;
     }
 
@@ -398,7 +465,9 @@ function writeEnabledFeatureFiles(
         featureConfig,
         previousInstallation,
         previousBarrel,
+        previousAdminBarrel,
         indexFile,
+        adminIndexFile,
         installationFile
     };
 }
@@ -738,7 +807,17 @@ async function applyEnableFeature(
                 database,
                 features: plan.features,
                 featureDefinitions:
-                    moduleData.manifest.features
+                    moduleData.manifest.features,
+                // Prefixed modules (auth-advanced) plan against the
+                // prefix stored at install time.
+                ...(readRecordedTablePrefix(plan.context.record) != null
+                    ? {
+                        moduleName: moduleData.manifest.name,
+                        tablePrefix: readRecordedTablePrefix(
+                            plan.context.record
+                        )
+                    }
+                    : {})
             });
         }
 
@@ -747,15 +826,27 @@ async function applyEnableFeature(
             project,
             featureId,
             {
-                features: plan.features,
-                database
+                features: plan.features
             }
         );
 
+        const migrationInconsistencies = (
+            migrationPlan.blockers || []
+        ).map(blocker => ({
+            type: 'migration-blocker',
+            featureId,
+            message: blocker.message || String(blocker)
+        }));
+
+        const inconsistencies = [
+            ...(reassessment.inconsistencies || []),
+            ...migrationInconsistencies
+        ];
+
         const complete =
             reassessment.complete &&
+            migrationInconsistencies.length === 0 &&
             Boolean(integration.complete) &&
-            !(migrationPlan.blockers || []).length &&
             !(dependencySync.blockers || []).length &&
             !dependencySync.missing;
 
@@ -770,7 +861,7 @@ async function applyEnableFeature(
                 )
                 : 'incomplete',
             complete,
-            inconsistencies: reassessment.inconsistencies,
+            inconsistencies,
             added: written.added,
             record: written.record,
             integration,
@@ -796,6 +887,17 @@ async function applyEnableFeature(
             fs.writeFileSync(
                 written.indexFile,
                 written.previousBarrel,
+                'utf8'
+            );
+        }
+
+        if (
+            written?.previousAdminBarrel != null &&
+            written?.adminIndexFile
+        ) {
+            fs.writeFileSync(
+                written.adminIndexFile,
+                written.previousAdminBarrel,
                 'utf8'
             );
         }

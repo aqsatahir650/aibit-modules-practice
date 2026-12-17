@@ -10,9 +10,20 @@ const {
     planNextAuthIntegration
 } = require('./adapters/nextjs-auth');
 
+const {
+    applyNextAuthAdvancedIntegration
+} = require('./adapters/nextjs-auth-advanced');
+
 const expressAuth = require('./adapters/express-auth');
 
+const expressAuthAdvanced = require('./adapters/express-auth-advanced');
+
 const viteAuthRouting = require('./adapters/vite-auth-routing');
+
+const {
+    readRawInstallationRecord,
+    resolveEffectiveTablePrefix
+} = require('./table-prefix');
 
 const INTEGRATION_MANIFEST = {
     schemaVersion: 1,
@@ -39,6 +50,26 @@ const INTEGRATION_MANIFEST = {
                     mountCall: 'mountAuthModule'
                 },
                 routePrefix: '/auth'
+            }
+        },
+        'auth-advanced': {
+            frontend: {
+                // Vite is intentionally unsupported for auth-advanced.
+                adapters: [
+                    'nextjs-app'
+                ],
+                markers: {
+                    moduleImport: 'modules/auth-advanced',
+                    provider: 'AuthAdvancedProvider'
+                }
+            },
+            backend: {
+                adapter: 'express-mysql',
+                markers: {
+                    mountImport: './modules/auth-advanced/index.js',
+                    mountCall: 'createAuthModule'
+                },
+                routePrefix: '/api/v1/auth'
             }
         }
     }
@@ -1197,7 +1228,26 @@ function planApplicationIntegration(
                 frontend.nextRouter?.message ||
                 'Next.js router could not be determined. Set frontend.nextRouter in aibit.json.'
             );
+        } else if (
+            moduleName === 'auth-advanced' &&
+            router !== 'app'
+        ) {
+            blockers.push(
+                'auth-advanced supports the Next.js App Router only. ' +
+                'The Pages Router is not supported.'
+            );
         }
+    }
+
+    if (
+        moduleName === 'auth-advanced' &&
+        framework &&
+        framework !== 'nextjs'
+    ) {
+        blockers.push(
+            `auth-advanced does not support ${framework} frontends. ` +
+            'Supported: Next.js (App Router).'
+        );
     }
 
     return {
@@ -1605,12 +1655,182 @@ function applyViteAuthIntegration(
     };
 }
 
+function applyAuthAdvancedIntegration(
+    plan,
+    project,
+    {
+        apply = false,
+        features = null,
+        installAdmin = null
+    } = {}
+) {
+
+    const frontendDir =
+        project.frontendDir ||
+        project.frontend?.directory;
+
+    const backendDir =
+        project.backendDir ||
+        project.backend?.directory;
+
+    const router = resolveNextRouter(project, plan.frontend);
+
+    const routePrefix =
+        INTEGRATION_MANIFEST.modules['auth-advanced']
+            .backend.routePrefix;
+
+    const adminInstalled = installAdmin === null
+        ? fs.existsSync(
+            path.join(
+                frontendDir,
+                'src',
+                'modules',
+                'auth-admin'
+            )
+        )
+        : Boolean(installAdmin);
+
+    // The generated mount must embed the FULL feature map: createAuthModule
+    // fills omitted keys with manifest defaults, which would silently
+    // re-enable disabled features. Fill any gaps from the installation
+    // record's resolved map (explicit caller values win).
+    const recordedInstall = readRawInstallationRecord(
+        project,
+        'auth-advanced'
+    );
+
+    const resolvedFeatures = {
+        ...(recordedInstall?.features || {}),
+        ...(features || {})
+    };
+
+    // Table prefix: installation record, then env, then default.
+    const tablePrefix = resolveEffectiveTablePrefix({
+        record: recordedInstall,
+        backendDir
+    }).value;
+
+    const portInfo = detectBackendPort(
+        project,
+        plan.backend.serverFile
+    );
+
+    const serverSource = readTextFile(plan.backend.serverFile);
+
+    const serverResult = expressAuthAdvanced.ensureBackendMount(
+        serverSource,
+        {
+            backendDir,
+            entryFile: plan.backend.serverFile,
+            moduleDestination: 'modules/auth-advanced',
+            features: resolvedFeatures,
+            installAdmin: adminInstalled,
+            routePrefix,
+            tablePrefix
+        }
+    );
+
+    if (serverResult.conflicts?.length) {
+        return {
+            ...plan,
+            applied: false,
+            complete: false,
+            status: 'blocked',
+            blockers: serverResult.conflicts,
+            instructions: [],
+            backendPort: portInfo
+        };
+    }
+
+    const frontendResult = applyNextAuthAdvancedIntegration(
+        frontendDir,
+        {
+            language: plan.frontend.language,
+            router,
+            features: resolvedFeatures,
+            installAdmin: adminInstalled,
+            backendPort: portInfo.port,
+            routePrefix
+        },
+        { apply }
+    );
+
+    if (
+        frontendResult.blockers?.length ||
+        frontendResult.status === 'blocked'
+    ) {
+        return {
+            ...plan,
+            ...frontendResult,
+            applied: false,
+            complete: false,
+            status: 'blocked',
+            backendPort: portInfo
+        };
+    }
+
+    const changes = [...(frontendResult.changes || [])];
+    const instructions = [...(frontendResult.instructions || [])];
+    const notes = [...(frontendResult.notes || [])];
+    let incomplete = !frontendResult.complete;
+
+    if (serverResult.instructions) {
+        instructions.push(...serverResult.instructions);
+        incomplete = true;
+    }
+
+    if (serverResult.notes) {
+        notes.push(...serverResult.notes);
+    }
+
+    if (!serverResult.complete) {
+        incomplete = true;
+    }
+
+    if (serverResult.changed) {
+
+        changes.push(plan.backend.serverFile);
+
+        if (apply) {
+            writeUpdatedFile(
+                plan.backend.serverFile,
+                serverSource,
+                serverResult.source
+            );
+        }
+    }
+
+    const complete = !incomplete;
+
+    return {
+        ...plan,
+        applied: apply,
+        complete,
+        status: complete
+            ? (
+                changes.length
+                    ? (apply ? 'integrated' : 'planned')
+                    : 'already-integrated'
+            )
+            : 'incomplete',
+        changes: [...new Set(changes)],
+        instructions,
+        notes,
+        routes: frontendResult.routes || [],
+        installAdmin: adminInstalled,
+        backendPort: portInfo,
+        blockers: [],
+        adapter: 'nextjs-app'
+    };
+}
+
 function applyApplicationIntegration(
     moduleName,
     project,
     {
         apply = false,
-        features = null
+        features = null,
+        installAdmin = null
     } = {}
 ) {
 
@@ -1627,6 +1847,14 @@ function applyApplicationIntegration(
             complete: false,
             status: 'blocked'
         };
+    }
+
+    if (moduleName === 'auth-advanced') {
+        return applyAuthAdvancedIntegration(
+            plan,
+            project,
+            { apply, features, installAdmin }
+        );
     }
 
     const signupEnabled =
@@ -1787,7 +2015,7 @@ function applyApplicationIntegration(
 function inspectIntegrationState(
     moduleName,
     project,
-    { features = null } = {}
+    { features = null, installAdmin = null } = {}
 ) {
 
     const dryRun = applyApplicationIntegration(
@@ -1795,7 +2023,8 @@ function inspectIntegrationState(
         project,
         {
             apply: false,
-            features
+            features,
+            installAdmin
         }
     );
 

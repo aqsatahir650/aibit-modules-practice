@@ -1146,6 +1146,8 @@ module.exports = {
     readTextFile,
     resolveAuthModuleSpecifier,
     findCatchAllNotFoundMatch,
+    insertAfterRequiresOrImports,
+    extractListenCall,
     scanBalancedCall,
     isCatchAllRegisteredBeforeAuthMount,
     replaceAuthImportSpecifiers,

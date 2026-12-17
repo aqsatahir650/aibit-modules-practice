@@ -13,8 +13,7 @@ const {
 } = require('./feature-source');
 
 const {
-    listMigrationFiles,
-    planMigrations
+    listMigrationFiles
 } = require('./migrate');
 
 const {
@@ -44,7 +43,8 @@ function mapFeatureSourceDestination(
     {
         frontendRoot,
         backendRoot
-    }
+    },
+    manifest = null
 ) {
 
     let destinationRoot = frontendRoot;
@@ -54,6 +54,14 @@ function mapFeatureSourceDestination(
         relative =
             `src/modules/${moduleName}/` +
             sourcePath.slice('frontend/'.length);
+        destinationRoot = frontendRoot;
+    } else if (sourcePath.startsWith('admin/')) {
+        const adminDestination =
+            manifest?.admin?.destination ||
+            'src/modules/auth-admin';
+        relative =
+            `${adminDestination.replace(/\/$/, '')}/` +
+            sourcePath.slice('admin/'.length);
         destinationRoot = frontendRoot;
     } else if (sourcePath.startsWith('backend/')) {
         relative =
@@ -335,7 +343,8 @@ function inspectFeatureState(
         const mapped = mapFeatureSourceDestination(
             moduleName,
             sourcePath,
-            roots
+            roots,
+            moduleData.manifest
         );
 
         if (!mapped) {
@@ -357,7 +366,13 @@ function inspectFeatureState(
 
     const configKey = definition.integration?.configKey;
 
-    if (configKey && metadataEnabled) {
+    // auth-advanced client config has no per-feature boolean flags;
+    // runtime feature state comes from the backend /config endpoint.
+    if (
+        configKey &&
+        metadataEnabled &&
+        moduleName !== 'auth-advanced'
+    ) {
 
         const configFile = resolveModuleConfigFile(
             moduleName,
@@ -423,20 +438,38 @@ function inspectFeatureState(
 
             const source = fs.readFileSync(entry, 'utf8');
 
-            if (
-                !/mountAuthModule\s*\(/.test(source) &&
-                !/__aibitMountAuth\s*\(/.test(source)
-            ) {
+            const isBasicMount =
+                /mountAuthModule\s*\(/.test(source) ||
+                /__aibitMountAuth\s*\(/.test(source);
+
+            const isAdvancedMount =
+                /createAuthModule\s*\(/.test(source) ||
+                /aibit:auth-advanced/.test(source) ||
+                /__aibitMountAuthAdvanced\s*\(/.test(source);
+
+            if (!isBasicMount && !isAdvancedMount) {
                 continue;
             }
 
             foundMount = true;
 
-            const actual = extractBackendFeatureFlag(
+            let actual = extractBackendFeatureFlag(
                 source,
                 backendFeatureKey,
                 null
             );
+
+            // Advanced mounts encode flags as 'feature-id': true/false.
+            if (actual === null && isAdvancedMount) {
+                const advanced = source.match(
+                    new RegExp(
+                        `['"]${backendFeatureKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"]\\s*:\\s*(true|false)`
+                    )
+                );
+                actual = advanced
+                    ? advanced[1] === 'true'
+                    : null;
+            }
 
             const expected = true;
 
@@ -483,13 +516,22 @@ function inspectFeatureState(
 
         if (exportsNeeded.length) {
 
-            const indexFile = path.join(
-                roots.frontendRoot,
-                'src',
-                'modules',
-                moduleName,
-                'index.js'
-            );
+            const adminDestination =
+                moduleData.manifest?.admin?.destination ||
+                'src/modules/auth-admin';
+
+            const indexFile = definition.admin
+                ? path.join(
+                    roots.frontendRoot,
+                    ...adminDestination.split('/')
+                , 'index.js')
+                : path.join(
+                    roots.frontendRoot,
+                    'src',
+                    'modules',
+                    moduleName,
+                    'index.js'
+                );
 
             if (!fs.existsSync(indexFile)) {
                 inconsistencies.push({
@@ -497,7 +539,8 @@ function inspectFeatureState(
                     featureId,
                     exports: exportsNeeded,
                     message:
-                        `Missing frontend barrel exports for ${exportsNeeded.join(', ')}`
+                        `Missing ${definition.admin ? 'admin' : 'frontend'} ` +
+                        `barrel exports for ${exportsNeeded.join(', ')}`
                 });
             } else {
 
@@ -517,7 +560,7 @@ function inspectFeatureState(
                         exports: missingExports,
                         file: indexFile,
                         message:
-                            `Frontend barrel is missing exports: ` +
+                            `${definition.admin ? 'Admin' : 'Frontend'} barrel is missing exports: ` +
                             missingExports.join(', ')
                     });
                 }
@@ -583,31 +626,14 @@ function inspectFeatureState(
         }
     }
 
-    let migrationPlan = null;
+    // Live migration planning is async (mysql2). Callers that hold a DB
+    // connection must invoke planMigrations themselves and merge blockers
+    // into the enable/repair result. Calling it here without await used to
+    // race manage.js database.end() and crash feature enable.
+    const migrationPlan = null;
 
-    if (database && metadataEnabled) {
-
-        migrationPlan = planMigrations({
-            migrationsDir,
-            database,
-            features: {
-                ...resolvedFeatures,
-                [featureId]: true
-            },
-            featureDefinitions:
-                moduleData.manifest.features
-        });
-
-        for (const blocker of migrationPlan.blockers || []) {
-            inconsistencies.push({
-                type: 'migration-blocker',
-                featureId,
-                message:
-                    blocker.message ||
-                    String(blocker)
-            });
-        }
-    }
+    void database;
+    void migrationsDir;
 
     const complete =
         metadataEnabled &&

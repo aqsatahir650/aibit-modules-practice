@@ -314,15 +314,25 @@ function main() {
         backend: dependencies.backendPackages
     });
 
+    const moduleConflicts = require('../src/module-conflicts')
+        .collectModuleConflictBlockers(
+            moduleData.manifest,
+            null,
+            { frontendDir, backendDir }
+        );
+
     if (
         dependencies.blockers.length > 0 ||
-        sourcePlan.conflicts.length > 0
+        sourcePlan.conflicts.length > 0 ||
+        moduleConflicts.blockers.length > 0
     ) {
         console.error('\nInstallation blockers:');
 
         console.table(dependencies.blockers);
 
         console.log(sourcePlan.conflicts);
+
+        console.table(moduleConflicts.blockers);
 
         throw new Error(
             'Installation cannot proceed safely'

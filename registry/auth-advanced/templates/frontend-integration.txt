@@ -1,0 +1,46 @@
+// Wrap your Next.js App Router tree with AuthProvider.
+// src/app/providers.jsx
+
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { AuthProvider, createNextNavigationAdapter } from '@/modules/auth-advanced';
+
+export function Providers({ children }) {
+    const router = useRouter();
+
+    return (
+        <AuthProvider
+            config={{
+                apiBaseUrl: process.env.NEXT_PUBLIC_AUTH_API_URL,
+                theme: { brandName: 'My App' }
+            }}
+            navigationAdapter={createNextNavigationAdapter(router)}
+        >
+            {children}
+        </AuthProvider>
+    );
+}
+
+// Pages (create only the routes for the features you enabled):
+//   /login            -> <LoginForm />
+//   /register         -> <RegisterForm />
+//   /forgot-password  -> <ForgotPasswordForm />
+//   /reset-password   -> <ResetPasswordForm />
+//   /verify-email     -> <EmailVerificationForm />
+//   /verify-otp       -> <OtpVerificationForm />
+//   /mfa              -> <MFAChallengeForm />
+//   /profile          -> <ProfileForm />
+//   /account/security -> <ChangePasswordForm /> <MFASetupForm /> <PasskeyManagement />
+//   /account/sessions -> <SessionList />
+//   /account/settings -> <AccountSettings />
+
+// Example: src/app/login/page.jsx
+// 'use client';
+// import { AuthLayout, LoginForm, SocialLoginButtons } from '@/modules/auth-advanced';
+// export default function LoginPage() {
+//     return (<AuthLayout><LoginForm /><SocialLoginButtons /></AuthLayout>);
+// }
+
+// Environment (public values only, never secrets):
+//   NEXT_PUBLIC_AUTH_API_URL=http://localhost:4000/api/v1/auth

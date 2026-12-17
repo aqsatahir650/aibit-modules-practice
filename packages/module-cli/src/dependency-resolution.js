@@ -342,9 +342,24 @@ function chooseCandidateVersion({
         packageName
     ).filter(version => semver.valid(version));
 
+    // Prefer stable releases. Only consider prereleases when the declared
+    // range itself names a prerelease (e.g. ^1.0.0-beta.1).
+    const allowPrerelease = Boolean(
+        peerRange &&
+        semver.validRange(peerRange) &&
+        /-[0-9A-Za-z]/.test(String(peerRange))
+    );
+
     function consider(version) {
 
         if (!version || !semver.valid(version)) {
+            return null;
+        }
+
+        if (
+            !allowPrerelease &&
+            semver.prerelease(version)
+        ) {
             return null;
         }
 
@@ -354,7 +369,7 @@ function chooseCandidateVersion({
             !semver.satisfies(
                 version,
                 peerRange,
-                { includePrerelease: true }
+                { includePrerelease: allowPrerelease }
             )
         ) {
             return null;
@@ -365,6 +380,13 @@ function chooseCandidateVersion({
 
     function satisfiesPeer(version) {
 
+        if (
+            !allowPrerelease &&
+            semver.prerelease(version)
+        ) {
+            return false;
+        }
+
         if (!peerRange || !semver.validRange(peerRange)) {
             return true;
         }
@@ -372,7 +394,7 @@ function chooseCandidateVersion({
         return semver.satisfies(
             version,
             peerRange,
-            { includePrerelease: true }
+            { includePrerelease: allowPrerelease }
         );
     }
 

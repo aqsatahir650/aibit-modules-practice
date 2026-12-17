@@ -6,12 +6,21 @@ const {
     resolveSafePath
 } = require('./source-registry');
 
+const {
+    getTablePrefixConfig,
+    resolveEffectiveTablePrefix
+} = require('./table-prefix');
+
 function writeInstallationRecord(
     integrationDir,
     moduleData,
     project,
     installedFiles,
-    { features = null } = {}
+    {
+        features = null,
+        installAdmin = false,
+        adminDestination = null
+    } = {}
 ) {
 
     const manifest = moduleData.manifest;
@@ -199,6 +208,36 @@ function writeInstallationRecord(
         backend,
 
         features: features || null,
+
+        // Modules with prefixed tables (auth-advanced) persist the
+        // prefix used at install time so migrate and the backend
+        // mount stay consistent even if AUTH_TABLE_PREFIX changes.
+        ...(getTablePrefixConfig(manifest)
+            ? {
+                migrations: {
+                    tablePrefix: resolveEffectiveTablePrefix({
+                        manifest,
+                        backendDir: backendRoot
+                    }).value
+                }
+            }
+            : {}),
+
+        ...(manifest.admin
+            ? {
+                installAdmin: Boolean(installAdmin),
+                admin: installAdmin
+                    ? {
+                        distribution: 'source',
+                        destination:
+                            adminDestination ||
+                            manifest.admin.destination,
+                        dependencies:
+                            manifest.admin.dependencies || {}
+                    }
+                    : null
+            }
+            : {}),
 
         files: records
     };
