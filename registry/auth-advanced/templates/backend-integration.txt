@@ -1,0 +1,50 @@
+// Mount the advanced auth module in your Express server.
+// Required peer packages: express, cookie-parser (installed with the module).
+// Recommended: helmet, cors.
+
+import express from 'express';
+import cookieParser from 'cookie-parser';
+import mysql from 'mysql2/promise';
+import { createAuthModule } from './modules/auth-advanced/index.js';
+
+const pool = mysql.createPool({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT || 3306),
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD || '',
+    database: process.env.DB_NAME,
+    connectionLimit: 10
+});
+
+const auth = createAuthModule({
+    pool,
+    config: {
+        appUrl: process.env.APP_URL,
+        apiPrefix: '/api/v1/auth',
+        tablePrefix: process.env.AUTH_TABLE_PREFIX || 'auth_',
+        corsOrigins: [process.env.APP_URL].filter(Boolean),
+        // Toggle features at runtime (all 42 ids are listed in module.json):
+        // features: { signup: true, passkeys: false, captcha: false }
+    }
+});
+
+const app = express();
+app.set("trust proxy", auth.config.trustProxy);
+app.use(express.json({ limit: '1mb' }));
+app.use(cookieParser());
+
+// Unified router (customer + admin):
+app.use(auth.config.apiPrefix, auth.router);
+
+// Or mount separately:
+// app.use(auth.config.apiPrefix, auth.customerRouter);
+// app.use(auth.config.apiPrefix, auth.adminRouter);
+
+// Protect application routes:
+// app.get("/api/private", auth.middleware.authRequired, handler);
+// auth.middleware.requirePermission("users.read")
+
+// Required environment (see module.json):
+//   JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, OTP_HMAC_SECRET, ENCRYPTION_KEY
+//   DB_HOST, DB_USER, DB_PASSWORD, DB_NAME, APP_URL
+// Run migrations/*.sql manually, substituting {{PREFIX}} with your table prefix.

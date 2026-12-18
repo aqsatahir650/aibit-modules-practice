@@ -1,0 +1,50 @@
+import { AiBitProvider } from '@aqsatahir650/practice-core-react';
+
+import {
+    Login,
+    Register,
+    ProtectedRoute
+} from './modules/auth';
+
+const authConfig = {
+    apiUrl: '/auth',
+    signupEnabled: true,
+    loginPath: '/login',
+    signupPath: '/register',
+    redirectAfterLogin: '/'
+};
+
+// Wrap the application root:
+
+<AiBitProvider authBaseUrl={authConfig.apiUrl}>
+  {/* existing routes */}
+</AiBitProvider>
+
+// Add authentication routes:
+
+<Route
+    path="/login"
+    element={<Login {...authConfig} />}
+/>
+
+{authConfig.signupEnabled && (
+    <Route
+        path="/register"
+        element={<Register {...authConfig} />}
+    />
+)}
+
+// Protect private routes:
+
+<Route
+    path="/dashboard"
+    element={
+        <ProtectedRoute {...authConfig}>
+            {/* private page */}
+        </ProtectedRoute>
+    }
+/>
+
+// Same-origin development: proxy /auth to the
+// Express backend from vite.config.js instead of
+// hard-coding a cross-origin API URL.

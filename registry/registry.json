@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "name": "AiBit Modules",
+  "version": "2.5.2",
+  "description": "Central registry for reusable hybrid modules",
+  "modules": [
+    {
+      "name": "auth",
+      "title": "Authentication",
+      "manifest": "auth/module.json",
+      "status": "ready"
+    },
+    {
+      "name": "auth-advanced",
+      "title": "Advanced Authentication",
+      "manifest": "auth-advanced/module.json",
+      "status": "ready"
+    },
+    {
+      "name": "booking",
+      "title": "Booking Management",
+      "manifest": "booking/module.json",
+      "status": "development"
+    }
+  ]
+}

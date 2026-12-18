@@ -1,0 +1,21 @@
+﻿Γ£ö three-way merge preserves customization with upstream Login improvements (101.188ms)
+Γ£ö safe update merges Login improvements and preserves features (1132.9462ms)
+Γ£ö conflicting Login edits block update and remain recoverable (893.2605ms)
+Γ£ö successful update can roll back baselines and source (634.741ms)
+Γ£ö keeps client-only changes (2.2395ms)
+Γ£ö applies upstream changes when client is unchanged (0.2697ms)
+Γ£ö merges non-overlapping edits (95.3145ms)
+Γ£ö stops on overlapping conflicts (93.2918ms)
+Γ£ö does not conflict when both sides make identical edits (0.2621ms)
+Γ£ö merge-file conflict text is returned for review (107.3043ms)
+Γ£ö auth.config conflict can be resolved and continued (1149.2481ms)
+Γ£ö stale resolution is rejected before continue (729.4059ms)
+Γ£ö abort leaves installation version unchanged (524.7498ms)
+Γä╣ tests 13
+Γä╣ suites 0
+Γä╣ pass 13
+Γä╣ fail 0
+Γä╣ cancelled 0
+Γä╣ skipped 0
+Γä╣ todo 0
+Γä╣ duration_ms 3115.9962

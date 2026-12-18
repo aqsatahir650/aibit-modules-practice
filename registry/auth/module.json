@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "name": "auth",
+  "title": "Authentication",
+  "version": "2.3.4",
+  "description": "Reusable editable full-stack authentication module",
+  "distribution": "hybrid",
+  "incompatibleModules": ["auth-advanced"],
+  "features": {
+    "login": {
+      "label": "Login",
+      "description": "Username and password login with session security",
+      "required": true,
+      "default": true,
+      "configurable": false,
+      "files": [
+        "frontend/components/Login.jsx"
+      ],
+      "migrations": [
+        "migrations/001_initial_schema.sql",
+        "migrations/002_sessions.sql",
+        "migrations/003_roles_permissions.sql"
+      ],
+      "integration": {
+        "routes": ["/login"]
+      }
+    },
+    "signup": {
+      "label": "Registration",
+      "description": "Public user registration at /register",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "files": [
+        "frontend/components/Register.jsx"
+      ],
+      "migrations": [],
+      "integration": {
+        "routes": ["/register"],
+        "configKey": "signupEnabled",
+        "backendFeatureKey": "signup",
+        "exports": ["Register"]
+      }
+    },
+    "remember-me": {
+      "label": "Remember Me",
+      "description": "Optional longer-lived sessions when selected on login",
+      "required": false,
+      "default": false,
+      "configurable": true,
+      "files": [
+        "frontend/components/RememberMeField.jsx"
+      ],
+      "migrations": [],
+      "integration": {
+        "configKey": "rememberMeEnabled",
+        "backendFeatureKey": "remember-me",
+        "exports": ["RememberMeField"]
+      }
+    }
+  },
+  "environment": {
+    "backend": {
+      "SESSION_SECRET": {
+        "required": true,
+        "secret": true,
+        "generate": "random-hex",
+        "bytes": 32
+      },
+      "DB_HOST": {
+        "required": true,
+        "secret": false,
+        "detect": ["DB_HOST", "MYSQL_HOST"]
+      },
+      "DB_USER": {
+        "required": true,
+        "secret": false,
+        "detect": ["DB_USER", "MYSQL_USER"]
+      },
+      "DB_PASSWORD": {
+        "required": true,
+        "secret": true,
+        "detect": ["DB_PASSWORD", "MYSQL_PASSWORD"],
+        "generate": false
+      },
+      "DB_NAME": {
+        "required": true,
+        "secret": false,
+        "detect": ["DB_NAME", "MYSQL_DATABASE", "MYSQL_DB"]
+      }
+    }
+  },
+  "compatibility": {
+    "node": "^22.0.0 || ^24.0.0 || ^26.0.0",
+    "react": "^18.2.0 || ^19.0.0",
+    "reactDom": "^18.2.0 || ^19.0.0",
+    "express": "^4.0.0 || ^5.0.0",
+    "frameworks": [
+      "vite",
+      "nextjs"
+    ],
+    "languages": [
+      "javascript",
+      "typescript"
+    ],
+    "databases": [
+      "mysql"
+    ]
+  },
+  "backend": {
+    "distribution": "source",
+    "source": "backend",
+    "destination": "modules/auth",
+    "dependencies": {
+      "@aqsatahir650/practice-core-node": "1.0.1",
+      "mysql2": "^3.11.0"
+    }
+  },
+  "frontend": {
+    "distribution": "source",
+    "source": "frontend",
+    "destination": "src/modules/auth",
+    "dependencies": {
+      "axios": "^1.21.1",
+      "@aqsatahir650/practice-core-react": "1.0.0"
+    }
+  },
+  "styling": {
+    "strategy": "css-modules",
+    "defaultMode": "original",
+    "supportedModes": [
+      "original",
+      "client-theme",
+      "custom"
+    ],
+    "globalStyles": false
+  },
+  "migrations": {
+    "source": "migrations",
+    "automatic": false
+  },
+  "configuration": {
+    "file": "frontend/config/auth.config.js"
+  },
+  "integration": {
+    "templates": "templates",
+    "adapters": [
+      "vite-react",
+      "nextjs-app",
+      "nextjs-pages",
+      "express-mysql"
+    ]
+  }
+}

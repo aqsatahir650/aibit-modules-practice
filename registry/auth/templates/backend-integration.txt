@@ -1,0 +1,31 @@
+import {
+
+    mountAuthModule
+
+} from './modules/auth/index.js';
+
+// After creating the Express app and MySQL connection:
+
+if (process.env.NODE_ENV === 'production') {
+    // Terminate TLS at the reverse proxy and forward
+    // the original protocol and client address.
+    // Example nginx snippet:
+    //
+    // proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    // proxy_set_header X-Forwarded-Proto $scheme;
+    // proxy_set_header Host $host;
+}
+
+const auth = mountAuthModule(app, {
+    database: db,
+    features: {
+        login: true,
+        signup: true
+    },
+    sessionSecret: process.env.SESSION_SECRET,
+    routePrefix: '/auth'
+});
+
+// Protect application routes with:
+// auth.requireAuthentication
+// auth.requirePermission('permission.name')

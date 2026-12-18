@@ -1,0 +1,2086 @@
+{
+  "schemaVersion": 1,
+  "name": "auth-advanced",
+  "title": "Advanced Authentication",
+  "version": "1.2.1",
+  "description": "Advanced multi-feature authentication: MFA, passkeys, OAuth, RBAC, multi-tenancy, audit logs, and an optional admin panel",
+  "distribution": "hybrid",
+  "incompatibleModules": [
+    "auth"
+  ],
+  "features": {
+    "login": {
+      "label": "Core Login",
+      "description": "Core session authentication, token issuance, refresh rotation, and logout.",
+      "required": true,
+      "default": true,
+      "configurable": false,
+      "dependencies": [],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/001_core_auth.sql",
+        "migrations/002_sessions_and_tokens.sql"
+      ],
+      "npmDependencies": {
+        "react-hook-form": "^7.56.1",
+        "zod": "^3.24.2"
+      },
+      "notes": "Server-side dependencies (jose, argon2, zod) are always installed through backend.dependencies.",
+      "environment": {
+        "JWT_ACCESS_SECRET": {
+          "required": true,
+          "secret": true,
+          "generate": "random-hex",
+          "bytes": 32
+        },
+        "JWT_REFRESH_SECRET": {
+          "required": true,
+          "secret": true,
+          "generate": "random-hex",
+          "bytes": 32
+        },
+        "APP_URL": {
+          "required": false,
+          "secret": false,
+          "generate": false,
+          "detect": [
+            "APP_URL",
+            "CLIENT_URL"
+          ]
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/login"
+        ],
+        "apiRoutes": [
+          "/login",
+          "/logout",
+          "/refresh",
+          "/me",
+          "/csrf"
+        ],
+        "configKey": "login",
+        "backendFeatureKey": "login",
+        "exports": [
+          "LoginForm",
+          "useLogin",
+          "useLogout",
+          "useAuth"
+        ]
+      }
+    },
+    "signup": {
+      "label": "User Registration",
+      "description": "Configuration-driven registration workflow with policy enforcement.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [
+        "frontend/components/forms/RegisterForm.jsx"
+      ],
+      "migrations": [
+        "migrations/001_core_auth.sql"
+      ],
+      "npmDependencies": {
+        "react-hook-form": "^7.56.1",
+        "zod": "^3.24.2"
+      },
+      "notes": "Server-side dependencies (argon2, zod) are always installed through backend.dependencies.",
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/register"
+        ],
+        "apiRoutes": [
+          "/register"
+        ],
+        "configKey": "signup",
+        "backendFeatureKey": "signup",
+        "exports": [
+          "RegisterForm",
+          "DynamicForm",
+          "useRegister"
+        ]
+      }
+    },
+    "email-login": {
+      "label": "Email & Password Login",
+      "description": "Authenticate users with normalized email address and password.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/001_core_auth.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/login"
+        ],
+        "apiRoutes": [
+          "/login"
+        ],
+        "configKey": "emailLogin",
+        "backendFeatureKey": "email-login",
+        "exports": [
+          "EmailInput"
+        ]
+      }
+    },
+    "username-login": {
+      "label": "Username & Password Login",
+      "description": "Authenticate users with normalized unique username and password.",
+      "required": false,
+      "default": false,
+      "configurable": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/001_core_auth.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/login"
+        ],
+        "apiRoutes": [
+          "/login"
+        ],
+        "configKey": "usernameLogin",
+        "backendFeatureKey": "username-login",
+        "exports": [
+          "UsernameInput"
+        ]
+      }
+    },
+    "phone-login": {
+      "label": "Phone & Password Login",
+      "description": "Authenticate users with E.164 normalized phone number and password.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/001_core_auth.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/login"
+        ],
+        "apiRoutes": [
+          "/login"
+        ],
+        "configKey": "phoneLogin",
+        "backendFeatureKey": "phone-login",
+        "exports": [
+          "PhoneInput"
+        ]
+      }
+    },
+    "remember-me": {
+      "label": "Remember Me Sessions",
+      "description": "Configurable extended persistent session duration bounded by absolute policy.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/002_sessions_and_tokens.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/login"
+        ],
+        "apiRoutes": [
+          "/login",
+          "/refresh"
+        ],
+        "configKey": "rememberMe",
+        "backendFeatureKey": "remember-me",
+        "exports": [
+          "RememberMeField"
+        ]
+      }
+    },
+    "email-verification": {
+      "label": "Email Verification",
+      "description": "Verify email ownership via secure OTP or tokenized verification link.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/003_verification_and_resets.sql"
+      ],
+      "npmDependencies": {
+        "nodemailer": "^7.0.3"
+      },
+      "npmDependenciesTarget": "backend",
+      "environment": {
+        "SMTP_HOST": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "SMTP_FROM_ADDRESS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "EMAIL_PROVIDER": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/verify-email"
+        ],
+        "apiRoutes": [
+          "/verify-email",
+          "/verify-email/resend"
+        ],
+        "configKey": "emailVerification",
+        "backendFeatureKey": "email-verification",
+        "exports": [
+          "EmailVerificationForm",
+          "useVerification"
+        ]
+      }
+    },
+    "email-otp": {
+      "label": "Email OTP Service",
+      "description": "Keyed HMAC-protected single-use numeric OTP challenges via email.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/003_verification_and_resets.sql"
+      ],
+      "npmDependencies": {
+        "nodemailer": "^7.0.3"
+      },
+      "npmDependenciesTarget": "backend",
+      "environment": {
+        "OTP_HMAC_SECRET": {
+          "required": true,
+          "secret": true,
+          "generate": "random-hex",
+          "bytes": 32
+        },
+        "SMTP_HOST": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "EMAIL_PROVIDER": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/verify-otp"
+        ],
+        "apiRoutes": [
+          "/otp/send",
+          "/otp/verify",
+          "/otp/resend"
+        ],
+        "configKey": "emailOtp",
+        "backendFeatureKey": "email-otp",
+        "exports": [
+          "OTPInput",
+          "useOTP"
+        ]
+      }
+    },
+    "passwordless-login": {
+      "label": "Passwordless OTP Login",
+      "description": "Sign in without a password using email OTP challenges.",
+      "required": false,
+      "default": false,
+      "configurable": true,
+      "dependencies": [
+        "login",
+        "email-otp"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/003_verification_and_resets.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "EMAIL_PROVIDER": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/login",
+          "/verify-otp"
+        ],
+        "apiRoutes": [
+          "/login/otp/request",
+          "/login/otp/verify"
+        ],
+        "configKey": "passwordlessLogin",
+        "backendFeatureKey": "passwordless-login",
+        "exports": [
+          "OTPInput",
+          "useOTP"
+        ]
+      }
+    },
+    "magic-link-login": {
+      "label": "Magic Link Login",
+      "description": "Passwordless sign-in via single-use signed email magic links.",
+      "required": false,
+      "default": false,
+      "configurable": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/003_verification_and_resets.sql"
+      ],
+      "npmDependencies": {
+        "nodemailer": "^7.0.3"
+      },
+      "npmDependenciesTarget": "backend",
+      "environment": {
+        "APP_URL": {
+          "required": false,
+          "secret": false,
+          "generate": false,
+          "detect": [
+            "APP_URL",
+            "CLIENT_URL"
+          ]
+        },
+        "SMTP_HOST": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "EMAIL_PROVIDER": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/login"
+        ],
+        "apiRoutes": [
+          "/login/magic-link/request",
+          "/login/magic-link/verify"
+        ],
+        "configKey": "magicLinkLogin",
+        "backendFeatureKey": "magic-link-login",
+        "exports": [
+          "LoginForm"
+        ]
+      }
+    },
+    "forgot-password": {
+      "label": "Forgot Password",
+      "description": "Enumeration-safe password recovery request via email OTP.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login",
+        "reset-password",
+        "email-otp"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/003_verification_and_resets.sql"
+      ],
+      "npmDependencies": {
+        "react-hook-form": "^7.56.1",
+        "zod": "^3.24.2"
+      },
+      "notes": "Server-side dependencies (nodemailer) are always installed through backend.dependencies.",
+      "environment": {
+        "APP_URL": {
+          "required": false,
+          "secret": false,
+          "generate": false,
+          "detect": [
+            "APP_URL",
+            "CLIENT_URL"
+          ]
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "EMAIL_PROVIDER": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/forgot-password"
+        ],
+        "apiRoutes": [
+          "/forgot-password"
+        ],
+        "configKey": "forgotPassword",
+        "backendFeatureKey": "forgot-password",
+        "exports": [
+          "ForgotPasswordForm",
+          "usePasswordReset"
+        ]
+      }
+    },
+    "reset-password": {
+      "label": "Reset Password",
+      "description": "Single-use credential reset with session revocation and policy checks.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/003_verification_and_resets.sql"
+      ],
+      "npmDependencies": {
+        "react-hook-form": "^7.56.1",
+        "zod": "^3.24.2"
+      },
+      "notes": "Server-side dependencies (argon2, zod) are always installed through backend.dependencies.",
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "EMAIL_PROVIDER": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/reset-password"
+        ],
+        "apiRoutes": [
+          "/reset-password"
+        ],
+        "configKey": "resetPassword",
+        "backendFeatureKey": "reset-password",
+        "exports": [
+          "ResetPasswordForm",
+          "usePasswordReset"
+        ]
+      }
+    },
+    "change-password": {
+      "label": "Change Password",
+      "description": "Authenticated password change requiring current password verification.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/001_core_auth.sql"
+      ],
+      "npmDependencies": {
+        "react-hook-form": "^7.56.1",
+        "zod": "^3.24.2"
+      },
+      "notes": "Server-side dependencies (argon2) are always installed through backend.dependencies.",
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/account/security"
+        ],
+        "apiRoutes": [
+          "/change-password"
+        ],
+        "configKey": "changePassword",
+        "backendFeatureKey": "change-password",
+        "exports": [
+          "ChangePasswordForm"
+        ]
+      }
+    },
+    "change-email": {
+      "label": "Change Email Address",
+      "description": "Reauthenticated email change requiring verification of the new address.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login",
+        "email-verification"
+      ],
+      "conflicts": [],
+      "files": [
+        "frontend/components/account/AccountSettings.jsx"
+      ],
+      "migrations": [
+        "migrations/003_verification_and_resets.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "EMAIL_PROVIDER": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/account/settings"
+        ],
+        "apiRoutes": [
+          "/account/change-email",
+          "/account/change-email/confirm"
+        ],
+        "configKey": "changeEmail",
+        "backendFeatureKey": "change-email",
+        "exports": [
+          "AccountSettings"
+        ]
+      }
+    },
+    "password-strength": {
+      "label": "Password Strength Meter",
+      "description": "Real-time password entropy and policy compliance indicator.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [],
+      "conflicts": [],
+      "files": [],
+      "migrations": [],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [],
+        "configKey": "passwordStrength",
+        "backendFeatureKey": "password-strength",
+        "exports": [
+          "PasswordStrengthIndicator"
+        ]
+      }
+    },
+    "password-visibility": {
+      "label": "Password Show/Hide Toggle",
+      "description": "Accessible visibility toggle button on password inputs.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [],
+      "conflicts": [],
+      "files": [],
+      "migrations": [],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [],
+        "configKey": "passwordVisibility",
+        "backendFeatureKey": "password-visibility",
+        "exports": [
+          "PasswordInput",
+          "ConfirmPasswordInput"
+        ]
+      }
+    },
+    "google-login": {
+      "label": "Google OAuth / OIDC",
+      "description": "Sign in and account linking with Google Authorization Code + PKCE.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [
+        "frontend/components/social/SocialLoginButtons.jsx"
+      ],
+      "migrations": [
+        "migrations/004_social_oauth.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "GOOGLE_CLIENT_ID": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "GOOGLE_CLIENT_SECRET": {
+          "required": false,
+          "secret": true,
+          "generate": false
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/login"
+        ],
+        "apiRoutes": [
+          "/oauth/google/url",
+          "/oauth/google/callback"
+        ],
+        "configKey": "googleLogin",
+        "backendFeatureKey": "google-login",
+        "exports": [
+          "SocialLoginButtons"
+        ]
+      }
+    },
+    "github-login": {
+      "label": "GitHub OAuth",
+      "description": "Sign in and account linking with GitHub Authorization Code + PKCE.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [
+        "frontend/components/social/SocialLoginButtons.jsx"
+      ],
+      "migrations": [
+        "migrations/004_social_oauth.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "GITHUB_CLIENT_ID": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "GITHUB_CLIENT_SECRET": {
+          "required": false,
+          "secret": true,
+          "generate": false
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/login"
+        ],
+        "apiRoutes": [
+          "/oauth/github/url",
+          "/oauth/github/callback"
+        ],
+        "configKey": "githubLogin",
+        "backendFeatureKey": "github-login",
+        "exports": [
+          "SocialLoginButtons"
+        ]
+      }
+    },
+    "two-factor-authentication": {
+      "label": "Two-Factor Authentication (TOTP)",
+      "description": "TOTP authenticator app enrollment, QR setup, encrypted secret storage, and login challenge.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/005_mfa_and_passkeys.sql"
+      ],
+      "npmDependencies": {
+        "otpauth": "^9.4.0",
+        "qrcode": "^1.5.4"
+      },
+      "npmDependenciesTarget": "backend",
+      "environment": {
+        "ENCRYPTION_KEY": {
+          "required": true,
+          "secret": true,
+          "generate": "random-hex",
+          "bytes": 32
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/mfa",
+          "/account/security"
+        ],
+        "apiRoutes": [
+          "/mfa/totp/setup",
+          "/mfa/totp/verify-setup",
+          "/mfa/challenge",
+          "/mfa/disable"
+        ],
+        "configKey": "twoFactorAuthentication",
+        "backendFeatureKey": "two-factor-authentication",
+        "exports": [
+          "MFASetupForm",
+          "MFAChallengeForm"
+        ]
+      }
+    },
+    "recovery-codes": {
+      "label": "MFA Recovery Codes",
+      "description": "Single-use hashed backup recovery codes for MFA lockout recovery.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "two-factor-authentication"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/005_mfa_and_passkeys.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/mfa",
+          "/account/security"
+        ],
+        "apiRoutes": [
+          "/mfa/recovery-codes/regenerate",
+          "/mfa/challenge"
+        ],
+        "configKey": "recoveryCodes",
+        "backendFeatureKey": "recovery-codes",
+        "exports": [
+          "RecoveryCodeForm"
+        ]
+      }
+    },
+    "passkeys": {
+      "label": "WebAuthn Passkeys",
+      "description": "FIDO2/WebAuthn passwordless passkey registration and authentication.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [
+        "frontend/components/passkeys/PasskeyManagement.jsx"
+      ],
+      "migrations": [
+        "migrations/005_mfa_and_passkeys.sql"
+      ],
+      "npmDependencies": {
+        "@simplewebauthn/browser": "^13.1.0"
+      },
+      "notes": "Server-side dependencies (@simplewebauthn/server) are always installed through backend.dependencies.",
+      "environment": {
+        "WEBAUTHN_RP_ID": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "WEBAUTHN_RP_NAME": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "WEBAUTHN_ORIGIN": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/login",
+          "/account/security"
+        ],
+        "apiRoutes": [
+          "/passkeys/register/options",
+          "/passkeys/register/verify",
+          "/passkeys/login/options",
+          "/passkeys/login/verify",
+          "/passkeys"
+        ],
+        "configKey": "passkeys",
+        "backendFeatureKey": "passkeys",
+        "exports": [
+          "PasskeyManagement"
+        ]
+      }
+    },
+    "captcha": {
+      "label": "CAPTCHA Protection",
+      "description": "Pluggable Turnstile or reCAPTCHA verification on high-risk endpoints.",
+      "required": false,
+      "default": false,
+      "configurable": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [],
+      "npmDependencies": {},
+      "environment": {
+        "CAPTCHA_PROVIDER": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "CAPTCHA_SECRET_KEY": {
+          "required": false,
+          "secret": true,
+          "generate": false
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [],
+        "configKey": "captcha",
+        "backendFeatureKey": "captcha",
+        "exports": []
+      }
+    },
+    "profile-management": {
+      "label": "Profile Management",
+      "description": "View and update user profile attributes using allowlisted fields.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [
+        "frontend/components/account/ProfileForm.jsx"
+      ],
+      "migrations": [
+        "migrations/001_core_auth.sql"
+      ],
+      "npmDependencies": {
+        "react-hook-form": "^7.56.1",
+        "zod": "^3.24.2"
+      },
+      "notes": "Server-side dependencies (zod) are always installed through backend.dependencies.",
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/profile"
+        ],
+        "apiRoutes": [
+          "PATCH /profile"
+        ],
+        "configKey": "profileManagement",
+        "backendFeatureKey": "profile-management",
+        "exports": [
+          "ProfileForm",
+          "useCurrentUser"
+        ]
+      }
+    },
+    "profile-avatar": {
+      "label": "Profile Avatar Upload",
+      "description": "Safe avatar upload with MIME/magic-byte validation and local or S3 storage.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "profile-management"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/001_core_auth.sql"
+      ],
+      "npmDependencies": {
+        "multer": "^2.0.0"
+      },
+      "npmDependenciesTarget": "backend",
+      "environment": {
+        "STORAGE_PROVIDER": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/profile"
+        ],
+        "apiRoutes": [
+          "/profile/avatar"
+        ],
+        "configKey": "profileAvatar",
+        "backendFeatureKey": "profile-avatar",
+        "exports": [
+          "AvatarUpload"
+        ]
+      }
+    },
+    "session-management": {
+      "label": "Session Management",
+      "description": "List active sessions and revoke individual sessions.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [
+        "frontend/components/account/SessionList.jsx"
+      ],
+      "migrations": [
+        "migrations/002_sessions_and_tokens.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/account/sessions"
+        ],
+        "apiRoutes": [
+          "/sessions",
+          "/sessions/:sessionId"
+        ],
+        "configKey": "sessionManagement",
+        "backendFeatureKey": "session-management",
+        "exports": [
+          "SessionList",
+          "useSession"
+        ]
+      }
+    },
+    "device-management": {
+      "label": "Device Metadata & Listing",
+      "description": "Display approximate device labels, browser hints, and IP prefixes for active sessions.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "session-management"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/002_sessions_and_tokens.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/account/sessions"
+        ],
+        "apiRoutes": [
+          "/sessions"
+        ],
+        "configKey": "deviceManagement",
+        "backendFeatureKey": "device-management",
+        "exports": [
+          "DeviceList"
+        ]
+      }
+    },
+    "logout-all-devices": {
+      "label": "Logout All Devices",
+      "description": "Revoke all active refresh families and sessions for the user.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login",
+        "session-management"
+      ],
+      "conflicts": [],
+      "files": [
+        "frontend/components/account/AccountSettings.jsx"
+      ],
+      "migrations": [
+        "migrations/002_sessions_and_tokens.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/account/sessions"
+        ],
+        "apiRoutes": [
+          "/sessions/revoke-all"
+        ],
+        "configKey": "logoutAllDevices",
+        "backendFeatureKey": "logout-all-devices",
+        "exports": [
+          "SessionList"
+        ]
+      }
+    },
+    "role-management": {
+      "label": "Role Management (RBAC)",
+      "description": "Dynamic role creation, updates, and user role assignments.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "admin": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [
+        "admin/components/roles/AdminRoleManagement.jsx"
+      ],
+      "migrations": [
+        "migrations/006_rbac_and_permissions.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/admin/roles"
+        ],
+        "apiRoutes": [
+          "/admin/roles",
+          "/admin/roles/:roleId"
+        ],
+        "configKey": "roleManagement",
+        "backendFeatureKey": "role-management",
+        "exports": [
+          "AdminRoleManagement",
+          "useRoles"
+        ]
+      }
+    },
+    "permission-management": {
+      "label": "Permission Management (RBAC)",
+      "description": "Fine-grained permissions assigned to roles or directly to users.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "admin": true,
+      "dependencies": [
+        "role-management"
+      ],
+      "conflicts": [],
+      "files": [
+        "admin/components/permissions/AdminPermissionManagement.jsx"
+      ],
+      "migrations": [
+        "migrations/006_rbac_and_permissions.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/admin/permissions"
+        ],
+        "apiRoutes": [
+          "/admin/permissions",
+          "/admin/roles/:roleId/permissions"
+        ],
+        "configKey": "permissionManagement",
+        "backendFeatureKey": "permission-management",
+        "exports": [
+          "AdminPermissionManagement",
+          "PermissionGuard",
+          "usePermissions"
+        ]
+      }
+    },
+    "admin-user-management": {
+      "label": "Admin User Management",
+      "description": "Search, filter, inspect, verify, and manage user lifecycle states.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "admin": true,
+      "dependencies": [
+        "login",
+        "role-management"
+      ],
+      "conflicts": [],
+      "files": [
+        "admin/components/users/AdminUserManagement.jsx"
+      ],
+      "migrations": [
+        "migrations/001_core_auth.sql",
+        "migrations/006_rbac_and_permissions.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/admin/users"
+        ],
+        "apiRoutes": [
+          "/admin/users",
+          "/admin/users/:userId",
+          "/admin/users/:userId/verification",
+          "/admin/users/:userId/revoke-sessions"
+        ],
+        "configKey": "adminUserManagement",
+        "backendFeatureKey": "admin-user-management",
+        "exports": [
+          "AdminUserManagement"
+        ]
+      }
+    },
+    "account-approval": {
+      "label": "Administrative Account Approval",
+      "description": "Require admin approval before newly registered users become active.",
+      "required": false,
+      "default": false,
+      "configurable": true,
+      "admin": true,
+      "dependencies": [
+        "signup",
+        "admin-user-management"
+      ],
+      "conflicts": [],
+      "files": [
+        "admin/components/users/AdminUserManagement.jsx"
+      ],
+      "migrations": [
+        "migrations/001_core_auth.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/admin/users"
+        ],
+        "apiRoutes": [
+          "/admin/users/:userId/approve"
+        ],
+        "configKey": "accountApproval",
+        "backendFeatureKey": "account-approval",
+        "exports": [
+          "AdminUserManagement"
+        ]
+      }
+    },
+    "account-suspension": {
+      "label": "Account Suspension & Unlocking",
+      "description": "Suspend or reactivate user accounts with immediate session revocation.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "admin": true,
+      "dependencies": [
+        "admin-user-management"
+      ],
+      "conflicts": [],
+      "files": [
+        "admin/components/users/AdminUserManagement.jsx"
+      ],
+      "migrations": [
+        "migrations/001_core_auth.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/admin/users"
+        ],
+        "apiRoutes": [
+          "/admin/users/:userId/suspend",
+          "/admin/users/:userId/activate"
+        ],
+        "configKey": "accountSuspension",
+        "backendFeatureKey": "account-suspension",
+        "exports": [
+          "AdminUserManagement"
+        ]
+      }
+    },
+    "invitation-registration": {
+      "label": "Invitation-Based Registration",
+      "description": "Single-use signed invitations with optional email lock and pre-assigned roles.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "signup",
+        "admin-user-management"
+      ],
+      "conflicts": [],
+      "files": [
+        "frontend/components/forms/RegisterForm.jsx",
+        "admin/components/invitations/AdminInvitationManagement.jsx"
+      ],
+      "migrations": [
+        "migrations/007_invitations_consents_audit.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/register",
+          "/admin/invitations"
+        ],
+        "apiRoutes": [
+          "/invitations/validate",
+          "/admin/invitations",
+          "/invitations"
+        ],
+        "configKey": "invitationRegistration",
+        "backendFeatureKey": "invitation-registration",
+        "exports": [
+          "RegisterForm",
+          "AdminInvitationManagement"
+        ]
+      }
+    },
+    "account-deactivation": {
+      "label": "Self-Service Account Deactivation",
+      "description": "Allow authenticated users to deactivate their own account after reauthentication.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login",
+        "profile-management"
+      ],
+      "conflicts": [],
+      "files": [
+        "frontend/components/account/AccountSettings.jsx"
+      ],
+      "migrations": [
+        "migrations/001_core_auth.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/account/settings"
+        ],
+        "apiRoutes": [
+          "/account/deactivate"
+        ],
+        "configKey": "accountDeactivation",
+        "backendFeatureKey": "account-deactivation",
+        "exports": [
+          "AccountSettings"
+        ]
+      }
+    },
+    "account-deletion": {
+      "label": "Account Deletion & Data Export",
+      "description": "Soft-delete account and export personal user data after verification.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "login",
+        "profile-management"
+      ],
+      "conflicts": [],
+      "files": [
+        "frontend/components/account/AccountSettings.jsx"
+      ],
+      "migrations": [
+        "migrations/001_core_auth.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/account/settings"
+        ],
+        "apiRoutes": [
+          "/account/delete",
+          "/account/export"
+        ],
+        "configKey": "accountDeletion",
+        "backendFeatureKey": "account-deletion",
+        "exports": [
+          "AccountSettings"
+        ]
+      }
+    },
+    "security-audit-logs": {
+      "label": "Security Audit Logs",
+      "description": "Structured immutable audit trail for authentication and admin actions.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "admin": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [
+        "admin/components/audit/AdminAuditLogViewer.jsx"
+      ],
+      "migrations": [
+        "migrations/007_invitations_consents_audit.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/admin/audit-logs"
+        ],
+        "apiRoutes": [
+          "/admin/audit-logs"
+        ],
+        "configKey": "securityAuditLogs",
+        "backendFeatureKey": "security-audit-logs",
+        "exports": [
+          "AdminAuditLogViewer"
+        ]
+      }
+    },
+    "login-notifications": {
+      "label": "Login Security Notifications",
+      "description": "Notify users on new device logins or suspicious token reuse.",
+      "required": false,
+      "default": false,
+      "configurable": true,
+      "dependencies": [
+        "login"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [],
+      "npmDependencies": {
+        "nodemailer": "^7.0.3"
+      },
+      "npmDependenciesTarget": "backend",
+      "environment": {
+        "SMTP_HOST": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "EMAIL_PROVIDER": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [],
+        "configKey": "loginNotifications",
+        "backendFeatureKey": "login-notifications",
+        "exports": []
+      }
+    },
+    "terms-consent": {
+      "label": "Terms of Service Consent",
+      "description": "Require and record versioned Terms acceptance during registration.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "signup"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/007_invitations_consents_audit.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/register"
+        ],
+        "apiRoutes": [
+          "/register"
+        ],
+        "configKey": "termsConsent",
+        "backendFeatureKey": "terms-consent",
+        "exports": [
+          "CheckboxField"
+        ]
+      }
+    },
+    "privacy-consent": {
+      "label": "Privacy Policy Consent",
+      "description": "Require and record versioned Privacy Policy acknowledgment during registration.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "dependencies": [
+        "signup"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/007_invitations_consents_audit.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/register"
+        ],
+        "apiRoutes": [
+          "/register"
+        ],
+        "configKey": "privacyConsent",
+        "backendFeatureKey": "privacy-consent",
+        "exports": [
+          "CheckboxField"
+        ]
+      }
+    },
+    "marketing-consent": {
+      "label": "Marketing Consent",
+      "description": "Optional opt-in marketing consent tracking.",
+      "required": false,
+      "default": false,
+      "configurable": true,
+      "dependencies": [
+        "signup"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/007_invitations_consents_audit.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/register"
+        ],
+        "apiRoutes": [
+          "/register"
+        ],
+        "configKey": "marketingConsent",
+        "backendFeatureKey": "marketing-consent",
+        "exports": [
+          "CheckboxField"
+        ]
+      }
+    },
+    "multi-tenancy": {
+      "label": "Multi-Tenancy & Organizations",
+      "description": "Optional organization isolation, tenant membership, and tenant-scoped roles.",
+      "required": false,
+      "default": false,
+      "configurable": true,
+      "dependencies": [
+        "login",
+        "role-management"
+      ],
+      "conflicts": [],
+      "files": [],
+      "migrations": [
+        "migrations/008_multi_tenancy.sql"
+      ],
+      "npmDependencies": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/account/settings"
+        ],
+        "apiRoutes": [
+          "/tenants",
+          "/tenants/:tenantId/switch",
+          "/tenants/:tenantId/members"
+        ],
+        "configKey": "multiTenancy",
+        "backendFeatureKey": "multi-tenancy",
+        "exports": []
+      }
+    },
+    "admin-auth-settings": {
+      "label": "Administrative Auth Settings",
+      "description": "Authorized management of non-secret password policies, lockout thresholds, verification policy, and branding.",
+      "required": false,
+      "default": true,
+      "configurable": true,
+      "admin": true,
+      "dependencies": [
+        "login",
+        "admin-user-management"
+      ],
+      "conflicts": [],
+      "files": [
+        "admin/components/settings/AdminAuthSettingsPanel.jsx"
+      ],
+      "migrations": [
+        "migrations/009_admin_settings.sql"
+      ],
+      "npmDependencies": {
+        "zod": "^3.24.2"
+      },
+      "notes": "Server-side dependencies (zod) are always installed through backend.dependencies.",
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
+      "integration": {
+        "routes": [
+          "/admin/settings"
+        ],
+        "apiRoutes": [
+          "/admin/settings"
+        ],
+        "configKey": "adminAuthSettings",
+        "backendFeatureKey": "admin-auth-settings",
+        "exports": [
+          "AdminAuthSettingsPanel",
+          "useAdminAuthSettings"
+        ]
+      }
+    }
+  },
+  "featureConstraints": {
+    "requireAnyOf": [
+      [
+        "email-login",
+        "username-login",
+        "phone-login"
+      ]
+    ]
+  },
+  "environment": {
+    "backend": {
+      "JWT_ACCESS_SECRET": {
+        "required": true,
+        "secret": true,
+        "generate": "random-hex",
+        "bytes": 32
+      },
+      "JWT_REFRESH_SECRET": {
+        "required": true,
+        "secret": true,
+        "generate": "random-hex",
+        "bytes": 32
+      },
+      "OTP_HMAC_SECRET": {
+        "required": true,
+        "secret": true,
+        "generate": "random-hex",
+        "bytes": 32
+      },
+      "ENCRYPTION_KEY": {
+        "required": true,
+        "secret": true,
+        "generate": "random-hex",
+        "bytes": 32
+      },
+      "DB_HOST": {
+        "required": true,
+        "secret": false,
+        "detect": [
+          "DB_HOST",
+          "MYSQL_HOST"
+        ]
+      },
+      "DB_USER": {
+        "required": true,
+        "secret": false,
+        "detect": [
+          "DB_USER",
+          "MYSQL_USER"
+        ]
+      },
+      "DB_PASSWORD": {
+        "required": true,
+        "secret": true,
+        "detect": [
+          "DB_PASSWORD",
+          "MYSQL_PASSWORD"
+        ],
+        "generate": false
+      },
+      "DB_NAME": {
+        "required": true,
+        "secret": false,
+        "detect": [
+          "DB_NAME",
+          "MYSQL_DATABASE",
+          "MYSQL_DB"
+        ]
+      },
+      "APP_URL": {
+        "required": false,
+        "secret": false,
+        "generate": false,
+        "detect": [
+          "APP_URL",
+          "CLIENT_URL"
+        ]
+      },
+      "GOOGLE_CLIENT_ID": {
+        "required": false,
+        "secret": false,
+        "generate": false
+      },
+      "GOOGLE_CLIENT_SECRET": {
+        "required": false,
+        "secret": true,
+        "generate": false
+      },
+      "GITHUB_CLIENT_ID": {
+        "required": false,
+        "secret": false,
+        "generate": false
+      },
+      "GITHUB_CLIENT_SECRET": {
+        "required": false,
+        "secret": true,
+        "generate": false
+      },
+      "SMTP_HOST": {
+        "required": false,
+        "secret": false,
+        "generate": false
+      },
+      "SMTP_PORT": {
+        "required": false,
+        "secret": false,
+        "generate": false
+      },
+      "SMTP_USER": {
+        "required": false,
+        "secret": false,
+        "generate": false
+      },
+      "SMTP_PASS": {
+        "required": false,
+        "secret": true,
+        "generate": false
+      },
+      "SMTP_FROM_ADDRESS": {
+        "required": false,
+        "secret": false,
+        "generate": false
+      },
+      "CORS_ORIGINS": {
+        "required": false,
+        "secret": false,
+        "generate": false
+      },
+      "EMAIL_PROVIDER": {
+        "required": false,
+        "secret": false,
+        "generate": false
+      },
+      "AUTH_DEV_EMAIL_ACCESS": {
+        "required": false,
+        "secret": false,
+        "generate": false,
+        "default": "false"
+      },
+      "AUTH_DEV_EMAIL_TOKEN": {
+        "required": false,
+        "secret": true,
+        "generate": "random-hex",
+        "bytes": 32
+      }
+    }
+  },
+  "compatibility": {
+    "node": "^22.0.0 || ^24.0.0 || ^26.0.0",
+    "react": "^18.2.0 || ^19.0.0",
+    "reactDom": "^18.2.0 || ^19.0.0",
+    "express": "^4.0.0 || ^5.0.0",
+    "frameworks": [
+      "vite",
+      "nextjs"
+    ],
+    "languages": [
+      "javascript",
+      "typescript"
+    ],
+    "databases": [
+      "mysql"
+    ]
+  },
+  "backend": {
+    "distribution": "source",
+    "source": "backend",
+    "destination": "modules/auth-advanced",
+    "type": "module",
+    "dependencies": {
+      "@simplewebauthn/server": "^13.1.1",
+      "argon2": "^0.44.0",
+      "cookie-parser": "^1.4.7",
+      "jose": "^6.0.10",
+      "multer": "^2.0.0",
+      "mysql2": "^3.14.0",
+      "nodemailer": "^7.0.3",
+      "otpauth": "^9.4.0",
+      "qrcode": "^1.5.4",
+      "zod": "^3.24.2"
+    }
+  },
+  "frontend": {
+    "distribution": "source",
+    "source": "frontend",
+    "destination": "src/modules/auth-advanced",
+    "dependencies": {
+      "@hookform/resolvers": "^5.0.1",
+      "@simplewebauthn/browser": "^13.1.0",
+      "react-hook-form": "^7.56.1",
+      "zod": "^3.24.2"
+    }
+  },
+  "admin": {
+    "distribution": "source",
+    "source": "admin",
+    "destination": "src/modules/auth-admin",
+    "optional": true,
+    "dependencies": {
+      "zod": "^3.24.2"
+    }
+  },
+  "styling": {
+    "strategy": "css-modules",
+    "defaultMode": "original",
+    "supportedModes": [
+      "original",
+      "client-theme",
+      "custom"
+    ],
+    "globalStyles": false
+  },
+  "migrations": {
+    "source": "migrations",
+    "automatic": false,
+    "tablePrefix": {
+      "placeholder": "{{PREFIX}}",
+      "envVar": "AUTH_TABLE_PREFIX",
+      "default": "auth_"
+    }
+  },
+  "migrationGroups": {
+    "core-and-sessions": {
+      "description": "001 and 002 are always installed: core users/profiles and sessions/tokens.",
+      "migrations": [
+        "migrations/001_core_auth.sql",
+        "migrations/002_sessions_and_tokens.sql"
+      ],
+      "shared": false,
+      "features": [
+        "login"
+      ]
+    },
+    "mfa-and-passkeys": {
+      "description": "Migration 005 is shared by two-factor-authentication, recovery-codes, and passkeys. It is installed when ANY of them is enabled and creates mfa_methods, recovery_codes, and passkey_credentials together.",
+      "migrations": [
+        "migrations/005_mfa_and_passkeys.sql"
+      ],
+      "shared": true,
+      "features": [
+        "two-factor-authentication",
+        "recovery-codes",
+        "passkeys"
+      ]
+    },
+    "invitations-consents-audit": {
+      "description": "Migration 007 is shared by invitation-registration, terms/privacy/marketing consent, and security-audit-logs. It is installed when ANY of them is enabled and creates invitations, user_consents, and security_audit_logs together.",
+      "migrations": [
+        "migrations/007_invitations_consents_audit.sql"
+      ],
+      "shared": true,
+      "features": [
+        "invitation-registration",
+        "security-audit-logs",
+        "terms-consent",
+        "privacy-consent",
+        "marketing-consent"
+      ]
+    }
+  },
+  "configuration": {
+    "file": "frontend/config/authConfig.js"
+  },
+  "integration": {
+    "templates": "templates",
+    "adapters": [
+      "vite-react",
+      "nextjs-app",
+      "express-mysql"
+    ]
+  }
+}

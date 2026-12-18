@@ -1,44 +1,212 @@
+# @aqsatahir650/practice-module-cli
 
-# AiBit Common Module CLI
+Common AiBit CLI for installing and maintaining hybrid modules.
 
-A reusable interactive installer for AiBit software modules.
+## Interactive manager
 
-## List available modules
+From a compatible React/Vite + Express/MySQL client project root:
 
-npx @aqsatahir650/practice-module-cli@latest list
+```bash
+npx --yes --package=@aqsatahir650/practice-module-cli@2.0.2 aibit
+```
 
-## Select and install multiple modules
+In an interactive terminal this detects the project, lists registry modules,
+supports searchable selection, optional feature selection, shows the install
+plan, asks for one confirmation, then installs and integrates.
 
-npx @aqsatahir650/practice-module-cli@latest setup
+Non-interactive/CI environments print help and require explicit commands.
 
-## Install a specific module
+## Common commands
 
-npx @aqsatahir650/practice-module-cli@latest setup auth
+```bash
+aibit list
+aibit doctor
+aibit installed
+aibit init
 
-npx @aqsatahir650/practice-module-cli@latest setup booking
+# Preview a single-module install
+aibit setup auth
 
-## Install multiple specific modules
+# Apply a single-module install
+aibit setup auth --apply
 
-npx @aqsatahir650/practice-module-cli@latest setup auth booking
+# Apply multiple modules in one planned batch
+aibit setup auth booking inventory --apply
 
-## Capabilities
+# Approve a specific dependency resolution plan (CI / non-interactive)
+aibit setup auth --apply --approve-deps=<plan-id>
 
-- Dynamic module selection
-- Interactive feature selection
-- Required feature protection
-- Automatic feature dependency resolution
-- Installed package detection
-- Grouped package installation
-- npm dependency resolution checks
-- Existing configuration preservation
-- Module integration instructions
+# Approve the printed dependency resolution plan
+aibit setup auth --apply --approve-deps
 
-## Important
+# Show verbose npm conflict details when resolution fails
+aibit setup auth --apply --verbose
 
-Only selected modules are installed.
+# Repair application wiring for an already installed module
+aibit integrate auth
+aibit integrate auth --apply
 
-Optional feature flags control runtime functionality,
-not the physical removal of individual feature source code.
+aibit diff auth
+aibit outdated
+aibit update auth --dry-run
+aibit update auth --apply
+aibit rollback auth
+aibit migrate auth
+aibit migrate auth --apply
+```
 
-Host applications must provide their database connections,
-authentication, authorization and route integration.
+## Feature selection
+
+Feature metadata comes from each module manifest. The common CLI never hardcodes
+module-specific feature prompts; optional features are discovered from registry
+metadata for every selected module.
+
+- Required security capabilities are always enabled and cannot be deselected.
+- Optional features are shown when implemented and configurable.
+- Interactive `aibit` prompts for modules and optional features.
+- Interactive `aibit setup <module> --apply` skips module selection but still
+  prompts for optional features unless choices were supplied explicitly.
+- Non-interactive/CI sessions never hang waiting for feature prompts.
+
+```bash
+# Explicit feature choices (single module)
+aibit setup auth --apply --features signup=false
+
+# Explicit feature choices (multi-module)
+aibit setup auth inventory --apply --features auth:signup=false,inventory:foo=true
+
+# Accept registry defaults without prompting
+aibit setup auth --apply --accept-feature-defaults
+```
+
+PowerShell: quote the feature spec so commas are not treated as argument
+separators, and call the `aibit` executable (or `npx aibit`):
+
+```powershell
+aibit setup auth-advanced --apply --accept-feature-defaults `
+  --features "login=true,email-login=true,signup=false,phone-login=false"
+
+# Minimal login-only: set every optional feature you do not want to false.
+# Unspecified optional features keep registry defaults (often true).
+```
+
+- For authentication, disabling `signup` prevents `/register` page generation,
+  hides registration navigation, and disables the public signup API mount.
+- Selected features are stored in the module installation record and
+  `aibit-lock.json`. Integration repair and updates preserve prior selections.
+
+## Registry options
+
+```bash
+--registry-dir <directory>
+--registry-file <archive.tgz>
+--registry-version <x.y.z>
+--preview
+```
+
+Default registry package version: `2.5.2`.
+
+
+Only `ready` modules are installable by default. Preview modules require
+`--preview` or an explicit interactive opt-in. Development/unavailable modules
+are not installable.
+
+## Supported client structures
+
+Automatic frontend integration supports:
+
+### Vite React (JavaScript and TypeScript)
+
+- Apps without React Router (path-based `/login` and `/register`)
+- Apps that already use React Router `Routes` / `Route`
+- Standard `main.jsx` / `main.tsx` including `StrictMode` and trailing commas
+- Default Vite configs with or without an existing `server` section
+
+### Next.js (JavaScript and TypeScript)
+
+- App Router (`app/` or `src/app/`)
+- Pages Router (`pages/` or `src/pages/`)
+- Client provider wrapper for Server Component layouts
+- Generated login/register pages using the installed auth components
+- `next.config.*` rewrite for same-origin `/auth` API proxying
+
+### Project layouts
+
+Detection recognizes common layouts such as `client/` + `server/`,
+`frontend/` + `backend/`, `apps/web` + `apps/api`, and root frontend with
+`server/`. Interactive mode prompts when multiple candidates exist.
+
+Automatic backend integration mounts authentication into an existing Express
+entry (ESM or CommonJS). CommonJS servers use dynamic `import()` for the ESM
+auth module. If no database handle exists, a mysql2 connection bootstrap is
+added from environment variables.
+
+## Backend port for the Vite proxy
+
+The CLI detects the Express port from, in order:
+
+1. `backend.port` in `aibit.json`
+2. `PORT` / `SERVER_PORT` / `APP_PORT` in the backend `.env`
+3. A numeric `app.listen(port)` (or common `process.env.PORT || port` forms)
+
+Example:
+
+```json
+{
+  "schemaVersion": 1,
+  "frontend": { "directory": "frontend" },
+  "backend": {
+    "directory": "backend",
+    "port": 4000
+  }
+}
+```
+
+If the port cannot be determined safely, integration is blocked with instructions
+rather than hardcoding port 5000.
+
+## Lifecycle notes
+
+- Database migrations never run during ordinary module installation.
+- Apply migrations explicitly with `aibit migrate <module> --apply`.
+- Updates use three-way merging against the installed baseline.
+- Rollback restores source, baselines, and installation metadata.
+- Rollback does not reverse database schema changes.
+- Client customizations and CSS module styling are preserved.
+
+## Dependency conflict resolution
+
+Before writing module source, the CLI dry-runs `npm install --strict-peer-deps`
+for the shared dependency set across selected modules.
+
+Automatic without extra approval:
+
+- Install missing required dependencies
+- Reuse compatible installed dependencies
+- Choose versions inside existing declared ranges
+- Deduplicate shared requirements across modules
+
+Requires explicit approval (`--approve-deps`, plan id, or interactive confirm):
+
+- Downgrading a direct dependency
+- Changing a declared version range
+- Major upgrades outside the declared range
+- Framework majors (React, Next.js, Express, and similar)
+
+The CLI never uses `--force`, `--legacy-peer-deps`, or arbitrary npm overrides
+to bypass peer conflicts. Dry-run commands do not modify manifests or lockfiles.
+
+## Known limitations
+
+- Application integration adapters are currently implemented for `auth`.
+- The registry is retrieved as a versioned package; per-module remote source
+  packages are a future extension path.
+- npm install, file install, and database migrate are not one distributed
+  transaction. Failures are reported accurately; partial npm restoration is
+  limited to package manifest/lockfile backups.
+- Dependency recovery restores package manifests and lockfiles; `node_modules`
+  may still need a manual `npm install` after a failed install mid-flight.
+
+## License
+
+MIT

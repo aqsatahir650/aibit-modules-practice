@@ -1,0 +1,30 @@
+# @aqsatahir650/practice-module-registry
+
+Versioned source registry for the AiBit hybrid module system.
+
+## Contents
+
+- Authentication module `2.3.1` (preview)
+- Booking module remains development-only and is excluded from distributable builds
+
+Each module includes:
+
+- Module manifest
+- Editable frontend and backend source
+- Database migrations
+- Integration templates
+- SHA-256 file inventory
+
+## Development
+
+```bash
+npm run registry:validate
+npm run registry:build
+```
+
+Canonical sources live in the repository `registry/` directory.
+Generated package contents are written to `packages/module-registry/registry`.
+
+## License
+
+MIT
