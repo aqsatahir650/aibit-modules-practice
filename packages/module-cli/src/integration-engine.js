@@ -1667,7 +1667,8 @@ function applyAuthAdvancedIntegration(
     {
         apply = false,
         features = null,
-        installAdmin = null
+        installAdmin = null,
+        appUrl = null
     } = {}
 ) {
 
@@ -1850,6 +1851,38 @@ function applyAuthAdvancedIntegration(
         }
     }
 
+    const {
+        ensureApplicationOriginEnv
+    } = require('./frontend-url');
+
+    const originResult = ensureApplicationOriginEnv({
+        frontendDir,
+        backendDir,
+        framework: plan.framework,
+        projectConfig: project?.config,
+        appUrl,
+        apply
+    });
+
+    if (originResult.changed) {
+        changes.push(path.join(backendDir, '.env'));
+        notes.push(
+            originResult.action === 'repair'
+                ? `Repaired application origin configuration (${originResult.appUrl}).`
+                : `Configured application origin (${originResult.appUrl}).`
+        );
+    } else if (originResult.status === 'ambiguous') {
+        instructions.push(originResult.reason);
+        incomplete = true;
+    } else if (
+        originResult.status === 'missing'
+    ) {
+        instructions.push(
+            'Set APP_URL in the backend .env to your frontend origin ' +
+            '(for example http://localhost:5173 for Vite).'
+        );
+    }
+
     const complete = !incomplete;
 
     return {
@@ -1869,6 +1902,7 @@ function applyAuthAdvancedIntegration(
         routes: frontendResult.routes || [],
         installAdmin: adminInstalled,
         backendPort: portInfo,
+        applicationOrigin: originResult,
         blockers: [],
         adapter: adapterName
     };
@@ -1880,7 +1914,8 @@ function applyApplicationIntegration(
     {
         apply = false,
         features = null,
-        installAdmin = null
+        installAdmin = null,
+        appUrl = null
     } = {}
 ) {
 
@@ -1903,7 +1938,7 @@ function applyApplicationIntegration(
         return applyAuthAdvancedIntegration(
             plan,
             project,
-            { apply, features, installAdmin }
+            { apply, features, installAdmin, appUrl }
         );
     }
 

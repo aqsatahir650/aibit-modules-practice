@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "auth-advanced",
   "title": "Advanced Authentication",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Advanced multi-feature authentication: MFA, passkeys, OAuth, RBAC, multi-tenancy, audit logs, and an optional admin panel",
   "distribution": "hybrid",
   "incompatibleModules": [
@@ -41,6 +41,15 @@
           "bytes": 32
         },
         "APP_URL": {
+          "required": false,
+          "secret": false,
+          "generate": false,
+          "detect": [
+            "APP_URL",
+            "CLIENT_URL"
+          ]
+        },
+        "CORS_ORIGINS": {
           "required": false,
           "secret": false,
           "generate": false
@@ -88,7 +97,13 @@
         "zod": "^3.24.2"
       },
       "notes": "Server-side dependencies (argon2, zod) are always installed through backend.dependencies.",
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/register"
@@ -120,7 +135,13 @@
         "migrations/001_core_auth.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/login"
@@ -150,7 +171,13 @@
         "migrations/001_core_auth.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/login"
@@ -180,7 +207,13 @@
         "migrations/001_core_auth.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/login"
@@ -210,7 +243,13 @@
         "migrations/002_sessions_and_tokens.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/login"
@@ -251,6 +290,16 @@
           "generate": false
         },
         "SMTP_FROM_ADDRESS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "EMAIL_PROVIDER": {
           "required": false,
           "secret": false,
           "generate": false
@@ -301,6 +350,16 @@
           "required": false,
           "secret": false,
           "generate": false
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "EMAIL_PROVIDER": {
+          "required": false,
+          "secret": false,
+          "generate": false
         }
       },
       "integration": {
@@ -336,7 +395,18 @@
         "migrations/003_verification_and_resets.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "EMAIL_PROVIDER": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/login",
@@ -376,9 +446,23 @@
         "APP_URL": {
           "required": false,
           "secret": false,
-          "generate": false
+          "generate": false,
+          "detect": [
+            "APP_URL",
+            "CLIENT_URL"
+          ]
         },
         "SMTP_HOST": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "EMAIL_PROVIDER": {
           "required": false,
           "secret": false,
           "generate": false
@@ -424,6 +508,20 @@
         "APP_URL": {
           "required": false,
           "secret": false,
+          "generate": false,
+          "detect": [
+            "APP_URL",
+            "CLIENT_URL"
+          ]
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "EMAIL_PROVIDER": {
+          "required": false,
+          "secret": false,
           "generate": false
         }
       },
@@ -461,7 +559,18 @@
         "zod": "^3.24.2"
       },
       "notes": "Server-side dependencies (argon2, zod) are always installed through backend.dependencies.",
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "EMAIL_PROVIDER": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/reset-password"
@@ -496,7 +605,13 @@
         "zod": "^3.24.2"
       },
       "notes": "Server-side dependencies (argon2) are always installed through backend.dependencies.",
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/account/security"
@@ -529,7 +644,18 @@
         "migrations/003_verification_and_resets.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "EMAIL_PROVIDER": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/account/settings"
@@ -556,7 +682,13 @@
       "files": [],
       "migrations": [],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [],
         "configKey": "passwordStrength",
@@ -577,7 +709,13 @@
       "files": [],
       "migrations": [],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [],
         "configKey": "passwordVisibility",
@@ -614,6 +752,11 @@
         "GOOGLE_CLIENT_SECRET": {
           "required": false,
           "secret": true,
+          "generate": false
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
           "generate": false
         }
       },
@@ -659,6 +802,11 @@
           "required": false,
           "secret": true,
           "generate": false
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
         }
       },
       "integration": {
@@ -701,6 +849,11 @@
           "secret": true,
           "generate": "random-hex",
           "bytes": 32
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
         }
       },
       "integration": {
@@ -737,7 +890,13 @@
         "migrations/005_mfa_and_passkeys.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/mfa",
@@ -789,6 +948,11 @@
           "required": false,
           "secret": false,
           "generate": false
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
         }
       },
       "integration": {
@@ -833,6 +997,11 @@
           "required": false,
           "secret": true,
           "generate": false
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
         }
       },
       "integration": {
@@ -863,7 +1032,13 @@
         "zod": "^3.24.2"
       },
       "notes": "Server-side dependencies (zod) are always installed through backend.dependencies.",
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/profile"
@@ -902,6 +1077,11 @@
           "required": false,
           "secret": false,
           "generate": false
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
         }
       },
       "integration": {
@@ -935,7 +1115,13 @@
         "migrations/002_sessions_and_tokens.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/account/sessions"
@@ -967,7 +1153,13 @@
         "migrations/002_sessions_and_tokens.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/account/sessions"
@@ -1000,7 +1192,13 @@
         "migrations/002_sessions_and_tokens.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/account/sessions"
@@ -1033,7 +1231,13 @@
         "migrations/006_rbac_and_permissions.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/admin/roles"
@@ -1068,7 +1272,13 @@
         "migrations/006_rbac_and_permissions.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/admin/permissions"
@@ -1106,7 +1316,13 @@
         "migrations/006_rbac_and_permissions.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/admin/users"
@@ -1143,7 +1359,13 @@
         "migrations/001_core_auth.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/admin/users"
@@ -1176,7 +1398,13 @@
         "migrations/001_core_auth.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/admin/users"
@@ -1211,7 +1439,13 @@
         "migrations/007_invitations_consents_audit.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/register",
@@ -1248,7 +1482,13 @@
         "migrations/001_core_auth.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/account/settings"
@@ -1281,7 +1521,13 @@
         "migrations/001_core_auth.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/account/settings"
@@ -1315,7 +1561,13 @@
         "migrations/007_invitations_consents_audit.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/admin/audit-logs"
@@ -1351,6 +1603,16 @@
           "required": false,
           "secret": false,
           "generate": false
+        },
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "EMAIL_PROVIDER": {
+          "required": false,
+          "secret": false,
+          "generate": false
         }
       },
       "integration": {
@@ -1375,7 +1637,13 @@
         "migrations/007_invitations_consents_audit.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/register"
@@ -1405,7 +1673,13 @@
         "migrations/007_invitations_consents_audit.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/register"
@@ -1435,7 +1709,13 @@
         "migrations/007_invitations_consents_audit.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/register"
@@ -1466,7 +1746,13 @@
         "migrations/008_multi_tenancy.sql"
       ],
       "npmDependencies": {},
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/account/settings"
@@ -1503,7 +1789,13 @@
         "zod": "^3.24.2"
       },
       "notes": "Server-side dependencies (zod) are always installed through backend.dependencies.",
-      "environment": {},
+      "environment": {
+        "CORS_ORIGINS": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        }
+      },
       "integration": {
         "routes": [
           "/admin/settings"
@@ -1592,7 +1884,11 @@
       "APP_URL": {
         "required": false,
         "secret": false,
-        "generate": false
+        "generate": false,
+        "detect": [
+          "APP_URL",
+          "CLIENT_URL"
+        ]
       },
       "GOOGLE_CLIENT_ID": {
         "required": false,
@@ -1638,6 +1934,28 @@
         "required": false,
         "secret": false,
         "generate": false
+      },
+      "CORS_ORIGINS": {
+        "required": false,
+        "secret": false,
+        "generate": false
+      },
+      "EMAIL_PROVIDER": {
+        "required": false,
+        "secret": false,
+        "generate": false
+      },
+      "AUTH_DEV_EMAIL_ACCESS": {
+        "required": false,
+        "secret": false,
+        "generate": false,
+        "default": "false"
+      },
+      "AUTH_DEV_EMAIL_TOKEN": {
+        "required": false,
+        "secret": true,
+        "generate": "random-hex",
+        "bytes": 32
       }
     }
   },

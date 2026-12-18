@@ -26,6 +26,17 @@ const {
 } = require('./environment');
 
 const {
+    resolveApplicationOriginConfig,
+    ensureApplicationOriginEnv
+} = require('./frontend-url');
+
+const {
+    resolveEmailSetup,
+    ensureEmailEnvironment,
+    promptEmailSetup
+} = require('./email-setup');
+
+const {
     isInteractiveTerminal
 } = require('./terminal');
 
@@ -406,7 +417,9 @@ async function applySingleModuleSetup(
         verbose = false,
         replaceInvalidSecrets = false,
         installAdmin = false,
-        adminDirectory = null
+        adminDirectory = null,
+        appUrl = null,
+        emailProvider = null
     } = {}
 ) {
 
@@ -535,15 +548,90 @@ async function applySingleModuleSetup(
             }
         }
 
+        const originConfig = resolveApplicationOriginConfig({
+            frontendDir: projectPaths.frontendDir,
+            backendDir: projectPaths.backendDir,
+            framework: updatedProject?.frontend?.framework ||
+                updatedProject?.framework ||
+                null,
+            projectConfig: updatedProject?.config,
+            appUrl
+        });
+
+        if (originConfig.status === 'ambiguous') {
+            console.warn('\nWarning: ' + originConfig.reason);
+        }
+
+        const originDefaults = {};
+
+        if (originConfig.status === 'resolved' && originConfig.appUrl) {
+            originDefaults.APP_URL = originConfig.appUrl;
+        }
+
         environment = prepareEnvironment(
             moduleData.manifest,
             envTarget,
             {
                 values: promptedValues,
                 replaceInvalidSecrets,
-                features: planned.features
+                features: planned.features,
+                resolvedDefaults: originDefaults
             }
         );
+
+        const originWrite = ensureApplicationOriginEnv({
+            frontendDir: projectPaths.frontendDir,
+            backendDir: projectPaths.backendDir,
+            framework: updatedProject?.frontend?.framework ||
+                updatedProject?.framework ||
+                null,
+            projectConfig: updatedProject?.config,
+            appUrl: appUrl || originConfig.appUrl || null,
+            apply: true
+        });
+
+        if (originWrite.changed) {
+            environment = {
+                ...environment,
+                applicationOrigin: originWrite
+            };
+        }
+
+        let emailChoice = { emailProvider, deferred: false };
+
+        if (!emailChoice.emailProvider) {
+            const plannedEmail = resolveEmailSetup({
+                features: planned.features,
+                manifest: moduleData.manifest,
+                backendDir: projectPaths.backendDir
+            });
+
+            if (plannedEmail.status === 'unconfigured') {
+                emailChoice = await promptEmailSetup(plannedEmail);
+            } else if (plannedEmail.status === 'blocked') {
+                console.warn('\nWarning: ' + plannedEmail.message);
+            } else if (plannedEmail.message) {
+                console.log('\n' + plannedEmail.message);
+            }
+        }
+
+        const emailWrite = ensureEmailEnvironment({
+            features: planned.features,
+            manifest: moduleData.manifest,
+            backendDir: projectPaths.backendDir,
+            emailProvider: emailChoice.emailProvider,
+            apply: true
+        });
+
+        if (emailWrite.changed || emailWrite.status === 'unconfigured' || emailWrite.status === 'blocked') {
+            environment = {
+                ...environment,
+                emailSetup: emailWrite
+            };
+            if (emailWrite.message) {
+                console.log('\n' + emailWrite.message);
+            }
+        }
 
         if (environment.deferredInvalidSecrets?.length) {
             console.warn(

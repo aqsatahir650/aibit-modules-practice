@@ -43,6 +43,136 @@ export class AuthService {
     this.config = config;
   }
 
+  
+  async _deliverRegistrationVerification(user, req) {
+    if (!this.config.features['email-verification'] || !user?.email) {
+      return {
+        verification: null,
+        emailDelivery: { status: 'skipped' },
+      };
+    }
+
+    if (!this.emailProvider?.isConfigured()) {
+      return {
+        verification: null,
+        emailDelivery: {
+          status: 'unconfigured',
+          retryable: false,
+          message:
+            'Email delivery is not configured. Set SMTP_HOST and SMTP_FROM_ADDRESS, or EMAIL_PROVIDER=test for local development.',
+        },
+      };
+    }
+
+    try {
+      const modePref = this.config.verification.emailMethod === 'link' ? 'link' : 'otp';
+      const verification = await this.verificationService.sendEmailVerification(user, modePref, req);
+      return {
+        verification,
+        emailDelivery: { status: 'sent', retryable: false },
+      };
+    } catch (err) {
+      return {
+        verification: null,
+        emailDelivery: {
+          status: 'failed',
+          retryable: true,
+          code: err.code || ERROR_CODES.PROVIDER_ERROR,
+          message: err.message || 'Failed to deliver verification email.',
+        },
+      };
+    }
+  }
+
+  async _recoverUnverifiedRegistration({
+    emailNormalized,
+    usernameNormalized,
+    phoneE164,
+    password,
+    req,
+  }) {
+    // Recovery is email-keyed only. Username/phone mismatches against the
+    // pending account (or collisions with a different account) must not
+    // mutate identity — they fall through to the normal duplicate path.
+    if (!emailNormalized || !password) {
+      return null;
+    }
+
+    const byEmail = await this.userRepo.findByIdentifier('email', emailNormalized);
+    if (!byEmail) {
+      return null;
+    }
+
+    if (
+      byEmail.account_status !== 'pending_verification' ||
+      byEmail.email_verified_at ||
+      byEmail.email_normalized !== emailNormalized
+    ) {
+      return null;
+    }
+
+    if (usernameNormalized) {
+      if (
+        byEmail.username_normalized &&
+        byEmail.username_normalized !== usernameNormalized
+      ) {
+        return null;
+      }
+      const byUsername = await this.userRepo.findByIdentifier(
+        'username',
+        usernameNormalized,
+      );
+      if (byUsername && byUsername.id !== byEmail.id) {
+        return null;
+      }
+    }
+
+    if (phoneE164) {
+      if (byEmail.phone_e164 && byEmail.phone_e164 !== phoneE164) {
+        return null;
+      }
+      const byPhone = await this.userRepo.findByIdentifier('phone', phoneE164);
+      if (byPhone && byPhone.id !== byEmail.id) {
+        return null;
+      }
+    }
+
+    // Proof of ownership: retry must present the same password already stored
+    // for the pending account. Never overwrite password, phone, roles, or identity.
+    if (!byEmail.password_hash) {
+      return null;
+    }
+    const ownsAccount = await verifyPassword(byEmail.password_hash, password);
+    if (!ownsAccount) {
+      return null;
+    }
+
+    const user = await this.userRepo.findById(byEmail.id);
+    const delivery = await this._deliverRegistrationVerification(user, req);
+
+    await this.auditRepo.logEvent({
+      userId: user.id,
+      eventType: 'auth.registration_recovered',
+      ipAddress: extractClientIp(req),
+      userAgent: req.headers?.['user-agent'] || null,
+      metadata: {
+        emailDelivery: delivery.emailDelivery?.status || null,
+        passwordChanged: false,
+        identityChanged: false,
+      },
+    });
+
+    return {
+      user: await this.formatPublicUser(user),
+      requiresEmailVerification: true,
+      requiresApproval: false,
+      verification: delivery.verification,
+      emailDelivery: delivery.emailDelivery,
+      recovered: true,
+      session: null,
+    };
+  }
+
   async _enforceCaptchaIfEnabled(captchaToken, req) {
     if (!this.config.features.captcha) return;
     const ok = await this.captchaProvider.verify(captchaToken, extractClientIp(req));
@@ -156,6 +286,17 @@ export class AuthService {
     const ipAddress = extractClientIp(req);
     const userAgent = req.headers?.['user-agent'] || null;
 
+    const recovered = await this._recoverUnverifiedRegistration({
+      emailNormalized,
+      usernameNormalized,
+      phoneE164,
+      password: data.password || null,
+      req,
+    });
+    if (recovered) {
+      return recovered;
+    }
+
     const userId = await withTransaction(this.pool, async (conn) => {
       const conflict = await this.userRepo.existsConflict({ emailNormalized, usernameNormalized, phoneE164 }, conn);
       if (conflict) {
@@ -238,12 +379,9 @@ export class AuthService {
     });
 
     const user = await this.userRepo.findById(userId);
-    let verification = null;
-
-    if (this.config.features['email-verification'] && emailNormalized && this.emailProvider?.isConfigured()) {
-      const modePref = this.config.verification.emailMethod === 'link' ? 'link' : 'otp';
-      verification = await this.verificationService.sendEmailVerification(user, modePref, req).catch(() => null);
-    }
+    const delivery = await this._deliverRegistrationVerification(user, req);
+    const verification = delivery.verification;
+    const emailDelivery = delivery.emailDelivery;
 
     if (initialStatus === 'active' && emailRaw && this.emailProvider?.isConfigured()) {
       const tpl = renderEmailTemplate(
@@ -251,7 +389,7 @@ export class AuthService {
         { recipientName: user.first_name || user.full_name || emailRaw },
         this.config.branding,
       );
-      await this.emailProvider.send({ to: emailRaw, ...tpl }).catch(() => {});
+      await this.emailProvider.send({ to: emailRaw, ...tpl, purpose: 'welcome' }).catch(() => {});
     }
 
     let session = null;
@@ -264,6 +402,8 @@ export class AuthService {
       requiresEmailVerification: initialStatus === 'pending_verification',
       requiresApproval: initialStatus === 'pending_approval',
       verification,
+      emailDelivery,
+      recovered: false,
       session,
     };
   }

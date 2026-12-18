@@ -58,6 +58,8 @@ export class PasswordService {
       subject: `${this.config.branding.name}: Password reset code`,
       text: tpl.text,
       html: tpl.html,
+      purpose: 'password_reset',
+      otp: challenge.secret,
     });
 
     await this.auditRepo.logEvent({

@@ -40,7 +40,7 @@ export class VerificationService {
         { recipientName, actionUrl },
         this.config.branding,
       );
-      await this.emailProvider.send({ to: user.email, ...tpl });
+      await this.emailProvider.send({ to: user.email, ...tpl, purpose: 'email_verification' });
     } else {
       const tpl = renderEmailTemplate(
         'email-verification-otp',
@@ -51,7 +51,7 @@ export class VerificationService {
         },
         this.config.branding,
       );
-      await this.emailProvider.send({ to: user.email, ...tpl });
+      await this.emailProvider.send({ to: user.email, ...tpl, purpose: 'email_verification', otp: challenge.secret });
     }
 
     return {

@@ -551,7 +551,8 @@ function prepareEnvironment(
         applySecrets = true,
         values = {},
         replaceInvalidSecrets = false,
-        features = null
+        features = null,
+        resolvedDefaults = {}
     } = {}
 ) {
 
@@ -620,6 +621,27 @@ function prepareEnvironment(
 
             generated.push(variable.name);
             continue;
+        }
+
+        if (
+            !Object.prototype.hasOwnProperty.call(
+                values,
+                variable.name
+            ) &&
+            Object.prototype.hasOwnProperty.call(
+                resolvedDefaults,
+                variable.name
+            ) &&
+            !variable.present
+        ) {
+            const detected = resolvedDefaults[variable.name];
+
+            if (typeof detected === 'string' && detected.length > 0) {
+                environmentLines.push(
+                    `${variable.name}=${detected}`
+                );
+                continue;
+            }
         }
 
         if (

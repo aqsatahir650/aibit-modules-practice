@@ -1,4 +1,3 @@
-import nodemailer from 'nodemailer';
 import { AuthError, ERROR_CODES } from '../../utils/errors.js';
 
 export class EmailProvider {
@@ -28,7 +27,7 @@ export class SmtpEmailProvider extends EmailProvider {
     return Boolean(this.host && this.fromAddress);
   }
 
-  _getTransporter() {
+  async _getTransporter() {
     if (!this.isConfigured()) {
       throw new AuthError(
         ERROR_CODES.PROVIDER_NOT_CONFIGURED,
@@ -37,6 +36,7 @@ export class SmtpEmailProvider extends EmailProvider {
       );
     }
     if (!this.transporter) {
+      const nodemailer = (await import('nodemailer')).default;
       this.transporter = nodemailer.createTransport({
         host: this.host,
         port: this.port,
@@ -48,7 +48,7 @@ export class SmtpEmailProvider extends EmailProvider {
   }
 
   async send({ to, subject, text, html }) {
-    const transporter = this._getTransporter();
+    const transporter = await this._getTransporter();
     const from = this.fromName ? `"${this.fromName}" <${this.fromAddress}>` : this.fromAddress;
     let lastErr;
     for (let attempt = 0; attempt <= this.maxRetries; attempt += 1) {
@@ -112,31 +112,62 @@ export class WebhookEmailProvider extends EmailProvider {
   }
 }
 
+function extractOtpCandidate(text = '') {
+  const match = String(text).match(/\b(\d{4,8})\b/);
+  return match ? match[1] : null;
+}
+
 export class TestEmailProvider extends EmailProvider {
-  constructor() {
+  constructor(options = {}) {
     super();
-    if (process.env.NODE_ENV === 'production') {
+    if ((options.nodeEnv || process.env.NODE_ENV) === 'production') {
       throw new Error('TestEmailProvider must never be enabled in production.');
     }
     this.outbox = [];
+    this.nodeEnv = options.nodeEnv || process.env.NODE_ENV || 'development';
   }
 
   isConfigured() {
-    return process.env.NODE_ENV !== 'production';
+    return this.nodeEnv !== 'production';
   }
 
   async send(message) {
-    if (process.env.NODE_ENV === 'production') {
+    if (this.nodeEnv === 'production' || process.env.NODE_ENV === 'production') {
       throw new Error('TestEmailProvider is forbidden in production.');
     }
-    this.outbox.push({ ...message, sentAt: new Date().toISOString() });
-    return { messageId: `test-${this.outbox.length}` };
+    const entry = {
+      id: `test-${this.outbox.length + 1}`,
+      to: message.to,
+      subject: message.subject || null,
+      text: message.text || null,
+      html: message.html || null,
+      purpose: message.purpose || null,
+      otp: message.otp || extractOtpCandidate(message.text || message.html || ''),
+      sentAt: new Date().toISOString(),
+    };
+    this.outbox.push(entry);
+    return { messageId: entry.id };
+  }
+
+  getOutbox({ to = null, limit = 20 } = {}) {
+    let items = [...this.outbox].reverse();
+    if (to) {
+      const needle = String(to).trim().toLowerCase();
+      items = items.filter((item) => String(item.to || '').toLowerCase() === needle);
+    }
+    return items.slice(0, Math.max(1, Number(limit) || 20));
+  }
+
+  clearOutbox() {
+    this.outbox.length = 0;
   }
 }
 
 export function createEmailProvider(options = {}) {
   const mode = options.provider || process.env.EMAIL_PROVIDER || 'smtp';
-  if (mode === 'test') return new TestEmailProvider();
+  if (mode === 'test') {
+    return new TestEmailProvider({ nodeEnv: options.nodeEnv || process.env.NODE_ENV });
+  }
   if (mode === 'webhook') return new WebhookEmailProvider(options);
   return new SmtpEmailProvider(options);
 }

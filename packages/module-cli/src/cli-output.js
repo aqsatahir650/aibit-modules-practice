@@ -141,6 +141,10 @@ function printEnvironmentOverview(
     const invalid =
         environmentPlan.invalidSecrets?.length || 0;
 
+    if (environmentPlan.emailSetup?.message) {
+        console.log(`  Email: ${environmentPlan.emailSetup.message}`);
+    }
+
     const secretLabel = secretLabelForModule(moduleName);
 
     const lines = [

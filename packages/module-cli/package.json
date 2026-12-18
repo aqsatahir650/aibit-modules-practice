@@ -1,6 +1,6 @@
 {
   "name": "@aqsatahir650/practice-module-cli",
-  "version": "2.2.2",
+  "version": "2.2.4",
   "description": "AiBit common interactive module installer",
   "type": "commonjs",
   "bin": {

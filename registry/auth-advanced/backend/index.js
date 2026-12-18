@@ -48,6 +48,7 @@ import { AccountController } from './controllers/AccountController.js';
 import { SessionController } from './controllers/SessionController.js';
 import { AdminController } from './controllers/AdminController.js';
 import { TenantController } from './controllers/TenantController.js';
+import { DevEmailController } from './controllers/DevEmailController.js';
 import { buildAuthRouter, buildCustomerRouter, buildAdminRouter } from './routes/authRoutes.js';
 
 function createRepositoryPlaceholder(pool) {
@@ -100,7 +101,7 @@ export function createAuthModule({
   const config = resolveAndValidateConfig(userConfig);
   const p = config.tablePrefix || '';
 
-  const emailProvider = customEmailProvider || createEmailProvider(config.email);
+  const emailProvider = customEmailProvider || createEmailProvider({ ...config.email, nodeEnv: config.nodeEnv });
   const captchaProvider = customCaptchaProvider || createCaptchaProvider(config.captcha);
   const storageProvider = customStorageProvider || createStorageProvider(config.storage, config.apiPrefix);
 
@@ -292,6 +293,7 @@ export function createAuthModule({
       config,
     }),
     tenantCtrl: new TenantController({ tenantService }),
+    devEmailCtrl: new DevEmailController({ emailProvider, config }),
   };
 
   const errorHandler = createErrorHandler(config);

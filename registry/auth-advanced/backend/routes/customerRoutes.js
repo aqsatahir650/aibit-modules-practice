@@ -2,6 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import { requireFeature } from '../middleware/featureGuard.js';
 import { requireOtpPurposeFeature } from '../middleware/otpPurposeGuard.js';
+import { isLocalDevelopmentEmailInspectionAllowed } from '../utils/devEmailAccess.js';
 
 /**
  * Customer-facing authentication Express router.
@@ -27,6 +28,7 @@ export function buildCustomerRouter({
     sessionCtrl,
     adminCtrl,
     tenantCtrl,
+    devEmailCtrl,
   } = controllers;
 
   const upload = multer({
@@ -40,6 +42,12 @@ export function buildCustomerRouter({
   // Public configuration & CSRF initialization
   router.get('/config', configCtrl.getPublicConfig);
   router.get('/csrf', authCtrl.initCsrf);
+
+  // Development email inspection requires explicit local authorization.
+  if (isLocalDevelopmentEmailInspectionAllowed(config) && devEmailCtrl) {
+    router.get('/dev/email-outbox', rateLimiters.general, devEmailCtrl.listOutbox);
+    router.get('/dev/email-otp', rateLimiters.general, devEmailCtrl.latestOtp);
+  }
 
   // Core authentication
   router.post('/register', rateLimiters.general, csrfRequired, feat('signup'), authCtrl.register);

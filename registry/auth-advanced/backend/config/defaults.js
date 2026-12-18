@@ -160,6 +160,10 @@ export function createDefaultConfig() {
       fromAddress: process.env.SMTP_FROM_ADDRESS || '',
       endpointUrl: process.env.EMAIL_WEBHOOK_URL || '',
       apiKey: process.env.EMAIL_WEBHOOK_API_KEY || '',
+      devAccess:
+        process.env.AUTH_DEV_EMAIL_ACCESS === 'true' ||
+        process.env.AUTH_DEV_EMAIL_ACCESS === '1',
+      devToken: process.env.AUTH_DEV_EMAIL_TOKEN || '',
     },
 
     multiTenancy: {

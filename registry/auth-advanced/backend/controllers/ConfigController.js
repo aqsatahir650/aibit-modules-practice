@@ -1,5 +1,6 @@
 import { resolveFieldConfiguration } from '../config/fields.js';
 import { FEATURE_DEFINITIONS } from '../config/features.js';
+import { isLocalDevelopmentEmailInspectionAllowed } from '../utils/devEmailAccess.js';
 
 export class ConfigController {
   constructor({ pool, emailProvider, oauthService, config }) {
@@ -71,6 +72,16 @@ export class ConfigController {
         },
         providers: {
           emailConfigured: Boolean(this.emailProvider?.isConfigured()),
+          emailProvider: this.config.email?.provider || 'smtp',
+          emailStatus: Boolean(this.emailProvider?.isConfigured())
+            ? (this.config.email?.provider === 'test' ? 'development-test' : 'configured')
+            : 'unconfigured',
+          developmentEmailOutbox: isLocalDevelopmentEmailInspectionAllowed(this.config)
+            ? `${this.config.apiPrefix}/dev/email-outbox`
+            : null,
+          developmentEmailOtp: isLocalDevelopmentEmailInspectionAllowed(this.config)
+            ? `${this.config.apiPrefix}/dev/email-otp`
+            : null,
           oauth: {
             google: this.oauthService.getProviderStatus('google'),
             github: this.oauthService.getProviderStatus('github'),

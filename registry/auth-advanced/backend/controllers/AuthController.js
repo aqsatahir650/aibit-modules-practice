@@ -30,6 +30,8 @@ export class AuthController {
           requiresEmailVerification: result.requiresEmailVerification,
           requiresApproval: result.requiresApproval,
           verification: result.verification,
+          emailDelivery: result.emailDelivery || null,
+          recovered: Boolean(result.recovered),
         },
       });
     } catch (err) {

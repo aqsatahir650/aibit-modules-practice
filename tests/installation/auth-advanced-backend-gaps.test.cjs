@@ -568,7 +568,7 @@ test('features.js and module.json agree on API routes and the module version', a
         fs.readFileSync(path.join(SOURCE, 'module.json'), 'utf8')
     );
 
-    assert.equal(manifest.version, '1.2.0');
+    assert.equal(manifest.version, '1.2.1');
 
     const api = id => FEATURE_DEFINITIONS[id].requiredRoutes.api;
 
@@ -605,7 +605,7 @@ test('features.js and module.json agree on API routes and the module version', a
         )
     );
 
-    assert.equal(built.version, '1.2.0');
+    assert.equal(built.version, '1.2.1');
 });
 
 /* ------------------------------------------------------------------ */
