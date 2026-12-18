@@ -125,6 +125,9 @@ function main() {
 
     fs.mkdirSync(RELEASES, { recursive: true });
 
+    console.log('\n> npm run release:validate-pin');
+    run('npm', ['run', 'release:validate-pin']);
+
     console.log('\n> npm run release:status');
     try {
         run('npm', ['run', 'release:status']);

@@ -572,6 +572,21 @@ function publicationOrder(rows) {
 
 function main() {
 
+    const {
+        validateCliRegistryPin
+    } = require('./validate-cli-registry-pin.cjs');
+
+    try {
+        const pin = validateCliRegistryPin();
+        console.log(
+            `\nCLI registry pin ${pin.pin} matches registry ${pin.registryPackage}`
+        );
+    } catch (error) {
+        console.error(`\n${error.message}`);
+        process.exitCode = 1;
+        return;
+    }
+
     const rows = PACKAGES.map(inspectPackage);
     const ordered = publicationOrder(rows);
 

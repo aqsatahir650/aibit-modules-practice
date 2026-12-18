@@ -256,11 +256,11 @@ test('non-interactive manage setup accepts explicit features without hanging', (
 
         assert.match(
             output,
-            /features:\s*login(?:\s|$)/
+            /auth@2\.3\.4 · 1 features enabled, 2 disabled/
         );
         assert.doesNotMatch(
             output,
-            /features:\s*login,\s*signup/
+            /auth@2\.3\.4 · 2 features enabled/
         );
         assert.doesNotMatch(
             output,
@@ -314,7 +314,7 @@ test('accept-feature-defaults uses registry defaults without prompting', () => {
 
         assert.match(
             output,
-            /features:\s*login,\s*signup/
+            /auth@2\.3\.4 · 2 features enabled, 1 disabled/
         );
         assert.doesNotMatch(
             output,

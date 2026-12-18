@@ -13,7 +13,7 @@ const {
 const REGISTRY_PACKAGE =
     '@aqsatahir650/practice-module-registry';
 
-const REGISTRY_VERSION = '2.5.0';
+const REGISTRY_VERSION = '2.5.2';
 
 function runNpm(args, directory) {
 
@@ -112,6 +112,10 @@ function readCachedRegistry(version) {
         return null;
     }
 
+    if (packageInfo.version !== registry.version) {
+        return null;
+    }
+
     return {
         directory,
         version: registry.version,
@@ -185,6 +189,12 @@ function retrieveRegistry({
         const cached = readCachedRegistry(version);
 
         if (cached) {
+            if (cached.version !== version) {
+                throw new Error(
+                    `Cached registry version ${cached.version} does not match required version ${version}`
+                );
+            }
+
             console.log(
                 `\nUsing cached module registry ${version}.`
             );

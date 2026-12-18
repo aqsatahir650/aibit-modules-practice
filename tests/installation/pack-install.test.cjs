@@ -113,7 +113,7 @@ test('packs required packages and installs auth from packed registry', () => {
         assert.ok(
             archives.some(name =>
                 name.includes(
-                    'practice-module-registry-2.4.0'
+                    'practice-module-registry-2.5.2'
                 )
             )
         );
@@ -121,7 +121,7 @@ test('packs required packages and installs auth from packed registry', () => {
         assert.ok(
             archives.some(name =>
                 name.includes(
-                    'practice-module-cli-2.1.0'
+                    'practice-module-cli-2.2.5'
                 )
             )
         );
@@ -130,14 +130,14 @@ test('packs required packages and installs auth from packed registry', () => {
             releases,
             archives.find(name =>
                 name.includes(
-                    'practice-module-registry-2.4.0'
+                    'practice-module-registry-2.5.2'
                 )
             )
         );
 
         const provider = retrieveRegistry({
             archive: registryArchive,
-            version: '2.4.0'
+            version: '2.5.2'
         });
 
         try {
@@ -146,7 +146,7 @@ test('packs required packages and installs auth from packed registry', () => {
                 provider.directory
             );
 
-            assert.equal(registry.version, '2.4.0');
+            assert.equal(registry.version, '2.5.2');
 
             const moduleData = loadModule(
                 registry,
