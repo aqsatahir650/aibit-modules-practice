@@ -219,6 +219,148 @@ function expectedExportNames(definition) {
         .filter(Boolean);
 }
 
+function isAdminExportName(name) {
+    return (
+        name === 'AuthAdminProvider' ||
+        name === 'AdminGuard' ||
+        name === 'useAuthAdmin' ||
+        name === 'useAdminTheme' ||
+        /^Admin[A-Z]/.test(name) ||
+        /^useAdmin[A-Z]/.test(name)
+    );
+}
+
+function classifyExportTarget(name, definition) {
+
+    if (isAdminExportName(name)) {
+        return 'admin';
+    }
+
+    const files = definition?.files || [];
+    const hasFrontendFiles = files.some(file =>
+        file.startsWith('frontend/')
+    );
+    const hasAdminFiles = files.some(file =>
+        file.startsWith('admin/')
+    );
+
+    // Pure admin features may still declare shared customer hooks
+    // (useRoles, PermissionGuard, …). Those live on the frontend barrel.
+    if (definition?.admin && !hasFrontendFiles && hasAdminFiles) {
+        return 'frontend';
+    }
+
+    if (definition?.admin && !hasFrontendFiles) {
+        return 'admin';
+    }
+
+    return 'frontend';
+}
+
+function resolveExportBarrelPath(
+    target,
+    roots,
+    moduleName,
+    moduleData
+) {
+
+    if (target === 'admin') {
+
+        const adminDestination =
+            moduleData.manifest?.admin?.destination ||
+            'src/modules/auth-admin';
+
+        return path.join(
+            roots.frontendRoot,
+            ...adminDestination.split('/'),
+            'index.js'
+        );
+    }
+
+    return path.join(
+        roots.frontendRoot,
+        'src',
+        'modules',
+        moduleName,
+        'index.js'
+    );
+}
+
+function inspectFeatureExports(
+    definition,
+    roots,
+    moduleName,
+    moduleData
+) {
+
+    const exportsNeeded = expectedExportNames(definition);
+
+    if (!exportsNeeded.length) {
+        return [];
+    }
+
+    const byTarget = {
+        frontend: [],
+        admin: []
+    };
+
+    for (const name of exportsNeeded) {
+        byTarget[classifyExportTarget(name, definition)]
+            .push(name);
+    }
+
+    const inconsistencies = [];
+
+    for (const [target, names] of Object.entries(byTarget)) {
+
+        if (!names.length) {
+            continue;
+        }
+
+        const indexFile = resolveExportBarrelPath(
+            target,
+            roots,
+            moduleName,
+            moduleData
+        );
+
+        const label = target === 'admin' ? 'Admin' : 'Frontend';
+
+        if (!fs.existsSync(indexFile)) {
+            inconsistencies.push({
+                type: 'missing-export',
+                featureId: definition.id,
+                target,
+                exports: names,
+                message:
+                    `Missing ${target} barrel exports for ` +
+                    names.join(', ')
+            });
+            continue;
+        }
+
+        const barrel = fs.readFileSync(indexFile, 'utf8');
+        const missingExports = names.filter(
+            name => !barrel.includes(name)
+        );
+
+        if (missingExports.length) {
+            inconsistencies.push({
+                type: 'missing-export',
+                featureId: definition.id,
+                target,
+                exports: missingExports,
+                file: indexFile,
+                message:
+                    `${label} barrel is missing exports: ` +
+                    missingExports.join(', ')
+            });
+        }
+    }
+
+    return inconsistencies;
+}
+
 function resolveConfigFlagEnabled(featureId, features) {
 
     if (featureId === 'signup') {
@@ -509,63 +651,17 @@ function inspectFeatureState(
     }
 
     if (metadataEnabled) {
-
-        const exportsNeeded = expectedExportNames(
-            definition
+        inconsistencies.push(
+            ...inspectFeatureExports(
+                { ...definition, id: featureId },
+                roots,
+                moduleName,
+                moduleData
+            ).map(item => ({
+                ...item,
+                featureId
+            }))
         );
-
-        if (exportsNeeded.length) {
-
-            const adminDestination =
-                moduleData.manifest?.admin?.destination ||
-                'src/modules/auth-admin';
-
-            const indexFile = definition.admin
-                ? path.join(
-                    roots.frontendRoot,
-                    ...adminDestination.split('/')
-                , 'index.js')
-                : path.join(
-                    roots.frontendRoot,
-                    'src',
-                    'modules',
-                    moduleName,
-                    'index.js'
-                );
-
-            if (!fs.existsSync(indexFile)) {
-                inconsistencies.push({
-                    type: 'missing-export',
-                    featureId,
-                    exports: exportsNeeded,
-                    message:
-                        `Missing ${definition.admin ? 'admin' : 'frontend'} ` +
-                        `barrel exports for ${exportsNeeded.join(', ')}`
-                });
-            } else {
-
-                const barrel = fs.readFileSync(
-                    indexFile,
-                    'utf8'
-                );
-
-                const missingExports = exportsNeeded.filter(
-                    name => !barrel.includes(name)
-                );
-
-                if (missingExports.length) {
-                    inconsistencies.push({
-                        type: 'missing-export',
-                        featureId,
-                        exports: missingExports,
-                        file: indexFile,
-                        message:
-                            `${definition.admin ? 'Admin' : 'Frontend'} barrel is missing exports: ` +
-                            missingExports.join(', ')
-                    });
-                }
-            }
-        }
     }
 
     if (metadataEnabled) {
@@ -739,6 +835,9 @@ module.exports = {
     readConfigBooleanFlag,
     extractBackendFeatureFlag,
     expectedExportNames,
+    classifyExportTarget,
+    isAdminExportName,
+    inspectFeatureExports,
     resolveConfigFlagEnabled,
     inspectFeatureState,
     inspectFeatureDependencies,

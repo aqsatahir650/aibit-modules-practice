@@ -408,70 +408,16 @@ function ensureAdvancedAuthRoutes(source, routes, features = null) {
 
 function wrapMainWithAdvancedProvider(source, providerImportPath) {
 
-    if (new RegExp(`<${PROVIDER_NAME}[\\s>]`).test(source)) {
-        return {
-            source,
-            changed: false,
-            complete: true
-        };
-    }
+    const {
+        wrapCreateRootWithProvider
+    } = require('./react-root');
 
-    let updated = source;
-    let changed = false;
-
-    const importStatement =
-        `import { ${PROVIDER_NAME} } from '${providerImportPath}';`;
-
-    if (!updated.includes(PROVIDER_NAME)) {
-        const inserted = insertAfterLastImport(
-            updated,
-            importStatement
-        );
-        updated = inserted.source;
-        changed = changed || inserted.changed;
-    }
-
-    // Prefer wrapping createRoot(...).render(...) argument.
-    const renderMatch = updated.match(
-        /\.render\s*\(\s*([\s\S]*?)\s*\)\s*;/
-    );
-
-    if (!renderMatch) {
-        return {
-            source: updated,
-            changed,
-            complete: false,
-            instructions: [
-                `Wrap the React root with <${PROVIDER_NAME}> manually.`
-            ]
-        };
-    }
-
-    const argument = renderMatch[1].trim();
-
-    if (new RegExp(`<${PROVIDER_NAME}[\\s>]`).test(argument)) {
-        return {
-            source: updated,
-            changed,
-            complete: true
-        };
-    }
-
-    const wrapped =
-        `<${PROVIDER_NAME}>\n` +
-        `      ${argument}\n` +
-        `    </${PROVIDER_NAME}>`;
-
-    updated = updated.replace(
-        renderMatch[0],
-        `.render(\n    ${wrapped}\n  );`
-    );
-
-    return {
-        source: updated,
-        changed: true,
-        complete: true
-    };
+    return wrapCreateRootWithProvider(source, {
+        providerName: PROVIDER_NAME,
+        providerImportPath,
+        openTag: PROVIDER_NAME,
+        closeTag: PROVIDER_NAME
+    });
 }
 
 function ensureAdvancedPathRouterInMain(source, routerImportPath) {
@@ -499,10 +445,20 @@ function ensureAdvancedPathRouterInMain(source, routerImportPath) {
     }
 
     if (/<AiBitAuthAdvancedPathRouter[\s>]/.test(updated)) {
+        const providerPresent = new RegExp(
+            '<' + PROVIDER_NAME + '[\\s>]'
+        ).test(updated);
+
         return {
             source: updated,
             changed,
-            complete: true
+            complete: providerPresent,
+            instructions: providerPresent
+                ? undefined
+                : [
+                    'AuthAdvancedProvider import is present but the ' +
+                    'provider element is missing around the path router.'
+                ]
         };
     }
 

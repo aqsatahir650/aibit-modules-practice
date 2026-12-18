@@ -812,7 +812,8 @@ async function applyBatchedSetup(
     for (const module of plan.modules) {
 
         printEnvironmentOverview(
-            module.environmentPlan
+            module.environmentPlan,
+            { moduleName: module.name }
         );
 
         if (options.verbose &&
@@ -1123,7 +1124,20 @@ async function applyBatchedSetup(
         }
 
         const integration = outcome.integration;
-        printIntegrationResult(integration);
+
+        if (options.verbose) {
+            printIntegrationResult(integration);
+        } else if (integration) {
+            console.log(
+                `\nIntegration for ${module.name}: ` +
+                `${integration.status || (integration.complete ? 'complete' : 'incomplete')}` +
+                (
+                    integration.changes?.length
+                        ? ` (${integration.changes.length} file(s))`
+                        : ''
+                )
+            );
+        }
 
         let integrationStatus = 'successful';
 

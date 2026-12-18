@@ -111,7 +111,22 @@ function printDependencyOverview({
     }
 }
 
-function printEnvironmentOverview(environmentPlan) {
+function secretLabelForModule(moduleName) {
+
+    if (
+        moduleName === 'auth-advanced' ||
+        String(moduleName || '').includes('advanced')
+    ) {
+        return 'Security secrets';
+    }
+
+    return 'Session secrets';
+}
+
+function printEnvironmentOverview(
+    environmentPlan,
+    { moduleName = null } = {}
+) {
 
     if (!environmentPlan) {
         return;
@@ -126,20 +141,44 @@ function printEnvironmentOverview(environmentPlan) {
     const invalid =
         environmentPlan.invalidSecrets?.length || 0;
 
+    const secretLabel = secretLabelForModule(moduleName);
+
     const lines = [
         missing
             ? `Required values missing: ${missing}`
             : 'Required values: Complete',
         secrets
-            ? `Session secrets: ${secrets} will be generated`
+            ? `${secretLabel}: ${secrets} will be generated`
             : (
                 invalid
-                    ? `Session secrets: ${invalid} invalid (approval required to replace)`
-                    : 'Session secrets: Present or not required'
+                    ? `${secretLabel}: ${invalid} invalid (approval required to replace)`
+                    : `${secretLabel}: Present or not required`
             )
     ];
 
-    printSection('Environment', lines);
+    printSection(
+        moduleName ? `Environment (${moduleName})` : 'Environment',
+        lines
+    );
+}
+
+function summarizeFeatures(features = {}) {
+
+    const enabled = Object.entries(features)
+        .filter(([, on]) => on)
+        .map(([id]) => id);
+
+    const disabled = Object.entries(features)
+        .filter(([, on]) => on === false)
+        .map(([id]) => id);
+
+    return {
+        enabled,
+        disabled,
+        enabledCount: enabled.length,
+        disabledCount: disabled.length,
+        total: Object.keys(features).length
+    };
 }
 
 function printCompactModulePlan(modules = [], { verbose = false } = {}) {
@@ -148,19 +187,24 @@ function printCompactModulePlan(modules = [], { verbose = false } = {}) {
         'Selected modules',
         modules.map(module => {
 
-            const enabled = Object.entries(
+            const summary = summarizeFeatures(
                 module.features || {}
-            )
-                .filter(([, on]) => on)
-                .map(([id]) => id)
-                .join(', ') || 'defaults';
+            );
 
-            return `${module.name}@${module.version}` +
-                (
-                    module.alreadyInstalled
-                        ? ' (already installed)'
-                        : ` · features: ${enabled}`
+            const featureText = module.alreadyInstalled
+                ? 'already installed'
+                : (
+                    summary.total
+                        ? `${summary.enabledCount} features enabled` +
+                          (
+                              summary.disabledCount
+                                  ? `, ${summary.disabledCount} disabled`
+                                  : ''
+                          )
+                        : 'defaults'
                 );
+
+            return `${module.name}@${module.version} · ${featureText}`;
         })
     );
 
@@ -252,5 +296,7 @@ module.exports = {
     printCompactModulePlan,
     printCompactDependencyPlan,
     printInstallationStatus,
-    formatNpxCommand
+    formatNpxCommand,
+    summarizeFeatures,
+    secretLabelForModule
 };

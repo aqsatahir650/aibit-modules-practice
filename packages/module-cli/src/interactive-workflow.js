@@ -124,14 +124,12 @@ async function promptOptionalFeatures(
         }
 
         const chosen = await checkbox({
-            message: `Optional features for ${name}:`,
+            message:
+                `Optional features for ${name} ` +
+                '(names only; use --verbose after planning for details):',
             pageSize: 12,
             choices: optional.map(feature => ({
-                name:
-                    `${feature.label}` +
-                    (feature.description
-                        ? ` — ${feature.description}`
-                        : ''),
+                name: feature.label || feature.id,
                 value: feature.id,
                 checked: Boolean(
                     feature.defaultEnabled
@@ -279,8 +277,7 @@ async function runInteractiveSelection(
 
     const {
         printCompactModulePlan,
-        printCompactDependencyPlan,
-        printEnvironmentOverview
+        printCompactDependencyPlan
     } = require('./cli-output');
 
     printCompactModulePlan(plan.modules);
@@ -301,45 +298,8 @@ async function runInteractiveSelection(
         );
     }
 
-    for (const module of plan.modules) {
-
-        printEnvironmentOverview(
-            module.environmentPlan
-        );
-
-        if (module.environmentPlan?.missingRequired?.length) {
-
-            console.log(
-                `\nMissing required environment for ${module.name}:`
-            );
-
-            for (const item of
-                module.environmentPlan.missingRequired
-            ) {
-                console.log(`  - ${item.name}`);
-            }
-        }
-
-        if (module.migrationsPending) {
-            const {
-                formatNpxCommand
-            } = require('./cli-output');
-            const {
-                version: cliVersion
-            } = require('../package.json');
-
-            console.log(
-                `\nDatabase migrations for ${module.name} remain pending until:`
-            );
-            console.log(
-                '  ' +
-                formatNpxCommand(
-                    cliVersion,
-                    ['migrate', module.name, '--apply']
-                )
-            );
-        }
-    }
+    // Environment, integration, and migration details are printed once
+    // during applyBatchedSetup to avoid repeated previews.
 
     let dependencyProbe = null;
 
