@@ -48,12 +48,34 @@ function buildAuthPathRouterSource(signupEnabled) {
         : '  // Registration route omitted (signup feature disabled)\n\n';
 
     return (
+        "import { useEffect, useState } from 'react';\n" +
         registerImport +
         '\n' +
+        'function readBrowserLocation() {\n' +
+        "  if (typeof window === 'undefined') {\n" +
+        "    return { pathname: '/', search: '', hash: '' };\n" +
+        '  }\n' +
+        '  return {\n' +
+        '    pathname: window.location.pathname,\n' +
+        '    search: window.location.search,\n' +
+        '    hash: window.location.hash\n' +
+        '  };\n' +
+        '}\n\n' +
+        'function useBrowserLocation() {\n' +
+        '  const [location, setLocation] = useState(readBrowserLocation);\n\n' +
+        '  useEffect(() => {\n' +
+        '    const sync = () => setLocation(readBrowserLocation());\n' +
+        "    window.addEventListener('popstate', sync);\n" +
+        "    window.addEventListener('hashchange', sync);\n" +
+        '    return () => {\n' +
+        "      window.removeEventListener('popstate', sync);\n" +
+        "      window.removeEventListener('hashchange', sync);\n" +
+        '    };\n' +
+        '  }, []);\n\n' +
+        '  return location;\n' +
+        '}\n\n' +
         'export function AiBitAuthPathRouter({ children }) {\n' +
-        "  const pathname = typeof window !== 'undefined'\n" +
-        "    ? window.location.pathname\n" +
-        "    : '/';\n" +
+        '  const { pathname } = useBrowserLocation();\n' +
         '  const config = resolveAuthConfig();\n\n' +
         "  if (pathname === (config.loginPath || '/login')) {\n" +
         '    return <Login />;\n' +

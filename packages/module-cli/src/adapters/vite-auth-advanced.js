@@ -208,6 +208,8 @@ function buildAdvancedPathRouterSource({
 
     const lines = [];
 
+    lines.push("import { useEffect, useState } from 'react';");
+
     if (customerNames.length) {
         lines.push(
             `import { ${customerNames.join(', ')} } from '${moduleImport}';`
@@ -227,12 +229,38 @@ function buildAdvancedPathRouterSource({
     }
 
     lines.push('');
+    lines.push('');
+    lines.push('function readBrowserLocation() {');
+    lines.push("  if (typeof window === 'undefined') {");
+    lines.push("    return { pathname: '/', search: '', hash: '' };");
+    lines.push('  }');
+    lines.push('  return {');
+    lines.push('    pathname: window.location.pathname,');
+    lines.push('    search: window.location.search,');
+    lines.push('    hash: window.location.hash');
+    lines.push('  };');
+    lines.push('}');
+    lines.push('');
+    lines.push('function useBrowserLocation() {');
+    lines.push('  const [location, setLocation] = useState(readBrowserLocation);');
+    lines.push('');
+    lines.push('  useEffect(() => {');
+    lines.push('    const sync = () => setLocation(readBrowserLocation());');
+    lines.push("    window.addEventListener('popstate', sync);");
+    lines.push("    window.addEventListener('hashchange', sync);");
+    lines.push('    return () => {');
+    lines.push("      window.removeEventListener('popstate', sync);");
+    lines.push("      window.removeEventListener('hashchange', sync);");
+    lines.push('    };');
+    lines.push('  }, []);');
+    lines.push('');
+    lines.push('  return location;');
+    lines.push('}');
+    lines.push('');
     lines.push(
         'export function AiBitAuthAdvancedPathRouter({ children }) {'
     );
-    lines.push(
-        "  const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';"
-    );
+    lines.push('  const { pathname } = useBrowserLocation();');
     lines.push('');
 
     for (const page of routes.filter(route => !route.admin)) {
