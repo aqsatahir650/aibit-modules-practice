@@ -14,6 +14,10 @@ const {
     applyNextAuthAdvancedIntegration
 } = require('./adapters/nextjs-auth-advanced');
 
+const {
+    applyViteAuthAdvancedIntegration
+} = require('./adapters/vite-auth-advanced');
+
 const expressAuth = require('./adapters/express-auth');
 
 const expressAuthAdvanced = require('./adapters/express-auth-advanced');
@@ -54,13 +58,14 @@ const INTEGRATION_MANIFEST = {
         },
         'auth-advanced': {
             frontend: {
-                // Vite is intentionally unsupported for auth-advanced.
                 adapters: [
+                    'vite-react',
                     'nextjs-app'
                 ],
                 markers: {
                     moduleImport: 'modules/auth-advanced',
-                    provider: 'AuthAdvancedProvider'
+                    provider: 'AuthAdvancedProvider',
+                    pathRouter: 'AiBitAuthAdvancedPathRouter'
                 }
             },
             backend: {
@@ -1242,11 +1247,12 @@ function planApplicationIntegration(
     if (
         moduleName === 'auth-advanced' &&
         framework &&
-        framework !== 'nextjs'
+        framework !== 'nextjs' &&
+        framework !== 'vite-react'
     ) {
         blockers.push(
             `auth-advanced does not support ${framework} frontends. ` +
-            'Supported: Next.js (App Router).'
+            'Supported: Vite React and Next.js (App Router).'
         );
     }
 
@@ -1673,8 +1679,6 @@ function applyAuthAdvancedIntegration(
         project.backendDir ||
         project.backend?.directory;
 
-    const router = resolveNextRouter(project, plan.frontend);
-
     const routePrefix =
         INTEGRATION_MANIFEST.modules['auth-advanced']
             .backend.routePrefix;
@@ -1742,18 +1746,64 @@ function applyAuthAdvancedIntegration(
         };
     }
 
-    const frontendResult = applyNextAuthAdvancedIntegration(
-        frontendDir,
-        {
-            language: plan.frontend.language,
-            router,
-            features: resolvedFeatures,
-            installAdmin: adminInstalled,
-            backendPort: portInfo.port,
-            routePrefix
-        },
-        { apply }
-    );
+    let frontendResult;
+    let adapterName;
+
+    if (plan.framework === 'vite-react') {
+
+        const appSource = plan.frontend.appFile
+            ? readTextFile(plan.frontend.appFile)
+            : '';
+
+        const mainSource = plan.frontend.mainFile
+            ? readTextFile(plan.frontend.mainFile)
+            : '';
+
+        const usesRouter =
+            usesReactRouter(appSource) ||
+            usesReactRouter(mainSource);
+
+        frontendResult = applyViteAuthAdvancedIntegration(
+            frontendDir,
+            {
+                language: plan.frontend.language,
+                features: resolvedFeatures,
+                installAdmin: adminInstalled,
+                backendPort: portInfo.port,
+                routePrefix,
+                mainFile: plan.frontend.mainFile,
+                appFile: plan.frontend.appFile,
+                viteFile: plan.frontend.viteFile,
+                usesRouter,
+                ensureViteProxy
+            },
+            { apply }
+        );
+
+        adapterName = 'vite-react';
+
+    } else {
+
+        const router = resolveNextRouter(
+            project,
+            plan.frontend
+        );
+
+        frontendResult = applyNextAuthAdvancedIntegration(
+            frontendDir,
+            {
+                language: plan.frontend.language,
+                router,
+                features: resolvedFeatures,
+                installAdmin: adminInstalled,
+                backendPort: portInfo.port,
+                routePrefix
+            },
+            { apply }
+        );
+
+        adapterName = 'nextjs-app';
+    }
 
     if (
         frontendResult.blockers?.length ||
@@ -1820,7 +1870,7 @@ function applyAuthAdvancedIntegration(
         installAdmin: adminInstalled,
         backendPort: portInfo,
         blockers: [],
-        adapter: 'nextjs-app'
+        adapter: adapterName
     };
 }
 

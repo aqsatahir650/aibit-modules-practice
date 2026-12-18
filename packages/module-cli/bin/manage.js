@@ -66,6 +66,11 @@ const {
     detectProject
 } = require('../src/compatibility');
 
+const {
+    collectEarlyIncompatibilityBlockers,
+    findInstalledModules
+} = require('../src/module-conflicts');
+
 function printHelp() {
 
     console.log(`
@@ -433,10 +438,32 @@ function parseArguments(args) {
 async function resolveSetupFeatureSelections(
     registry,
     moduleNames,
+    project,
     options
 ) {
 
     const allowPreview = Boolean(options.preview);
+
+    const manifests = moduleNames.map(name =>
+        loadModule(registry, name, { allowPreview }).manifest
+    );
+
+    const earlyConflicts = collectEarlyIncompatibilityBlockers(
+        manifests,
+        project,
+        {
+            installed: findInstalledModules(project),
+            registry
+        }
+    );
+
+    if (earlyConflicts.blockers.length) {
+        console.error('\nIncompatible modules:');
+        console.table(earlyConflicts.blockers);
+        throw new Error(
+            'Resolve module conflicts before selecting features'
+        );
+    }
 
     if (options.featuresExplicit) {
 
@@ -1725,6 +1752,7 @@ async function main() {
                 await resolveSetupFeatureSelections(
                     registry,
                     moduleNames,
+                    project,
                     options
                 );
 

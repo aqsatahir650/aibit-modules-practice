@@ -20,8 +20,8 @@ const {
  *   target is installed.
  * - Adds an API rewrite from the backend auth prefix to the backend.
  *
- * Only the App Router is supported. The Pages Router and Vite are
- * reported as blockers rather than silently mis-integrated.
+ * Only the App Router is supported for Next.js. The Pages Router is
+ * reported as a blocker. Vite React projects use vite-auth-advanced.
  *
  * PAGE FEATURE REQUIREMENTS mirror the module manifest's file/route
  * ownership. The auth-advanced install test verifies that every

@@ -18,6 +18,10 @@ const {
 } = require('./compatibility');
 
 const {
+    collectEarlyIncompatibilityBlockers
+} = require('./module-conflicts');
+
+const {
     isInteractiveTerminal
 } = require('./terminal');
 
@@ -232,6 +236,29 @@ async function runInteractiveSelection(
             value.length > 0 ||
             'Select at least one module'
     });
+
+    const selectedManifests = selected.map(name =>
+        loadModule(registry, name, {
+            allowPreview: includePreview
+        }).manifest
+    );
+
+    const earlyConflicts = collectEarlyIncompatibilityBlockers(
+        selectedManifests,
+        project,
+        {
+            installed,
+            registry
+        }
+    );
+
+    if (earlyConflicts.blockers.length) {
+        console.error('\nIncompatible modules:');
+        console.table(earlyConflicts.blockers);
+        throw new Error(
+            'Resolve module conflicts before selecting features'
+        );
+    }
 
     const featureSelections = await promptOptionalFeatures(
         registry,

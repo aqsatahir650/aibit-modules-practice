@@ -557,6 +557,57 @@ function collectModuleConflictBlockers(
     };
 }
 
+/**
+ * Early incompatibility check used before optional-feature prompts.
+ * Only module-vs-module conflicts (selected batch + already installed);
+ * route/feature conflicts still run during full planning.
+ */
+function collectEarlyIncompatibilityBlockers(
+    manifests,
+    project,
+    {
+        installed = null,
+        registry = null
+    } = {}
+) {
+
+    const list = Array.isArray(manifests) ? manifests : [];
+    const installedModules =
+        installed || findInstalledModules(project);
+
+    const blockers = [
+        ...checkSelectedModulesCompatibility(list).blockers
+    ];
+
+    for (const manifest of list) {
+
+        const againstInstalled =
+            checkModuleCompatibilityConflicts(
+                manifest,
+                project,
+                {
+                    installed: installedModules,
+                    registry
+                }
+            ).blockers;
+
+        for (const blocker of againstInstalled) {
+
+            const duplicate = blockers.some(item =>
+                item.type === blocker.type &&
+                item.module === blocker.module &&
+                item.conflictsWith === blocker.conflictsWith
+            );
+
+            if (!duplicate) {
+                blockers.push(blocker);
+            }
+        }
+    }
+
+    return { blockers };
+}
+
 module.exports = {
     BUILTIN_INCOMPATIBLE_MODULES,
     findInstalledModules,
@@ -564,6 +615,7 @@ module.exports = {
     checkSelectedModulesCompatibility,
     checkRouteConflicts,
     collectModuleConflictBlockers,
+    collectEarlyIncompatibilityBlockers,
     selectedUiRoutes,
     incompatibleModulesFor
 };

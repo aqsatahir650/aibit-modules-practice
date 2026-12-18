@@ -181,6 +181,20 @@ function createProject({
             '  return <div>Home</div>;\n' +
             '}\n'
         );
+
+        write(
+            path.join(client, 'vite.config.js'),
+            "import { defineConfig } from 'vite';\n" +
+            "import react from '@vitejs/plugin-react';\n\n" +
+            'export default defineConfig({\n' +
+            '  plugins: [react()],\n' +
+            '});\n'
+        );
+
+        write(
+            path.join(client, 'node_modules', 'vite', 'package.json'),
+            JSON.stringify({ name: 'vite', version: '6.0.0' })
+        );
     }
 
     const stubs = [
@@ -1112,7 +1126,7 @@ test('dry-run does not write any files', async () => {
     }
 });
 
-test('Vite and Pages Router frontends are reported as unsupported', () => {
+test('Vite React frontends are supported for auth-advanced', () => {
 
     const vite = createProject({ framework: 'vite' });
 
@@ -1123,14 +1137,306 @@ test('Vite and Pages Router frontends are reported as unsupported', () => {
             detectProjectPaths(vite.root)
         );
 
+        assert.equal(plan.supported, true, JSON.stringify(plan.blockers));
+        assert.equal(plan.framework, 'vite-react');
+
+        const applied = applyApplicationIntegration(
+            'auth-advanced',
+            detectProjectPaths(vite.root),
+            {
+                apply: true,
+                features: {
+                    login: true,
+                    'email-login': true,
+                    signup: true
+                },
+                installAdmin: false
+            }
+        );
+
+        assert.equal(applied.adapter, 'vite-react');
+        assert.equal(applied.complete, true, JSON.stringify(applied));
+        assert.ok(
+            fs.existsSync(
+                path.join(
+                    vite.frontendDir,
+                    'src',
+                    'aibit',
+                    'AuthAdvancedProvider.jsx'
+                )
+            )
+        );
+        assert.ok(
+            fs.existsSync(
+                path.join(
+                    vite.frontendDir,
+                    'src',
+                    'aibit',
+                    'AiBitAuthAdvancedPathRouter.jsx'
+                )
+            )
+        );
+
+        const viteConfig = fs.readFileSync(
+            path.join(vite.frontendDir, 'vite.config.js'),
+            'utf8'
+        );
+        assert.match(viteConfig, /\/api\/v1\/auth/);
+
+        const main = fs.readFileSync(
+            path.join(vite.frontendDir, 'src', 'main.jsx'),
+            'utf8'
+        );
+        assert.match(main, /AuthAdvancedProvider/);
+        assert.match(main, /AiBitAuthAdvancedPathRouter/);
+
+        const provider = fs.readFileSync(
+            path.join(
+                vite.frontendDir,
+                'src',
+                'aibit',
+                'AuthAdvancedProvider.jsx'
+            ),
+            'utf8'
+        );
+        assert.match(provider, /createBrowserNavigationAdapter/);
+        assert.match(provider, /VITE_AUTH_API_URL/);
+
+    } finally {
+        vite.cleanup();
+    }
+});
+
+test('Vite React Router apps receive injected auth routes', () => {
+
+    const vite = createProject({ framework: 'vite' });
+
+    try {
+
+        write(
+            path.join(vite.frontendDir, 'src', 'App.jsx'),
+            "import { BrowserRouter, Routes, Route } from 'react-router-dom';\n" +
+            'export default function App() {\n' +
+            '  return (\n' +
+            '    <BrowserRouter>\n' +
+            '      <Routes>\n' +
+            '        <Route path="/" element={<div>Home</div>} />\n' +
+            '      </Routes>\n' +
+            '    </BrowserRouter>\n' +
+            '  );\n' +
+            '}\n'
+        );
+
+        const applied = applyApplicationIntegration(
+            'auth-advanced',
+            detectProjectPaths(vite.root),
+            {
+                apply: true,
+                features: {
+                    login: true,
+                    'email-login': true,
+                    signup: true
+                },
+                installAdmin: false
+            }
+        );
+
+        assert.equal(applied.complete, true, JSON.stringify(applied));
+
+        const app = fs.readFileSync(
+            path.join(vite.frontendDir, 'src', 'App.jsx'),
+            'utf8'
+        );
+        assert.match(app, /path=["']\/login["']/);
+        assert.match(app, /LoginForm/);
+        assert.doesNotMatch(app, /AiBitAuthAdvancedPathRouter/);
+
+        const main = fs.readFileSync(
+            path.join(vite.frontendDir, 'src', 'main.jsx'),
+            'utf8'
+        );
+        assert.match(main, /AuthAdvancedProvider/);
+        assert.doesNotMatch(main, /AiBitAuthAdvancedPathRouter/);
+
+    } finally {
+        vite.cleanup();
+    }
+});
+
+test('full Vite setup installs sources, provider, proxy and backend mount', async () => {
+
+    const project = createProject({ framework: 'vite' });
+
+    try {
+
+        const features = onlyFeatures([
+            'email-login',
+            'signup',
+            'admin-user-management'
+        ]);
+
+        const result = await install(project, features, {
+            installAdmin: true
+        });
+
+        assertInstalled(result);
+
+        assert.ok(
+            fs.existsSync(
+                path.join(
+                    project.backendDir,
+                    'modules',
+                    'auth-advanced',
+                    'index.js'
+                )
+            )
+        );
+        assert.ok(fs.existsSync(frontendModule(project)));
+        assert.ok(fs.existsSync(adminModule(project)));
+
+        const provider = read(
+            path.join(
+                project.frontendDir,
+                'src',
+                'aibit',
+                'AuthAdvancedProvider.jsx'
+            )
+        );
+        assert.match(provider, /createBrowserNavigationAdapter/);
+        assert.match(provider, /VITE_AUTH_API_URL/);
+
+        const router = read(
+            path.join(
+                project.frontendDir,
+                'src',
+                'aibit',
+                'AiBitAuthAdvancedPathRouter.jsx'
+            )
+        );
+        assert.match(router, /\/login/);
+        assert.match(router, /\/register/);
+        assert.match(router, /\/admin\/users/);
+        assert.match(router, /AdminUserManagement/);
+
+        const viteConfig = read(
+            path.join(project.frontendDir, 'vite.config.js')
+        );
+        assert.match(viteConfig, /\/api\/v1\/auth/);
+
+        const entry = serverEntry(project);
+        assert.match(entry, /createAuthModule/);
+        assert.match(entry, /'email-login': true/);
+        assert.match(entry, /'signup': true/);
+        assert.match(entry, /adminRouter/);
+
+    } finally {
+        project.cleanup();
+    }
+});
+
+test('incompatible modules are detected before feature planning', () => {
+
+    const {
+        collectEarlyIncompatibilityBlockers
+    } = require('../../packages/module-cli/src/module-conflicts');
+
+    const blockers = collectEarlyIncompatibilityBlockers(
+        [basic.manifest, advanced.manifest],
+        { frontendDir: null, backendDir: null },
+        { installed: [] }
+    ).blockers;
+
+    assert.ok(
+        blockers.some(item =>
+            item.type === 'incompatible-module' &&
+            (
+                (item.module === 'auth' &&
+                    item.conflictsWith === 'auth-advanced') ||
+                (item.module === 'auth-advanced' &&
+                    item.conflictsWith === 'auth')
+            )
+        ),
+        JSON.stringify(blockers)
+    );
+});
+
+test('Next.js Pages Router remains unsupported for auth-advanced', () => {
+
+    const root = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'aibit-auth-advanced-pages-')
+    );
+    const client = path.join(root, 'client');
+    const server = path.join(root, 'server');
+
+    try {
+
+        write(
+            path.join(client, 'package.json'),
+            JSON.stringify({
+                name: 'client',
+                private: true,
+                dependencies: {
+                    next: '15.0.0',
+                    react: '19.0.0',
+                    'react-dom': '19.0.0'
+                }
+            }, null, 2)
+        );
+
+        write(
+            path.join(client, 'pages', 'index.jsx'),
+            'export default function Home() {\n' +
+            '  return <main>Home</main>;\n' +
+            '}\n'
+        );
+
+        for (const [dir, name, version] of [
+            [client, 'react', '19.0.0'],
+            [client, 'react-dom', '19.0.0'],
+            [client, 'next', '15.0.0'],
+            [server, 'express', '5.0.0'],
+            [server, 'mysql2', '3.14.0']
+        ]) {
+            write(
+                path.join(dir, 'node_modules', name, 'package.json'),
+                JSON.stringify({ name, version })
+            );
+        }
+
+        write(
+            path.join(server, 'package.json'),
+            JSON.stringify({
+                name: 'server',
+                private: true,
+                dependencies: {
+                    express: '^5.0.0',
+                    mysql2: '^3.14.0'
+                }
+            }, null, 2)
+        );
+
+        write(
+            path.join(server, 'src', 'index.js'),
+            "const express = require('express');\n" +
+            'const app = express();\n' +
+            'app.listen(4000);\n'
+        );
+
+        const plan = planApplicationIntegration(
+            'auth-advanced',
+            detectProjectPaths(root)
+        );
+
         assert.equal(plan.supported, false);
         assert.ok(
-            plan.blockers.some(item => /does not support/.test(item)),
+            plan.blockers.some(item =>
+                /App Router|Pages Router|does not support/i.test(item)
+            ),
             JSON.stringify(plan.blockers)
         );
 
     } finally {
-        vite.cleanup();
+        fs.rmSync(root, { recursive: true, force: true });
     }
 });
 

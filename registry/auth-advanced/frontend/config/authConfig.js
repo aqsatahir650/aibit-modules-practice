@@ -54,11 +54,36 @@ export const DEFAULT_LABELS = {
   },
 };
 
+function resolveDefaultApiBaseUrl() {
+  if (
+    typeof import.meta !== 'undefined' &&
+    import.meta.env &&
+    import.meta.env.VITE_AUTH_API_URL
+  ) {
+    return import.meta.env.VITE_AUTH_API_URL;
+  }
+
+  if (
+    typeof process !== 'undefined' &&
+    process.env?.NEXT_PUBLIC_AUTH_API_URL
+  ) {
+    return process.env.NEXT_PUBLIC_AUTH_API_URL;
+  }
+
+  if (
+    typeof process !== 'undefined' &&
+    process.env?.VITE_AUTH_API_URL
+  ) {
+    return process.env.VITE_AUTH_API_URL;
+  }
+
+  return '/api/v1/auth';
+}
+
 export function createClientAuthConfig(overrides = {}) {
   const apiBaseUrl =
     overrides.apiBaseUrl ||
-    (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_AUTH_API_URL) ||
-    '/api/v1/auth';
+    resolveDefaultApiBaseUrl();
 
   return {
     apiBaseUrl: String(apiBaseUrl).replace(/\/+$/, ''),

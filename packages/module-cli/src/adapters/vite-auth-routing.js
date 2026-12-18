@@ -482,6 +482,7 @@ function applyViteAuthPathRouting(
 }
 
 module.exports = {
+    insertAfterLastImport,
     buildAuthPathRouterSource,
     ensurePathRouterInMain,
     removeUnusedAuthComponentImports,

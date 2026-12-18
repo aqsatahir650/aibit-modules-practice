@@ -18,11 +18,11 @@ const RELEASES = path.join(ROOT, 'releases');
 
 const CLI_TGZ = path.join(
     RELEASES,
-    'aqsatahir650-practice-module-cli-2.1.0.tgz'
+    'aqsatahir650-practice-module-cli-2.2.0.tgz'
 );
 const REGISTRY_TGZ = path.join(
     RELEASES,
-    'aqsatahir650-practice-module-registry-2.4.0.tgz'
+    'aqsatahir650-practice-module-registry-2.5.0.tgz'
 );
 
 const ADVANCED_FEATURES = Object.keys(
