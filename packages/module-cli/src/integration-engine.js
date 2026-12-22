@@ -1019,6 +1019,38 @@ function ensureAuthRoutes(
         if (/path\s*=\s*['"]\/login['"]/.test(updated)) {
 
             if (
+                !signupEnabled &&
+                /path\s*=\s*['"]\/register['"]/.test(updated)
+            ) {
+
+                const generatedRegister =
+                    /<Route\s+path=["']\/register["']\s+element=\{\s*<Register\s*\/>\s*\}\s*\/>/;
+
+                if (generatedRegister.test(updated)) {
+
+                    updated = updated.replace(
+                        /\n?[ \t]*<Route\s+path=["']\/register["']\s+element=\{\s*<Register\s*\/>\s*\}\s*\/>/,
+                        ''
+                    );
+
+                    const cleaned = viteAuthRouting
+                        .removeUnusedAuthComponentImports(updated);
+
+                    return {
+                        source: cleaned.source,
+                        changed: true,
+                        complete: true
+                    };
+                }
+
+                return {
+                    source: updated,
+                    changed,
+                    complete: true
+                };
+            }
+
+            if (
                 signupEnabled &&
                 !/path\s*=\s*['"]\/register['"]/.test(updated)
             ) {

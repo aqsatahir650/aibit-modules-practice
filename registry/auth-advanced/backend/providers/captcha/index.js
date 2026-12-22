@@ -1,4 +1,8 @@
 import { AuthError, ERROR_CODES } from '../../utils/errors.js';
+import {
+  TEST_CAPTCHA_TOKEN,
+  isLocalCaptchaTestAllowed,
+} from '../../utils/captcha.js';
 
 export class CaptchaProvider {
   async verify(_token, _remoteIp) {
@@ -57,24 +61,25 @@ export class RecaptchaProvider extends CaptchaProvider {
 }
 
 export class TestCaptchaProvider extends CaptchaProvider {
-  constructor() {
+  constructor(nodeEnv = process.env.NODE_ENV) {
     super();
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error('TestCaptchaProvider must never be enabled in production.');
+    this.nodeEnv = nodeEnv;
+    if (!isLocalCaptchaTestAllowed(nodeEnv)) {
+      throw new Error('TestCaptchaProvider is restricted to local development and testing.');
     }
   }
 
   async verify(token) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error('TestCaptchaProvider forbidden in production.');
+    if (!isLocalCaptchaTestAllowed(this.nodeEnv)) {
+      throw new Error('TestCaptchaProvider forbidden outside local development and testing.');
     }
-    return token === 'valid-test-captcha-token';
+    return token === TEST_CAPTCHA_TOKEN;
   }
 }
 
 export function createCaptchaProvider(captchaConfig = {}) {
   if (captchaConfig.provider === 'turnstile') return new TurnstileCaptchaProvider(captchaConfig.secretKey);
   if (captchaConfig.provider === 'recaptcha') return new RecaptchaProvider(captchaConfig.secretKey);
-  if (captchaConfig.provider === 'test') return new TestCaptchaProvider();
+  if (captchaConfig.provider === 'test') return new TestCaptchaProvider(captchaConfig.nodeEnv);
   return new CaptchaProvider();
 }

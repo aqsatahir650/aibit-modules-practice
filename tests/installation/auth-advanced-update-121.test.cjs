@@ -140,10 +140,10 @@ function createProject() {
     };
 }
 
-test('updating a 1.2.0 installation installs email recovery fixes as 1.2.1', async () => {
+test('updating a 1.2.0 installation installs email recovery fixes as 1.2.3', async () => {
     const registry = loadRegistry(REGISTRY);
     const advanced = loadModule(registry, 'auth-advanced');
-    assert.equal(advanced.manifest.version, '1.2.1');
+    assert.equal(advanced.manifest.version, '1.2.3');
 
     const project = createProject();
 
@@ -167,7 +167,7 @@ test('updating a 1.2.0 installation installs email recovery fixes as 1.2.1', asy
             'installation.json'
         );
         const record = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
-        assert.equal(record.version, '1.2.1');
+        assert.equal(record.version, '1.2.3');
 
         const authEntry = record.files.find(file =>
             String(file.destination || '').replace(/\\/g, '/').endsWith(
@@ -226,7 +226,7 @@ test('updating a 1.2.0 installation installs email recovery fixes as 1.2.1', asy
         assert.equal(updated.applied, true, JSON.stringify(updated.conflicts || updated, null, 2));
 
         const nextRecord = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
-        assert.equal(nextRecord.version, '1.2.1');
+        assert.equal(nextRecord.version, '1.2.3');
         assert.equal(nextRecord.previousVersion, '1.2.0');
 
         const after = fs.readFileSync(installedAuth, 'utf8');

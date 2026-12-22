@@ -36,6 +36,8 @@ export function usePermissions() {
   return { permissions, hasPermission, hasAllPermissions };
 }
 
+export { useCaptcha, resolveCaptchaState, TEST_CAPTCHA_TOKEN } from './useCaptcha.js';
+
 export function useFeature(featureId) {
   const { features } = useAuthContext();
   return Boolean(features?.[featureId]);
@@ -125,18 +127,28 @@ export function useLogout() {
   const { logout, clientConfig } = useAuthContext();
   const nav = useRouterAdapter();
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (redirectTo = null) => {
     setLoading(true);
+    setError(null);
     try {
       await logout();
-      nav.push(clientConfig.routes.afterLogout);
+      const nextPath = redirectTo || clientConfig.routes.afterLogout || clientConfig.routes.login;
+      if (typeof nav.replace === 'function') {
+        nav.replace(nextPath);
+      } else {
+        nav.push(nextPath);
+      }
+    } catch (err) {
+      setError(err?.message || 'Unable to log out.');
+      throw err;
     } finally {
       setLoading(false);
     }
-  }, [logout, nav, clientConfig.routes.afterLogout]);
+  }, [logout, nav, clientConfig.routes.afterLogout, clientConfig.routes.login]);
 
-  return { logout: signOut, loading };
+  return { logout: signOut, loading, error, setError };
 }
 
 export function useOTP() {

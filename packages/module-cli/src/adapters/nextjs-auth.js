@@ -144,6 +144,45 @@ function loginPageSource(importPath, language) {
     );
 }
 
+function removeUnmodifiedRegisterPage(
+    registerFile,
+    desiredRegister,
+    { apply, changedFiles, notes }
+) {
+
+    if (!registerFile || !fs.existsSync(registerFile)) {
+        return;
+    }
+
+    const current = readTextFile(registerFile);
+
+    if (current === desiredRegister) {
+        changedFiles.push(registerFile);
+
+        if (apply) {
+            fs.unlinkSync(registerFile);
+
+            const directory = path.dirname(registerFile);
+
+            if (
+                fs.existsSync(directory) &&
+                fs.readdirSync(directory).length === 0
+            ) {
+                fs.rmdirSync(directory);
+            }
+        }
+
+        notes.push('Removed unmodified generated /register page');
+        return;
+    }
+
+    if (/modules\/auth/.test(current)) {
+        notes.push(
+            'Customized /register page retained after signup was disabled'
+        );
+    }
+}
+
 function registerPageSource(importPath, language) {
 
     return (
@@ -803,7 +842,11 @@ function applyNextAuthIntegration(
 
         const registerFile = plan.plannedFiles.find(
             item => item.kind === 'register'
-        )?.file;
+        )?.file || (
+            appRoot
+                ? path.join(appRoot, 'register', `page.${extensionForLanguage(plan.language)}`)
+                : null
+        );
 
         if (layoutFile) {
 
@@ -885,7 +928,7 @@ function applyNextAuthIntegration(
             }
         }
 
-        if (plan.signupEnabled && registerFile) {
+        if (registerFile) {
 
             const registerImport =
                 resolveAuthImportFrom(
@@ -898,7 +941,13 @@ function applyNextAuthIntegration(
                 language
             );
 
-            if (
+            if (!plan.signupEnabled) {
+                removeUnmodifiedRegisterPage(
+                    registerFile,
+                    desiredRegister,
+                    { apply, changedFiles, notes }
+                );
+            } else if (
                 !fs.existsSync(registerFile) ||
                 readTextFile(registerFile) !==
                     desiredRegister
@@ -945,7 +994,14 @@ function applyNextAuthIntegration(
 
         const registerFile = plan.plannedFiles.find(
             item => item.kind === 'register'
-        )?.file;
+        )?.file || (
+            appFile
+                ? path.join(
+                    path.dirname(appFile),
+                    `register.${extensionForLanguage(plan.language)}`
+                )
+                : null
+        );
 
         let appSource;
 
@@ -1034,7 +1090,7 @@ function applyNextAuthIntegration(
             }
         }
 
-        if (plan.signupEnabled && registerFile) {
+        if (registerFile) {
 
             const registerImport =
                 resolveAuthImportFrom(
@@ -1047,7 +1103,13 @@ function applyNextAuthIntegration(
                 language
             );
 
-            if (
+            if (!plan.signupEnabled) {
+                removeUnmodifiedRegisterPage(
+                    registerFile,
+                    desiredRegister,
+                    { apply, changedFiles, notes }
+                );
+            } else if (
                 !fs.existsSync(registerFile) ||
                 !/modules\/auth/.test(
                     readTextFile(registerFile)

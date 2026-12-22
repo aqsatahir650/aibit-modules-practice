@@ -7,6 +7,8 @@ import { AuthCard, AuthHeader, AuthFooter } from '../ui/LayoutPrimitives.jsx';
 import { FormError, FormSuccess } from '../ui/Feedback.jsx';
 import { DynamicForm } from '../fields/DynamicForm.jsx';
 import { SocialLoginButtons } from '../social/SocialLoginButtons.jsx';
+import { useCaptcha } from '../../hooks/useCaptcha.js';
+import { CaptchaWidget } from '../captcha/CaptchaWidget.jsx';
 
 export function RegisterForm({ showHeader = true }) {
   const { serverConfig, clientConfig, features, services, t } = useAuthContext();
@@ -16,6 +18,7 @@ export function RegisterForm({ showHeader = true }) {
   const [approvalNotice, setApprovalNotice] = useState(false);
   const [inviteInfo, setInviteInfo] = useState(null);
   const inviteToken = nav.getSearchParam('invite') || '';
+  const captcha = useCaptcha();
 
   useEffect(() => {
     if (inviteToken && features['invitation-registration']) {
@@ -60,11 +63,19 @@ export function RegisterForm({ showHeader = true }) {
   const passwordPolicy = serverConfig?.passwordPolicy || {};
 
   const handleSubmit = async (values) => {
+    if (!captcha.ensureReady()) {
+      setError(captcha.error || 'Please complete the CAPTCHA.');
+      return;
+    }
     const payload = {
       ...values,
       ...(inviteToken ? { invitationToken: inviteToken } : {}),
+      ...captcha.payload,
     };
-    const res = await submitRegistration(payload).catch(() => null);
+    const res = await submitRegistration(payload).catch(() => {
+      captcha.reset();
+      return null;
+    });
     if (res?.requiresApproval) {
       setApprovalNotice(true);
     }
@@ -86,8 +97,9 @@ export function RegisterForm({ showHeader = true }) {
             initialValues={inviteInfo?.email ? { email: inviteInfo.email } : {}}
             submitLabel={t('createAccountBtn')}
             loading={loading}
-            serverError={error}
+            serverError={error || captcha.error}
             onSubmit={handleSubmit}
+            extraFooter={<CaptchaWidget captcha={captcha} />}
           />
           {(features['google-login'] || features['github-login']) ? (
             <>

@@ -102,7 +102,10 @@ export function createAuthModule({
   const p = config.tablePrefix || '';
 
   const emailProvider = customEmailProvider || createEmailProvider({ ...config.email, nodeEnv: config.nodeEnv });
-  const captchaProvider = customCaptchaProvider || createCaptchaProvider(config.captcha);
+  const captchaProvider = customCaptchaProvider || createCaptchaProvider({
+    ...config.captcha,
+    nodeEnv: config.nodeEnv,
+  });
   const storageProvider = customStorageProvider || createStorageProvider(config.storage, config.apiPrefix);
 
   const repoPool = createRepositoryPlaceholder(pool);
@@ -140,6 +143,7 @@ export function createAuthModule({
     userRepo: repositories.userRepo,
     otpService,
     emailProvider,
+    captchaProvider,
     auditRepo: repositories.auditRepo,
     config,
   });
@@ -151,6 +155,7 @@ export function createAuthModule({
     sessionRepo: repositories.sessionRepo,
     otpService,
     emailProvider,
+    captchaProvider,
     auditRepo: repositories.auditRepo,
     config,
   });

@@ -577,6 +577,79 @@
   font-variant-numeric: tabular-nums;
 }
 
+.logoutWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.profileHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.dialogOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 40;
+}
+
+.dialog {
+  width: min(420px, 100%);
+  background: var(--ua-card-bg);
+  color: var(--ua-text);
+  border: 1px solid var(--ua-border);
+  border-radius: var(--ua-radius);
+  box-shadow: var(--ua-shadow);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dialogTitle {
+  margin: 0;
+  font-size: 18px;
+  font-family: var(--ua-font-display);
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.captchaBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--ua-border);
+  border-radius: var(--ua-radius);
+  background: var(--ua-surface-subtle);
+}
+
+.captchaFrame {
+  min-height: 65px;
+}
+
+.captchaTest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
 .spinner {
   width: 16px;
   height: 16px;

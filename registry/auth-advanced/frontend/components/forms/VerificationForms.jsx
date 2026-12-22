@@ -6,6 +6,8 @@ import { useRouterAdapter } from '../../context/RouterAdapterContext.jsx';
 import { AuthCard, AuthHeader, AuthFooter } from '../ui/LayoutPrimitives.jsx';
 import { FormError, FormSuccess, LoadingSpinner } from '../ui/Feedback.jsx';
 import { TextInput, OTPInput } from '../fields/Inputs.jsx';
+import { useCaptcha } from '../../hooks/useCaptcha.js';
+import { CaptchaWidget } from '../captcha/CaptchaWidget.jsx';
 
 export function EmailVerificationForm() {
   const { clientConfig, serverConfig, user, t } = useAuthContext();
@@ -16,6 +18,7 @@ export function EmailVerificationForm() {
   const [code, setCode] = useState('');
   const [cooldown, setCooldown] = useState(0);
   const [verified, setVerified] = useState(false);
+  const captcha = useCaptcha();
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -34,7 +37,17 @@ export function EmailVerificationForm() {
       setError('Enter your email address to resend verification.');
       return;
     }
-    const res = await resendEmail({ email: email.trim(), mode: 'otp' }).catch(() => null);
+    if (!captcha.ensureReady()) {
+      return;
+    }
+    const res = await resendEmail({
+      email: email.trim(),
+      mode: 'otp',
+      ...captcha.payload,
+    }).catch(() => {
+      captcha.reset();
+      return null;
+    });
     if (res) setCooldown(res.resendCooldownSeconds || 60);
   };
 
@@ -50,7 +63,7 @@ export function EmailVerificationForm() {
         </div>
       ) : (
         <form className={styles.form} onSubmit={handleVerify}>
-          <FormError message={error} />
+          <FormError message={error || captcha.error} />
           <TextInput
             name="email"
             type="email"
@@ -60,6 +73,7 @@ export function EmailVerificationForm() {
             required
           />
           <OTPInput length={serverConfig?.otp?.length || 6} value={code} onChange={setCode} />
+          <CaptchaWidget captcha={captcha} />
           <button type="submit" className={styles.primaryBtn} disabled={loading || code.length < 4}>
             {loading ? <LoadingSpinner label="Verifying..." /> : 'Verify email'}
           </button>
@@ -86,20 +100,27 @@ export function OtpVerificationForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
+  const captcha = useCaptcha();
 
   const handleSend = async () => {
     setLoading(true);
     setError(null);
     setSuccess(null);
+    if (!captcha.ensureReady()) {
+      setLoading(false);
+      setError(captcha.error || 'Please complete the CAPTCHA.');
+      return;
+    }
     try {
-      const res = await services.sendOtp({
-        purpose: 'passwordless_login',
+      const res = await services.requestPasswordlessOtp({
         channel: 'email',
         destination: destination.trim(),
+        ...captcha.payload,
       });
       if (res.challengeId) setChallengeId(res.challengeId);
       setSuccess('One-time verification code sent.');
     } catch (err) {
+      captcha.reset();
       setError(err?.message || 'Unable to send OTP.');
     } finally {
       setLoading(false);
@@ -133,7 +154,7 @@ export function OtpVerificationForm() {
     <AuthCard>
       <AuthHeader title={t('verifyOtpTitle')} subtitle="Verify a one-time email verification code." />
       <form className={styles.form} onSubmit={handleVerify}>
-        <FormError message={error} />
+        <FormError message={error || captcha.error} />
         <FormSuccess message={success} />
         <TextInput
           name="destination"
@@ -143,7 +164,8 @@ export function OtpVerificationForm() {
           value={destination}
           onChange={(e) => setDestination(e.target.value)}
         />
-        <button type="button" className={styles.secondaryBtn} onClick={handleSend} disabled={loading || !destination.trim()}>
+        <CaptchaWidget captcha={captcha} />
+        <button type="button" className={styles.secondaryBtn} onClick={handleSend} disabled={loading || !destination.trim() || (captcha.required && !captcha.token)}>
           Send verification code
         </button>
         <OTPInput length={serverConfig?.otp?.length || 6} value={code} onChange={setCode} />

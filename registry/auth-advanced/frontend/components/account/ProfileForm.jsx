@@ -4,6 +4,7 @@ import { useAuthContext } from '../../context/AuthContext.jsx';
 import { useFeature } from '../../hooks/index.js';
 import { FormError, FormSuccess, LoadingSpinner } from '../ui/Feedback.jsx';
 import { DynamicForm } from '../fields/DynamicForm.jsx';
+import { LogoutButton } from './LogoutButton.jsx';
 
 export function AvatarUpload() {
   const enabled = useFeature('profile-avatar');
@@ -89,14 +90,16 @@ export function AvatarUpload() {
   );
 }
 
-export function ProfileForm() {
+export function ProfileForm({ showLogout = true } = {}) {
   const enabled = useFeature('profile-management');
   const { user, serverConfig, services, setAuthenticatedUser } = useAuthContext();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
 
-  if (!enabled) return null;
+  if (!enabled) {
+    return showLogout ? <LogoutButton /> : null;
+  }
 
   const editableFields = (serverConfig?.registration?.fields || [])
     .filter((f) => f.editableInProfile)
@@ -142,6 +145,7 @@ export function ProfileForm() {
       ) : (
         <p className={styles.subtitle}>No editable profile fields are enabled in configuration.</p>
       )}
+      {showLogout ? <LogoutButton /> : null}
     </div>
   );
 }

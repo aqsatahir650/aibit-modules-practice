@@ -397,7 +397,9 @@ test('browser navigation updates auth pages without refresh', async (t) => {
         "export function RegisterForm() { return <Page title=\"Register\" links={[['Sign in','/login']]} />; }\n" +
         "export function ForgotPasswordForm() { return <Page title=\"Forgot\" links={[['Reset','/reset-password'],['Sign in','/login']]} />; }\n" +
         "export function ResetPasswordForm() { return <Page title=\"Reset\" links={[['Sign in','/login']]} />; }\n" +
-        "export function ProfileForm() { return <Page title=\"Profile\" links={[['Sign in','/login'],['Admin','/admin/users']]} />; }\n"
+        "export function ProfileForm() { return <Page title=\"Profile\" links={[['Sign in','/login'],['Admin','/admin/users']]} />; }\n" +
+        "export function ProfileScreen() { return <Page title=\"Profile\" links={[['Sign in','/login'],['Admin','/admin/users']]} />; }\n" +
+        "export function LogoutButton() { return <button type=\"button\">Log out</button>; }\n"
     );
 
     write(

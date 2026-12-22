@@ -1,12 +1,14 @@
 import { renderEmailTemplate } from '../templates/emailTemplates.js';
 import { normalizeEmail, isValidEmail } from '../utils/identifiers.js';
 import { AuthError, ERROR_CODES } from '../utils/errors.js';
+import { enforceCaptchaIfEnabled } from '../utils/captcha.js';
 
 export class VerificationService {
-  constructor({ userRepo, otpService, emailProvider, auditRepo, config }) {
+  constructor({ userRepo, otpService, emailProvider, captchaProvider, auditRepo, config }) {
     this.userRepo = userRepo;
     this.otpService = otpService;
     this.emailProvider = emailProvider;
+    this.captchaProvider = captchaProvider;
     this.auditRepo = auditRepo;
     this.config = config;
   }
@@ -82,7 +84,13 @@ export class VerificationService {
     return { verified: true, userId: verified.user_id };
   }
 
-  async resendVerificationByEmail(email, mode = 'otp', req = null) {
+  async resendVerificationByEmail(email, mode = 'otp', req = null, captchaToken = null) {
+    await enforceCaptchaIfEnabled({
+      config: this.config,
+      captchaProvider: this.captchaProvider,
+      captchaToken: captchaToken || req?.body?.captchaToken,
+      req,
+    });
     if (!isValidEmail(email)) {
       throw new AuthError(ERROR_CODES.VALIDATION_ERROR, 'Valid email address is required.', 400);
     }

@@ -77,12 +77,15 @@ export function AuthProvider({ config: userConfig = {}, navigationAdapter = null
   const logout = useCallback(async () => {
     try {
       await services.logout();
-    } finally {
-      setUser(null);
-      setSessionId(null);
-      setActiveTenantId(null);
-      setStatus('unauthenticated');
+    } catch (err) {
+      if (err?.status !== 401) {
+        throw err;
+      }
     }
+    setUser(null);
+    setSessionId(null);
+    setActiveTenantId(null);
+    setStatus('unauthenticated');
   }, [services]);
 
   const t = useCallback(

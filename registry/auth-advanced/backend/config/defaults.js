@@ -139,8 +139,13 @@ export function createDefaultConfig() {
 
     captcha: {
       provider: process.env.CAPTCHA_PROVIDER || 'none', // 'turnstile' | 'recaptcha' | 'test' | 'none'
-      siteKey: process.env.CAPTCHA_SITE_KEY || '',
+      siteKey:
+        process.env.CAPTCHA_SITE_KEY ||
+        process.env.NEXT_PUBLIC_CAPTCHA_SITE_KEY ||
+        process.env.VITE_CAPTCHA_SITE_KEY ||
+        '',
       secretKey: process.env.CAPTCHA_SECRET_KEY || '',
+      nodeEnv: process.env.NODE_ENV || 'development',
     },
 
     storage: {

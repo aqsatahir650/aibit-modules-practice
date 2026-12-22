@@ -88,6 +88,8 @@ Usage:
       [--approve-deps] [--approve-deps=<plan-id>]
       [--replace-invalid-secrets] [--verbose]
       [--install-admin] [--admin-directory <path>]
+      [--email-provider smtp|webhook|test]
+      [--captcha-provider turnstile|recaptcha|test]
   aibit integrate <module> [--apply]
   aibit diff <module>
   aibit outdated
@@ -102,6 +104,7 @@ Usage:
   aibit auth create-user [--username <name>]
       [--password-env <ENV_VAR>] [--role customer|admin]
   aibit feature enable <module> <feature> [--apply]
+  aibit feature disable <module> <feature> [--apply]
 
 Feature selection:
 
@@ -175,7 +178,9 @@ function parseArguments(args) {
         resolvePath: null,
         tablePrefix: null,
         installAdmin: false,
-        adminDirectory: null
+        adminDirectory: null,
+        emailProvider: null,
+        captchaProvider: null
     };
 
     const positional = [];
@@ -259,6 +264,44 @@ function parseArguments(args) {
             }
 
             options.resolvePath = resolvePath;
+
+        } else if (
+            value === '--email-provider' ||
+            value.startsWith('--email-provider=')
+        ) {
+
+            let provider = null;
+
+            if (value.startsWith('--email-provider=')) {
+                provider = value.slice('--email-provider='.length);
+            } else {
+                provider = args[++i];
+            }
+
+            if (!provider || String(provider).startsWith('--')) {
+                throw new Error('Missing value for --email-provider');
+            }
+
+            options.emailProvider = String(provider);
+
+        } else if (
+            value === '--captcha-provider' ||
+            value.startsWith('--captcha-provider=')
+        ) {
+
+            let provider = null;
+
+            if (value.startsWith('--captcha-provider=')) {
+                provider = value.slice('--captcha-provider='.length);
+            } else {
+                provider = args[++i];
+            }
+
+            if (!provider || String(provider).startsWith('--')) {
+                throw new Error('Missing value for --captcha-provider');
+            }
+
+            options.captchaProvider = String(provider);
 
         } else if (value === '--accept-feature-defaults') {
             options.acceptFeatureDefaults = true;
@@ -843,11 +886,6 @@ async function applyBatchedSetup(
                 console.log(`  - ${item.name}`);
             }
 
-            if (options.verbose) {
-                console.table(
-                    module.environmentPlan.missingRequired
-                );
-            }
         }
 
         if (module.integrationPlan && options.verbose) {
@@ -1089,7 +1127,9 @@ async function applyBatchedSetup(
                 replaceInvalidSecrets:
                     options.replaceInvalidSecrets,
                 installAdmin: options.installAdmin,
-                adminDirectory: options.adminDirectory
+                adminDirectory: options.adminDirectory,
+                emailProvider: options.emailProvider,
+                captchaProvider: options.captchaProvider
             }
         );
 
@@ -1393,12 +1433,12 @@ async function main() {
         } = require('../package.json');
 
         if (
-            action !== 'enable' ||
+            (action !== 'enable' && action !== 'disable') ||
             !targetModule ||
             !featureId
         ) {
             throw new Error(
-                'Usage: aibit feature enable <module> <feature> [--apply]\n' +
+                'Usage: aibit feature enable|disable <module> <feature> [--apply]\n' +
                 formatNpxCommand(
                     cliVersion,
                     [
@@ -1408,8 +1448,112 @@ async function main() {
                         '<feature>',
                         '--apply'
                     ]
+                ) +
+                '\n' +
+                formatNpxCommand(
+                    cliVersion,
+                    [
+                        'feature',
+                        'disable',
+                        '<module>',
+                        '<feature>',
+                        '--apply'
+                    ]
                 )
             );
+        }
+
+        if (action === 'disable') {
+
+            const project = await resolveProjectForCli(
+                options
+            );
+
+            await withRegistry(options, async registry => {
+
+                const moduleData = loadModule(
+                    registry,
+                    targetModule,
+                    { allowPreview: options.preview }
+                );
+
+                const {
+                    applyDisableFeature
+                } = require('../src/feature-lifecycle');
+
+                const result = await applyDisableFeature(
+                    moduleData,
+                    project,
+                    featureId,
+                    { apply: options.apply }
+                );
+
+                if (result.alreadyDisabled && result.complete) {
+                    console.log(
+                        `\nFeature ${featureId} is already disabled.`
+                    );
+                    return;
+                }
+
+                if (!options.apply) {
+                    console.log(
+                        `\nFeature ${featureId} can be disabled on ${targetModule}.`
+                    );
+                    console.log(
+                        'Owned source files, client customizations, and database records will be preserved.'
+                    );
+                    console.log(
+                        '\nDry run only. Re-run with:'
+                    );
+                    console.log(
+                        '  ' +
+                        formatNpxCommand(
+                            cliVersion,
+                            [
+                                'feature',
+                                'disable',
+                                targetModule,
+                                featureId,
+                                '--apply'
+                            ]
+                        )
+                    );
+                    return;
+                }
+
+                const {
+                    syncProjectLock
+                } = require('../src/project-lock');
+
+                syncProjectLock(project);
+
+                if (!result.complete) {
+                    console.error(
+                        `\nFeature ${featureId} was not fully ` +
+                        'disabled; required operations remain incomplete.'
+                    );
+
+                    if (result.integration?.instructions) {
+                        for (const note of
+                            result.integration.instructions
+                        ) {
+                            console.error(`- ${note}`);
+                        }
+                    }
+
+                    process.exitCode = 1;
+                    return;
+                }
+
+                console.log(
+                    `\nDisabled feature ${featureId} on ${targetModule}.`
+                );
+                console.log(
+                    'Existing database records were left unchanged.'
+                );
+            });
+
+            return;
         }
 
         const project = await resolveProjectForCli(
@@ -1445,7 +1589,9 @@ async function main() {
                 featureId,
                 {
                     apply: options.apply,
-                    database
+                    database,
+                    emailProvider: options.emailProvider,
+                    captchaProvider: options.captchaProvider
                 }
             );
 

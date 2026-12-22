@@ -46,7 +46,7 @@ test('loads the source registry', () => {
 
     const registry = loadRegistry(REGISTRY_DIR);
 
-    assert.equal(registry.version, '2.5.2');
+    assert.equal(registry.version, '2.5.4');
 });
 
 test('discovers ready modules dynamically', () => {

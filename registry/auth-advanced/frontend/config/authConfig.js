@@ -51,6 +51,8 @@ export const DEFAULT_LABELS = {
     signUpLink: 'Create account',
     signInLink: 'Sign in',
     loading: 'Working...',
+    logoutBtn: 'Log out',
+    profileTitle: 'Your profile',
   },
 };
 

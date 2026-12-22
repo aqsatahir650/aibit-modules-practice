@@ -53,6 +53,11 @@ aibit update auth --apply
 aibit rollback auth
 aibit migrate auth
 aibit migrate auth --apply
+
+# Enable or disable an optional feature
+aibit feature enable auth-advanced captcha --apply
+aibit feature disable auth-advanced captcha
+aibit feature disable auth-advanced captcha --apply
 ```
 
 ## Feature selection
@@ -94,6 +99,11 @@ aibit setup auth-advanced --apply --accept-feature-defaults `
   hides registration navigation, and disables the public signup API mount.
 - Selected features are stored in the module installation record and
   `aibit-lock.json`. Integration repair and updates preserve prior selections.
+- Disable an optional feature later with
+  `aibit feature disable <module> <feature>` (dry-run) or `--apply`.
+  Required features cannot be disabled. Disabled selections stay disabled
+  during updates, repairs, and unrelated feature activations. Re-enable with
+  `aibit feature enable <module> <feature> --apply`.
 
 ## Registry options
 
@@ -104,7 +114,17 @@ aibit setup auth-advanced --apply --accept-feature-defaults `
 --preview
 ```
 
-Default registry package version: `2.5.2`.
+Default registry package version: `2.5.4`.
+
+CAPTCHA-enabled auth-advanced installs prompt for Cloudflare Turnstile, Google
+reCAPTCHA, or the development-only test provider. Non-interactive installs can
+pass `--captcha-provider turnstile|recaptcha|test`. Test CAPTCHA is refused
+outside local development and testing. CAPTCHA-disabled installs need no
+CAPTCHA credentials.
+
+Authenticated profile pages include a reusable LogoutButton. Normal logout
+stays available even when optional features such as profile management or
+logout-all-devices are disabled.
 
 
 Only `ready` modules are installable by default. Preview modules require

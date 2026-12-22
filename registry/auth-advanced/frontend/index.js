@@ -26,6 +26,7 @@ export {
   useFeature,
   useAuthConfig,
   useAuthTheme,
+  useCaptcha,
 } from './hooks/index.js';
 
 // UI & Layout Primitives
@@ -49,6 +50,7 @@ export {
   RememberMeField,
 } from './components/fields/Inputs.jsx';
 export { FormField, DynamicForm } from './components/fields/DynamicForm.jsx';
+export { CaptchaWidget } from './components/captcha/CaptchaWidget.jsx';
 
 // Auth Forms
 export { LoginForm } from './components/forms/LoginForm.jsx';
@@ -63,5 +65,7 @@ export { PasskeyManagement, PasskeyLoginButton } from './components/passkeys/Pas
 
 // Account & Sessions
 export { ProfileForm, AvatarUpload } from './components/account/ProfileForm.jsx';
+export { ProfileScreen } from './components/account/ProfileScreen.jsx';
+export { LogoutButton } from './components/account/LogoutButton.jsx';
 export { SessionList, DeviceList } from './components/account/SessionList.jsx';
 export { AccountSettings } from './components/account/AccountSettings.jsx';

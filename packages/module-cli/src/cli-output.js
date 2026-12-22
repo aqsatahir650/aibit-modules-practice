@@ -145,6 +145,10 @@ function printEnvironmentOverview(
         console.log(`  Email: ${environmentPlan.emailSetup.message}`);
     }
 
+    if (environmentPlan.captchaSetup?.message) {
+        console.log(`  CAPTCHA: ${environmentPlan.captchaSetup.message}`);
+    }
+
     const secretLabel = secretLabelForModule(moduleName);
 
     const lines = [

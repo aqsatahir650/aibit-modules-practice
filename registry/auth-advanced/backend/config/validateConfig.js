@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { createDefaultConfig } from './defaults.js';
 import { FEATURE_DEFINITIONS, validateFeatureConfiguration } from './features.js';
+import { isLocalCaptchaTestAllowed } from '../utils/captcha.js';
 
 const TABLE_PREFIX_REGEX = /^[a-zA-Z0-9_]{0,20}$/;
 
@@ -139,7 +140,15 @@ export function validateEnabledProviderRequirements(config) {
   if (features.captcha) {
     const mode = config.captcha?.provider || 'none';
     if (mode === 'test') {
-      if (!isProd) {
+      if (!isLocalCaptchaTestAllowed(config.nodeEnv)) {
+        issues.push({
+          featureId: 'captcha',
+          provider: 'captcha',
+          missingEnvVars: ['CAPTCHA_PROVIDER'],
+          message: 'CAPTCHA_PROVIDER="test" is restricted to local development and testing.',
+          guidance: 'Set CAPTCHA_PROVIDER="turnstile" or "recaptcha", or disable the captcha feature.',
+        });
+      } else if (!isProd) {
         warnings.push('Development test CAPTCHA adapter active (CAPTCHA_PROVIDER=test).');
       }
     } else if (mode === 'turnstile' || mode === 'recaptcha') {
@@ -289,8 +298,8 @@ export function resolveAndValidateConfig(userConfig = {}) {
   if (isProd && config.email?.provider === 'test') {
     throw new Error('EMAIL_PROVIDER="test" is prohibited in production.');
   }
-  if (isProd && config.captcha?.provider === 'test') {
-    throw new Error('CAPTCHA_PROVIDER="test" is prohibited in production.');
+  if (config.captcha?.provider === 'test' && !isLocalCaptchaTestAllowed(config.nodeEnv)) {
+    throw new Error('CAPTCHA_PROVIDER="test" is restricted to local development and testing.');
   }
 
   // Validate secrets: fail securely in production when missing or weak; generate ephemeral in dev only

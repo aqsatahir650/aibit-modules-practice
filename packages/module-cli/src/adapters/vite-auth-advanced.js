@@ -292,7 +292,79 @@ function buildAdvancedPathRouterSource({
     return lines.join('\n');
 }
 
-function ensureAdvancedAuthRoutes(source, routes, features = null) {
+function allUiFeatures() {
+
+    const features = {};
+
+    for (const page of [...CUSTOMER_PAGES, ...ADMIN_PAGES]) {
+
+        for (const id of page.anyOf || []) {
+            features[id] = true;
+        }
+
+        for (const part of page.parts || []) {
+            for (const id of part.anyOf || []) {
+                features[id] = true;
+            }
+        }
+    }
+
+    return features;
+}
+
+function generatedRouteSnippet(page) {
+
+    if (page.admin) {
+        return (
+            `      <Route path="${page.route}" element={(\n` +
+            '        <AuthAdminProvider config={{ apiBaseUrl: (typeof import.meta !== \'undefined\' && import.meta.env && import.meta.env.VITE_AUTH_API_URL) || \'/api/v1/auth\' }}>\n' +
+            '          <AdminGuard>\n' +
+            `            <${page.tag} />\n` +
+            '          </AdminGuard>\n' +
+            '        </AuthAdminProvider>\n' +
+            '      )} />'
+        );
+    }
+
+    return (
+        `      <Route path="${page.route}" element={<>${page.element}</>} />`
+    );
+}
+
+function looksLikeGeneratedAuthRoute(snippet, page) {
+
+    if (page.admin) {
+        return /AuthAdminProvider/.test(snippet) &&
+            new RegExp(`<${page.tag}\\s*/>`).test(snippet);
+    }
+
+    return /element=\{\s*<>/.test(snippet) &&
+        (
+            /AuthLayout|ProtectedRoute/.test(snippet) ||
+            new RegExp(
+                (page.parts || [])
+                    .map(part => part.tag)
+                    .concat(['LoginForm', 'RegisterForm', 'ProfileScreen'])
+                    .join('|')
+            ).test(snippet)
+        );
+}
+
+function isGeneratedAdvancedPathRouter(source) {
+
+    return (
+        /import \{ useEffect, useState \} from 'react';/.test(source) &&
+        /export function AiBitAuthAdvancedPathRouter/.test(source) &&
+        /export default AiBitAuthAdvancedPathRouter;/.test(source)
+    );
+}
+
+function ensureAdvancedAuthRoutes(
+    source,
+    routes,
+    features = null,
+    allRoutes = null
+) {
 
     let updated = source;
     let changed = false;
@@ -309,26 +381,57 @@ function ensureAdvancedAuthRoutes(source, routes, features = null) {
         };
     }
 
-    for (const page of routes) {
+    const selected = new Set(routes.map(page => page.route));
+    const candidates = allRoutes || routes;
+
+    for (const page of candidates) {
 
         const escaped = page.route.replace(
             /[.*+?^${}()|[\]\\]/g,
             '\\$&'
         );
+        const routePattern = new RegExp(
+            `\\n?[ \\t]*<Route\\s+path=["']${escaped}["'][\\s\\S]*?/>`
+        );
+        const match = updated.match(routePattern);
 
-        if (new RegExp(
-            `path=["']${escaped}["']`
-        ).test(updated)) {
+        if (!selected.has(page.route)) {
+
+            if (match && looksLikeGeneratedAuthRoute(match[0], page)) {
+                updated = updated.replace(match[0], '');
+                changed = true;
+            }
+
             continue;
         }
 
-        missing.push(page);
+        if (!match) {
+            missing.push(page);
+            continue;
+        }
+
+        const desired = generatedRouteSnippet({
+            ...page,
+            element: page.element || pageElementSource(
+                page,
+                features,
+                Boolean(page.admin)
+            )
+        });
+
+        if (
+            match[0].trim() !== desired.trim() &&
+            looksLikeGeneratedAuthRoute(match[0], page)
+        ) {
+            updated = updated.replace(match[0], `\n${desired}`);
+            changed = true;
+        }
     }
 
     if (!missing.length) {
         return {
             source: updated,
-            changed: false,
+            changed,
             complete: true
         };
     }
@@ -392,24 +495,9 @@ function ensureAdvancedAuthRoutes(source, routes, features = null) {
         }
     }
 
-    const routeSnippets = missing.map(page => {
-
-        if (page.admin) {
-            return (
-                `      <Route path="${page.route}" element={(\n` +
-                '        <AuthAdminProvider config={{ apiBaseUrl: (typeof import.meta !== \'undefined\' && import.meta.env && import.meta.env.VITE_AUTH_API_URL) || \'/api/v1/auth\' }}>\n' +
-                '          <AdminGuard>\n' +
-                `            <${page.tag} />\n` +
-                '          </AdminGuard>\n' +
-                '        </AuthAdminProvider>\n' +
-                '      )} />'
-            );
-        }
-
-        return (
-            `      <Route path="${page.route}" element={<>${page.element}</>} />`
-        );
-    }).join('\n');
+    const routeSnippets = missing.map(page =>
+        generatedRouteSnippet(page)
+    ).join('\n');
 
     const next = updated.replace(
         /<Routes([^>]*)>/,
@@ -648,7 +736,8 @@ function applyViteAuthAdvancedIntegration(
         const routeResult = ensureAdvancedAuthRoutes(
             appSource,
             routes,
-            features
+            features,
+            collectRouteDefs(allUiFeatures(), true)
         );
 
         if (routeResult.instructions) {
@@ -684,10 +773,20 @@ function applyViteAuthAdvancedIntegration(
             adminImport
         });
 
-        if (!fs.existsSync(routerFile) ||
-            readTextFile(routerFile) !== desiredRouter
-        ) {
+        if (!fs.existsSync(routerFile)) {
             write(routerFile, desiredRouter);
+        } else {
+            const currentRouter = readTextFile(routerFile);
+
+            if (currentRouter === desiredRouter) {
+                // already synchronized
+            } else if (isGeneratedAdvancedPathRouter(currentRouter)) {
+                write(routerFile, desiredRouter);
+            } else {
+                notes.push(
+                    'Existing AuthAdvanced path router retained'
+                );
+            }
         }
     }
 
@@ -827,6 +926,7 @@ module.exports = {
     providerSource,
     collectRouteDefs,
     ensureAdvancedAuthRoutes,
+    isGeneratedAdvancedPathRouter,
     PROVIDER_NAME,
     DEFAULT_ROUTE_PREFIX
 };

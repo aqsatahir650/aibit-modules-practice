@@ -1,6 +1,7 @@
 import { resolveFieldConfiguration } from '../config/fields.js';
 import { FEATURE_DEFINITIONS } from '../config/features.js';
 import { isLocalDevelopmentEmailInspectionAllowed } from '../utils/devEmailAccess.js';
+import { publicCaptchaConfig } from '../utils/captcha.js';
 
 export class ConfigController {
   constructor({ pool, emailProvider, oauthService, config }) {
@@ -65,11 +66,7 @@ export class ConfigController {
         admin: {
           enabled: this.config.admin?.enabled !== false,
         },
-        captcha: {
-          enabled: Boolean(this.config.features.captcha),
-          provider: this.config.captcha.provider,
-          siteKey: this.config.captcha.siteKey,
-        },
+        captcha: publicCaptchaConfig(this.config),
         providers: {
           emailConfigured: Boolean(this.emailProvider?.isConfigured()),
           emailProvider: this.config.email?.provider || 'smtp',

@@ -120,8 +120,8 @@ export class AuthController {
 
   requestPasswordlessOtp = async (req, res, next) => {
     try {
-      const { channel, destination } = req.body || {};
-      const result = await this.authService.requestPasswordlessOtp({ channel, destination }, req);
+      const { channel, destination, captchaToken } = req.body || {};
+      const result = await this.authService.requestPasswordlessOtp({ channel, destination, captchaToken }, req);
       res.json({ success: true, data: result });
     } catch (err) {
       next(err);
@@ -154,7 +154,10 @@ export class AuthController {
 
   requestMagicLink = async (req, res, next) => {
     try {
-      const result = await this.authService.requestMagicLink({ email: req.body?.email }, req);
+      const result = await this.authService.requestMagicLink({
+        email: req.body?.email,
+        captchaToken: req.body?.captchaToken,
+      }, req);
       res.json({ success: true, data: result });
     } catch (err) {
       next(err);

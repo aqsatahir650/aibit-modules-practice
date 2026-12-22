@@ -10,9 +10,9 @@ export class PasswordController {
 
   forgotPassword = async (req, res, next) => {
     try {
-      const { identifier, email, channel = 'email', method = 'otp' } = req.body || {};
+      const { identifier, email, channel = 'email', method = 'otp', captchaToken } = req.body || {};
       const result = await this.passwordService.requestPasswordReset(
-        { identifier: identifier || email || '', channel, method },
+        { identifier: identifier || email || '', channel, method, captchaToken },
         req,
       );
       res.json({ success: true, data: result });

@@ -37,6 +37,12 @@ const {
 } = require('./email-setup');
 
 const {
+    resolveCaptchaSetup,
+    ensureCaptchaEnvironment,
+    promptCaptchaSetup
+} = require('./captcha-setup');
+
+const {
     isInteractiveTerminal
 } = require('./terminal');
 
@@ -419,7 +425,8 @@ async function applySingleModuleSetup(
         installAdmin = false,
         adminDirectory = null,
         appUrl = null,
-        emailProvider = null
+        emailProvider = null,
+        captchaProvider = null
     } = {}
 ) {
 
@@ -608,10 +615,6 @@ async function applySingleModuleSetup(
 
             if (plannedEmail.status === 'unconfigured') {
                 emailChoice = await promptEmailSetup(plannedEmail);
-            } else if (plannedEmail.status === 'blocked') {
-                console.warn('\nWarning: ' + plannedEmail.message);
-            } else if (plannedEmail.message) {
-                console.log('\n' + plannedEmail.message);
             }
         }
 
@@ -623,13 +626,51 @@ async function applySingleModuleSetup(
             apply: true
         });
 
-        if (emailWrite.changed || emailWrite.status === 'unconfigured' || emailWrite.status === 'blocked') {
+        if (emailWrite.status !== 'not-required') {
             environment = {
                 ...environment,
                 emailSetup: emailWrite
             };
             if (emailWrite.message) {
-                console.log('\n' + emailWrite.message);
+                if (emailWrite.status === 'blocked') {
+                    console.warn('\nWarning: ' + emailWrite.message);
+                } else {
+                    console.log('\n' + emailWrite.message);
+                }
+            }
+        }
+
+        let captchaChoice = { captchaProvider, deferred: false };
+
+        if (!captchaChoice.captchaProvider) {
+            const plannedCaptcha = resolveCaptchaSetup({
+                features: planned.features,
+                backendDir: projectPaths.backendDir
+            });
+
+            if (plannedCaptcha.status === 'unconfigured') {
+                captchaChoice = await promptCaptchaSetup(plannedCaptcha);
+            }
+        }
+
+        const captchaWrite = ensureCaptchaEnvironment({
+            features: planned.features,
+            backendDir: projectPaths.backendDir,
+            captchaProvider: captchaChoice.captchaProvider,
+            apply: true
+        });
+
+        if (captchaWrite.status !== 'not-required') {
+            environment = {
+                ...environment,
+                captchaSetup: captchaWrite
+            };
+            if (captchaWrite.message) {
+                if (captchaWrite.status === 'blocked') {
+                    console.warn('\nWarning: ' + captchaWrite.message);
+                } else {
+                    console.log('\n' + captchaWrite.message);
+                }
             }
         }
 

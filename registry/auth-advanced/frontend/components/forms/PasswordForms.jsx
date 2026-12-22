@@ -6,6 +6,8 @@ import { useRouterAdapter } from '../../context/RouterAdapterContext.jsx';
 import { AuthCard, AuthHeader, AuthFooter } from '../ui/LayoutPrimitives.jsx';
 import { FormError, FormSuccess, LoadingSpinner } from '../ui/Feedback.jsx';
 import { TextInput, PasswordInput, OTPInput } from '../fields/Inputs.jsx';
+import { useCaptcha } from '../../hooks/useCaptcha.js';
+import { CaptchaWidget } from '../captcha/CaptchaWidget.jsx';
 
 export function ForgotPasswordForm() {
   const { clientConfig, t } = useAuthContext();
@@ -14,14 +16,22 @@ export function ForgotPasswordForm() {
 
   const [identifier, setIdentifier] = useState('');
   const [submittedMsg, setSubmittedMsg] = useState(null);
+  const captcha = useCaptcha();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!captcha.ensureReady()) {
+      return;
+    }
     const res = await requestReset({
       identifier: identifier.trim(),
       channel: 'email',
       method: 'otp',
-    }).catch(() => null);
+      ...captcha.payload,
+    }).catch(() => {
+      captcha.reset();
+      return null;
+    });
     if (res) {
       setSubmittedMsg(res.message || 'If an account matches that email address, a verification code has been sent.');
       if (res.challengeId) {
@@ -34,7 +44,7 @@ export function ForgotPasswordForm() {
     <AuthCard>
       <AuthHeader title={t('forgotPasswordTitle')} subtitle={t('forgotPasswordSubtitle')} />
       <div className={styles.form}>
-        <FormError message={error} />
+        <FormError message={error || captcha.error} />
         <FormSuccess message={submittedMsg} />
 
         <form className={styles.form} onSubmit={handleSubmit}>
@@ -48,7 +58,8 @@ export function ForgotPasswordForm() {
             onChange={(e) => setIdentifier(e.target.value)}
             required
           />
-          <button type="submit" className={styles.primaryBtn} disabled={loading}>
+          <CaptchaWidget captcha={captcha} />
+          <button type="submit" className={styles.primaryBtn} disabled={loading || (captcha.required && !captcha.token)}>
             {loading ? <LoadingSpinner label="Sending code..." /> : 'Send Email OTP'}
           </button>
         </form>

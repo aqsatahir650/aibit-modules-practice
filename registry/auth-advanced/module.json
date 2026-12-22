@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "auth-advanced",
   "title": "Advanced Authentication",
-  "version": "1.2.1",
+  "version": "1.2.3",
   "description": "Advanced multi-feature authentication: MFA, passkeys, OAuth, RBAC, multi-tenancy, audit logs, and an optional admin panel",
   "distribution": "hybrid",
   "incompatibleModules": [
@@ -57,7 +57,8 @@
       },
       "integration": {
         "routes": [
-          "/login"
+          "/login",
+          "/profile"
         ],
         "apiRoutes": [
           "/login",
@@ -72,7 +73,9 @@
           "LoginForm",
           "useLogin",
           "useLogout",
-          "useAuth"
+          "useAuth",
+          "LogoutButton",
+          "ProfileScreen"
         ]
       }
     },
@@ -976,7 +979,7 @@
     },
     "captcha": {
       "label": "CAPTCHA Protection",
-      "description": "Pluggable Turnstile or reCAPTCHA verification on high-risk endpoints.",
+      "description": "Pluggable Turnstile, reCAPTCHA, or development-only test verification on high-risk endpoints.",
       "required": false,
       "default": false,
       "configurable": true,
@@ -989,6 +992,11 @@
       "npmDependencies": {},
       "environment": {
         "CAPTCHA_PROVIDER": {
+          "required": false,
+          "secret": false,
+          "generate": false
+        },
+        "CAPTCHA_SITE_KEY": {
           "required": false,
           "secret": false,
           "generate": false

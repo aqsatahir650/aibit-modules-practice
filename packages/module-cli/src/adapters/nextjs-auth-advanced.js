@@ -89,10 +89,10 @@ const CUSTOMER_PAGES = [
     {
         route: '/profile',
         component: 'ProfilePage',
-        anyOf: ['profile-management'],
+        anyOf: null,
         layout: true,
         protected: true,
-        parts: [{ tag: 'ProfileForm' }]
+        parts: [{ tag: 'ProfileScreen' }]
     },
     {
         route: '/account/security',
@@ -496,6 +496,162 @@ function isOwnedFile(source) {
     return /modules\/auth-(advanced|admin)/.test(source);
 }
 
+function featureIdsForPage(page) {
+
+    const ids = new Set(page.anyOf || []);
+
+    for (const part of page.parts || []) {
+        for (const id of part.anyOf || []) {
+            ids.add(id);
+        }
+    }
+
+    return [...ids];
+}
+
+function generatedCustomerPageVariants(page, importPath) {
+
+    const ids = featureIdsForPage(page);
+    const variants = new Set();
+    const total = ids.length === 0 ? 1 : (1 << ids.length);
+
+    for (let mask = 0; mask < total; mask += 1) {
+
+        const features = {};
+
+        ids.forEach((id, index) => {
+            features[id] = ids.length === 0
+                ? true
+                : Boolean(mask & (1 << index));
+        });
+
+        if (page.anyOf && !enabled(features, page.anyOf)) {
+            continue;
+        }
+
+        if (customerPageParts(page, features).length === 0) {
+            continue;
+        }
+
+        variants.add(customerPageSource(page, features, importPath));
+    }
+
+    return variants;
+}
+
+function isUnmodifiedGeneratedPage(current, page, importPath, admin) {
+
+    if (admin) {
+        return current === adminPageSource(page, importPath);
+    }
+
+    return generatedCustomerPageVariants(page, importPath).has(current);
+}
+
+function isInsideDirectory(parent, child) {
+
+    const relative = path.relative(parent, child);
+
+    return Boolean(relative) &&
+        !relative.startsWith('..') &&
+        !path.isAbsolute(relative);
+}
+
+function removeGeneratedPageFile(file, appRoot) {
+
+    if (!fs.existsSync(file)) {
+        return;
+    }
+
+    fs.unlinkSync(file);
+
+    let directory = path.dirname(file);
+
+    while (
+        directory !== appRoot &&
+        isInsideDirectory(appRoot, directory)
+    ) {
+
+        if (
+            !fs.existsSync(directory) ||
+            fs.readdirSync(directory).length > 0
+        ) {
+            break;
+        }
+
+        fs.rmdirSync(directory);
+        directory = path.dirname(directory);
+    }
+}
+
+function allPossiblePageEntries({
+    frontendDir,
+    appRoot,
+    ext,
+    moduleDestination,
+    adminDestination
+}) {
+
+    const entries = [];
+
+    for (const page of CUSTOMER_PAGES) {
+
+        const file = routeFile(appRoot, page.route, ext);
+
+        entries.push({
+            kind: 'page',
+            route: page.route,
+            file,
+            page,
+            admin: false,
+            importPath: importPathFor(
+                file,
+                frontendDir,
+                moduleDestination
+            )
+        });
+    }
+
+    const layoutFile = path.join(
+        appRoot,
+        'admin',
+        `layout.${ext}`
+    );
+
+    entries.push({
+        kind: 'admin-layout',
+        route: '/admin',
+        file: layoutFile,
+        page: null,
+        admin: true,
+        importPath: importPathFor(
+            layoutFile,
+            frontendDir,
+            adminDestination
+        )
+    });
+
+    for (const page of ADMIN_PAGES) {
+
+        const file = routeFile(appRoot, page.route, ext);
+
+        entries.push({
+            kind: 'admin-page',
+            route: page.route,
+            file,
+            page,
+            admin: true,
+            importPath: importPathFor(
+                file,
+                frontendDir,
+                adminDestination
+            )
+        });
+    }
+
+    return entries;
+}
+
 function planNextAuthAdvancedIntegration(
     frontendDir,
     {
@@ -763,8 +919,85 @@ function applyNextAuthAdvancedIntegration(
             continue;
         }
 
-        // Owned (references an auth-advanced module) -> retained.
+        const importPath = importPathFor(
+            page.file,
+            frontendDir,
+            page.kind === 'admin-layout' || page.kind === 'admin-page'
+                ? plan.adminDestination
+                : plan.moduleDestination
+        );
+        const definition = page.kind === 'admin-layout'
+            ? null
+            : (
+                page.kind === 'admin-page'
+                    ? ADMIN_PAGES.find(item => item.route === page.route)
+                    : CUSTOMER_PAGES.find(item => item.route === page.route)
+            );
+
+        const unmodified = page.kind === 'admin-layout'
+            ? current === adminLayoutSource(plan.language, importPath)
+            : (
+                definition &&
+                isUnmodifiedGeneratedPage(
+                    current,
+                    definition,
+                    importPath,
+                    page.kind === 'admin-page'
+                )
+            );
+
+        if (unmodified) {
+            write(page.file, current, page.desired);
+            continue;
+        }
+
+        // Customized owned pages stay in place.
         notes.push(`Existing ${page.route} page retained`);
+    }
+
+    const neededFiles = new Set(plan.pages.map(page => page.file));
+
+    for (const entry of allPossiblePageEntries({
+        frontendDir,
+        appRoot: plan.appRoot,
+        ext: extensionForLanguage(plan.language),
+        moduleDestination: plan.moduleDestination,
+        adminDestination: plan.adminDestination
+    })) {
+
+        if (neededFiles.has(entry.file) || !fs.existsSync(entry.file)) {
+            continue;
+        }
+
+        const current = readTextFile(entry.file);
+        const unmodified = entry.kind === 'admin-layout'
+            ? current === adminLayoutSource(
+                plan.language,
+                entry.importPath
+            )
+            : isUnmodifiedGeneratedPage(
+                current,
+                entry.page,
+                entry.importPath,
+                entry.admin
+            );
+
+        if (!unmodified) {
+            if (isOwnedFile(current)) {
+                notes.push(
+                    `Customized ${entry.route} page retained after feature disable`
+                );
+            }
+            continue;
+        }
+
+        changedFiles.push(entry.file);
+
+        if (apply) {
+            removeGeneratedPageFile(entry.file, plan.appRoot);
+        }
+
+        notes.push(`Removed unmodified generated ${entry.route} page`);
     }
 
     // next.config rewrite
@@ -880,6 +1113,7 @@ module.exports = {
     customerPageParts,
     CUSTOMER_PAGES,
     ADMIN_PAGES,
+    isUnmodifiedGeneratedPage,
     PROVIDER_NAME,
     DEFAULT_ROUTE_PREFIX,
     DEFAULT_MODULE_DESTINATION,

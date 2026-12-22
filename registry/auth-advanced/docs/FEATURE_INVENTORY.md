@@ -21,7 +21,7 @@ Backend paths are relative to `server/modules/auth/`.
 | Default enabled | true |
 | Prerequisites | — |
 | Incompatible with | — |
-| Frontend files | `forms/LoginForm.jsx`, `hooks/useLogin.js`, `hooks/useLogout.js` |
+| Frontend files | `forms/LoginForm.jsx`, `hooks/useLogin.js`, `hooks/useLogout.js`, `account/LogoutButton.jsx`, `account/ProfileScreen.jsx` |
 | Admin panel files | — |
 | Backend files | `controllers/AuthController.js`, `services/AuthService.js`, `services/TokenService.js` |
 | Shared files | `config/features.js`, `utils/identifiers.js` |
@@ -32,8 +32,8 @@ Backend paths are relative to `server/modules/auth/`.
 | Migrations | `001_core_auth.sql`, `002_sessions_and_tokens.sql` |
 | DB tables | `users`, `user_profiles`, `auth_sessions`, `refresh_tokens`, `login_attempts` |
 | API routes | `/login`, `/logout`, `/refresh`, `/me`, `/csrf` |
-| UI routes | `/login` |
-| Public exports | `LoginForm`, `useLogin`, `useLogout`, `useAuth` |
+| UI routes | `/login`, `/profile` |
+| Public exports | `LoginForm`, `useLogin`, `useLogout`, `useAuth`, `LogoutButton`, `ProfileScreen` |
 | External credentials | No |
 | Independent operation | **No** - Required core feature; always installed with login stack. |
 
@@ -583,7 +583,7 @@ Backend paths are relative to `server/modules/auth/`.
 
 | Field | Value |
 |---|---|
-| Description | Pluggable Turnstile or reCAPTCHA verification on high-risk endpoints. |
+| Description | Pluggable Turnstile, reCAPTCHA, or development-only test verification on high-risk endpoints. |
 | Required / optional | Optional |
 | Default enabled | false |
 | Prerequisites | `login` |
@@ -591,10 +591,10 @@ Backend paths are relative to `server/modules/auth/`.
 | Frontend files | `forms/LoginForm.jsx`, `forms/RegisterForm.jsx` |
 | Admin panel files | — |
 | Backend files | `providers/captcha/TurnstileCaptchaProvider.js`, `providers/captcha/RecaptchaProvider.js` |
-| Shared files | — |
+| Shared files | `hooks/useCaptcha.js`, `components/captcha/CaptchaWidget.jsx`, `utils/captcha.js` |
 | npm (server) | — |
 | npm (client) | — |
-| Env vars | `CAPTCHA_PROVIDER`, `CAPTCHA_SECRET_KEY` |
+| Env vars | `CAPTCHA_PROVIDER`, `CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY` |
 | Config keys | `captcha` |
 | Migrations | — |
 | DB tables | — |

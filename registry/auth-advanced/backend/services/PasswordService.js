@@ -4,20 +4,28 @@ import { normalizeEmail, isValidEmail } from '../utils/identifiers.js';
 import { renderEmailTemplate } from '../templates/emailTemplates.js';
 import { AuthError, ERROR_CODES } from '../utils/errors.js';
 import { extractClientIp } from '../utils/ip.js';
+import { enforceCaptchaIfEnabled } from '../utils/captcha.js';
 
 export class PasswordService {
-  constructor({ pool, userRepo, verificationRepo, sessionRepo, otpService, emailProvider, auditRepo, config }) {
+  constructor({ pool, userRepo, verificationRepo, sessionRepo, otpService, emailProvider, captchaProvider, auditRepo, config }) {
     this.pool = pool;
     this.userRepo = userRepo;
     this.verificationRepo = verificationRepo;
     this.sessionRepo = sessionRepo;
     this.otpService = otpService;
     this.emailProvider = emailProvider;
+    this.captchaProvider = captchaProvider;
     this.auditRepo = auditRepo;
     this.config = config;
   }
 
-  async requestPasswordReset({ identifier, channel = 'email', method = 'otp' }, req = null) {
+  async requestPasswordReset({ identifier, channel = 'email', method = 'otp', captchaToken }, req = null) {
+    await enforceCaptchaIfEnabled({
+      config: this.config,
+      captchaProvider: this.captchaProvider,
+      captchaToken,
+      req,
+    });
     if (channel !== 'email' || method !== 'otp') {
       throw new AuthError(ERROR_CODES.VALIDATION_ERROR, 'Password reset uses email OTP only.', 400);
     }

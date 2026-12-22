@@ -8,14 +8,18 @@ import { FormError, LoadingSpinner } from '../ui/Feedback.jsx';
 import { TextInput, PasswordInput, RememberMeField } from '../fields/Inputs.jsx';
 import { SocialLoginButtons } from '../social/SocialLoginButtons.jsx';
 import { PasskeyLoginButton } from '../passkeys/PasskeyManagement.jsx';
+import { useCaptcha } from '../../hooks/useCaptcha.js';
+import { CaptchaWidget } from '../captcha/CaptchaWidget.jsx';
 
 export function LoginForm({ redirectTo = null, showHeader = true }) {
-  const { features, serverConfig, clientConfig, setAuthenticatedUser, t } = useAuthContext();
+  const { features, serverConfig, clientConfig, services, setAuthenticatedUser, t } = useAuthContext();
   const nav = useRouterAdapter();
   const { login, loading: pwLoading, error: pwError } = useLogin();
 
   const canSignup = useFeature('signup');
   const canForgot = useFeature('forgot-password');
+  const canMagicLink = useFeature('magic-link-login');
+  const canPasswordless = useFeature('passwordless-login');
   const hasSocial = features['google-login'] || features['github-login'];
 
   const [identifier, setIdentifier] = useState('');
@@ -23,6 +27,10 @@ export function LoginForm({ redirectTo = null, showHeader = true }) {
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [localError, setLocalError] = useState(null);
+  const [magicEmail, setMagicEmail] = useState('');
+  const [magicMessage, setMagicMessage] = useState(null);
+  const [magicLoading, setMagicLoading] = useState(false);
+  const captcha = useCaptcha();
 
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
@@ -31,7 +39,43 @@ export function LoginForm({ redirectTo = null, showHeader = true }) {
       setLocalError('Please enter both your identifier and password.');
       return;
     }
-    await login({ identifier: identifier.trim(), identifierType: identifierTab, password, rememberMe }, redirectTo).catch(() => {});
+    if (!captcha.ensureReady()) {
+      return;
+    }
+    await login({
+      identifier: identifier.trim(),
+      identifierType: identifierTab,
+      password,
+      rememberMe,
+      ...captcha.payload,
+    }, redirectTo).catch(() => {
+      captcha.reset();
+    });
+  };
+
+  const handleMagicLink = async () => {
+    setLocalError(null);
+    setMagicMessage(null);
+    if (!magicEmail.trim()) {
+      setLocalError('Please enter your email address.');
+      return;
+    }
+    if (!captcha.ensureReady()) {
+      return;
+    }
+    setMagicLoading(true);
+    try {
+      const res = await services.requestMagicLink({
+        email: magicEmail.trim(),
+        ...captcha.payload,
+      });
+      setMagicMessage(res?.message || 'If an account exists, a sign-in link has been sent.');
+    } catch (err) {
+      captcha.reset();
+      setLocalError(err?.message || 'Unable to send a sign-in link.');
+    } finally {
+      setMagicLoading(false);
+    }
   };
 
   const enabledIdentifiers = [
@@ -62,7 +106,7 @@ export function LoginForm({ redirectTo = null, showHeader = true }) {
       ? '+14155552671'
       : 'adalovelace';
 
-  const activeError = localError || pwError;
+  const activeError = localError || pwError || captcha.error;
 
   return (
     <AuthCard>
@@ -123,10 +167,45 @@ export function LoginForm({ redirectTo = null, showHeader = true }) {
             ) : null}
           </div>
 
-          <button type="submit" className={styles.primaryBtn} disabled={pwLoading}>
+          <CaptchaWidget captcha={captcha} />
+
+          <button type="submit" className={styles.primaryBtn} disabled={pwLoading || (captcha.required && !captcha.token)}>
             {pwLoading ? <LoadingSpinner label={t('loading')} /> : t('signInBtn')}
           </button>
         </form>
+
+        {canPasswordless ? (
+          <button
+            type="button"
+            className={styles.linkBtn}
+            onClick={() => nav.push(clientConfig.routes.verifyOtp || clientConfig.routes.login)}
+          >
+            Sign in with a one-time code
+          </button>
+        ) : null}
+
+        {canMagicLink ? (
+          <div className={styles.form}>
+            <TextInput
+              name="magicEmail"
+              type="email"
+              label="Email a sign-in link"
+              placeholder="ada@example.com"
+              autoComplete="email"
+              value={magicEmail}
+              onChange={(e) => setMagicEmail(e.target.value)}
+            />
+            {magicMessage ? <p className={styles.subtitle}>{magicMessage}</p> : null}
+            <button
+              type="button"
+              className={styles.secondaryBtn}
+              disabled={magicLoading || !magicEmail.trim() || (captcha.required && !captcha.token)}
+              onClick={handleMagicLink}
+            >
+              {magicLoading ? <LoadingSpinner label="Sending link..." /> : 'Send sign-in link'}
+            </button>
+          </div>
+        ) : null}
 
         {(hasSocial || features.passkeys) ? (
           <>

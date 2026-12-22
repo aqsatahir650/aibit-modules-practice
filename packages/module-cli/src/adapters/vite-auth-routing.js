@@ -356,6 +356,14 @@ function applyViteAuthPathRouting(
 
         if (previous === nextRouterSource) {
             routerChanged = false;
+        } else if (
+            previous !== buildAuthPathRouterSource(true) &&
+            previous !== buildAuthPathRouterSource(false)
+        ) {
+            routerChanged = false;
+            notes.push(
+                'Existing authentication path router retained'
+            );
         }
     }
 

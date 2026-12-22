@@ -15,6 +15,7 @@ import { sha256Hex } from '../utils/crypto.js';
 import { extractClientIp, anonymizeIpPrefix, summarizeUserAgent } from '../utils/ip.js';
 import { renderEmailTemplate } from '../templates/emailTemplates.js';
 import { AuthError, ERROR_CODES } from '../utils/errors.js';
+import { enforceCaptchaIfEnabled } from '../utils/captcha.js';
 
 export class AuthService {
   constructor({
@@ -174,11 +175,12 @@ export class AuthService {
   }
 
   async _enforceCaptchaIfEnabled(captchaToken, req) {
-    if (!this.config.features.captcha) return;
-    const ok = await this.captchaProvider.verify(captchaToken, extractClientIp(req));
-    if (!ok) {
-      throw new AuthError(ERROR_CODES.CAPTCHA_FAILED, 'CAPTCHA verification failed.', 400);
-    }
+    await enforceCaptchaIfEnabled({
+      config: this.config,
+      captchaProvider: this.captchaProvider,
+      captchaToken,
+      req,
+    });
   }
 
   async register(rawInput, req) {
@@ -553,7 +555,8 @@ export class AuthService {
     };
   }
 
-  async requestPasswordlessOtp({ channel, destination }, req) {
+  async requestPasswordlessOtp({ channel, destination, captchaToken }, req) {
+    await this._enforceCaptchaIfEnabled(captchaToken, req);
     if (channel === 'email') {
       if (!this.config.features['email-otp']) throw new AuthError(ERROR_CODES.FEATURE_DISABLED, 'Email OTP disabled.', 404);
       if (!this.emailProvider?.isConfigured()) throw new AuthError(ERROR_CODES.PROVIDER_NOT_CONFIGURED, 'Email provider not configured.', 503);
@@ -602,7 +605,8 @@ export class AuthService {
     return this._completeLoginForUser(user, { rememberMe, method: `otp:${verified.channel}`, req });
   }
 
-  async requestMagicLink({ email }, req) {
+  async requestMagicLink({ email, captchaToken }, req) {
+    await this._enforceCaptchaIfEnabled(captchaToken, req);
     if (!this.emailProvider?.isConfigured()) {
       throw new AuthError(ERROR_CODES.PROVIDER_NOT_CONFIGURED, 'Email provider is not configured.', 503);
     }

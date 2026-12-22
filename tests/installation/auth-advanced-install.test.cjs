@@ -481,9 +481,15 @@ test('installs Next.js + Express with only login and email-login', async () => {
         assert.ok(fs.existsSync(path.join(appDir(project), 'login', `page.${project.ext}`)));
         assert.equal(fs.existsSync(path.join(appDir(project), 'register')), false);
         assert.equal(fs.existsSync(path.join(appDir(project), 'admin')), false);
-        assert.equal(fs.existsSync(path.join(appDir(project), 'profile')), false);
+        assert.ok(fs.existsSync(path.join(appDir(project), 'profile', `page.${project.ext}`)));
+        assert.match(
+            read(path.join(appDir(project), 'profile', `page.${project.ext}`)),
+            /ProfileScreen/
+        );
+        assert.match(barrel, /LogoutButton/);
+        assert.match(barrel, /ProfileScreen/);
 
-        assert.deepEqual(selectedUiRouteList(features, false), ['/login']);
+        assert.deepEqual(selectedUiRouteList(features, false), ['/login', '/profile']);
 
         // Provider wired into the layout.
         const layout = read(path.join(appDir(project), `layout.${project.ext}`));
@@ -1315,6 +1321,8 @@ test('full Vite setup installs sources, provider, proxy and backend mount', asyn
         );
         assert.match(router, /\/login/);
         assert.match(router, /\/register/);
+        assert.match(router, /\/profile/);
+        assert.match(router, /ProfileScreen/);
         assert.match(router, /\/admin\/users/);
         assert.match(router, /AdminUserManagement/);
 
