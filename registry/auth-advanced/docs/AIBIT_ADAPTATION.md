@@ -34,6 +34,8 @@ Full per-feature ownership (files, env, migrations, routes, credentials) lives i
 | `009_admin_settings.sql` | `auth_settings` | `admin-auth-settings` |
 | `010_password_reset_authorization.sql` | `password_reset_tokens.challenge_id`, `password_reset_tokens.purpose` | `forgot-password`, `reset-password` |
 
+Password recovery screens keep the first Next.js render deterministic. OTP cooldown, authorization expiry, and sessionStorage reads run after mount so prerendering and Cache Components can complete without `Date.now()` during render.
+
 **Do not rewrite previously applied migration files.** Add forward migrations if schema changes are required later.
 
 ## 4. Selective Installation Readiness

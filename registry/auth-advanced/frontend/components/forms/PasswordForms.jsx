@@ -16,6 +16,7 @@ import {
   isValidRecoveryEmail,
   loadRecoveryState,
   maskRecoveryEmail,
+  remainingResendCooldownSeconds,
   saveRecoveryState,
 } from '../../utils/passwordRecovery.js';
 
@@ -39,7 +40,7 @@ export function ForgotPasswordForm() {
   const captcha = useCaptcha();
 
   useEffect(() => {
-    setCanResume(hasPendingRecovery() || hasResetAuthorization());
+    setCanResume(hasPendingRecovery() || hasResetAuthorization(loadRecoveryState(), Date.now()));
   }, []);
 
   const handleSubmit = async (e) => {
@@ -124,16 +125,14 @@ export function ResetPasswordForm() {
   const nav = useRouterAdapter();
   const { resendReset, verifyResetOtp, confirmReset, loading, error, setError } = usePasswordReset();
 
-  const initial = loadRecoveryState();
-  const [recovery, setRecovery] = useState(initial);
+  const [recovery, setRecovery] = useState(null);
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [done, setDone] = useState(false);
-  const [cooldown, setCooldown] = useState(() => {
-    const remaining = Math.ceil(((initial?.resendAvailableAt || 0) - Date.now()) / 1000);
-    return remaining > 0 ? remaining : 0;
-  });
+  const [storageReady, setStorageReady] = useState(false);
+  const [clockMs, setClockMs] = useState(null);
+  const [cooldown, setCooldown] = useState(null);
   const captcha = useCaptcha();
 
   const otpLength = serverConfig?.otp?.length || 6;
@@ -144,20 +143,42 @@ export function ResetPasswordForm() {
     clientConfig,
     clientConfig.routes.login,
   );
-  const verified = hasResetAuthorization(recovery);
-  const pending = hasPendingRecovery(recovery);
+  const verified = storageReady && hasResetAuthorization(recovery, clockMs);
+  const pending = storageReady && hasPendingRecovery(recovery);
+  const cooldownReady = cooldown !== null;
+  const resendDisabled = loading || !cooldownReady || cooldown > 0;
 
   useEffect(() => {
-    if (!pending && !verified && !done) {
+    const stored = loadRecoveryState();
+    const now = Date.now();
+    setRecovery(stored);
+    setClockMs(now);
+    setCooldown(remainingResendCooldownSeconds(stored?.resendAvailableAt, now));
+    setStorageReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!storageReady || done) return undefined;
+    if (!pending && !verified) {
       nav.push(clientConfig.routes.forgotPassword);
     }
-  }, [pending, verified, done, nav, clientConfig.routes.forgotPassword]);
+    return undefined;
+  }, [storageReady, pending, verified, done, nav, clientConfig.routes.forgotPassword]);
 
   useEffect(() => {
-    if (cooldown <= 0) return undefined;
-    const timer = window.setInterval(() => setCooldown((value) => Math.max(value - 1, 0)), 1000);
+    if (!storageReady) return undefined;
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      const stored = loadRecoveryState();
+      setClockMs(now);
+      setCooldown(remainingResendCooldownSeconds(stored?.resendAvailableAt, now));
+      if (stored?.resetAuthorization && !hasResetAuthorization(stored, now)) {
+        const next = saveRecoveryState({ resetAuthorization: null, authorizationExpiresAt: null });
+        setRecovery(next);
+      }
+    }, 1000);
     return () => window.clearInterval(timer);
-  }, [cooldown]);
+  }, [storageReady]);
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
@@ -191,7 +212,7 @@ export function ResetPasswordForm() {
       nav.push(clientConfig.routes.forgotPassword);
       return;
     }
-    if (cooldown > 0) return;
+    if (!cooldownReady || cooldown > 0) return;
     if (!captcha.ensureReady()) {
       return;
     }
@@ -214,6 +235,7 @@ export function ResetPasswordForm() {
       });
       setRecovery(next);
       setOtp('');
+      setClockMs(Date.now());
       setCooldown(Number(res.resendCooldownSeconds || 60));
     }
   };
@@ -226,7 +248,7 @@ export function ResetPasswordForm() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
-    if (!hasResetAuthorization(recovery)) {
+    if (!hasResetAuthorization(recovery, Date.now())) {
       setError('Password reset authorization has expired. Request a new verification code.');
       const next = saveRecoveryState({ resetAuthorization: null, authorizationExpiresAt: null });
       setRecovery(next);
@@ -260,6 +282,20 @@ export function ResetPasswordForm() {
     const timer = window.setTimeout(() => nav.push(signInDestination), 1600);
     return () => window.clearTimeout(timer);
   }, [done, nav, signInDestination]);
+
+  if (!storageReady && !done) {
+    return (
+      <AuthCard>
+        <AuthHeader
+          title={t('verifyResetEmailTitle') || 'Verify Your Email'}
+          subtitle="Loading password recovery."
+        />
+        <div className={styles.form}>
+          <LoadingSpinner label="Loading password recovery..." />
+        </div>
+      </AuthCard>
+    );
+  }
 
   if (done) {
     return (
@@ -345,9 +381,9 @@ export function ResetPasswordForm() {
           type="button"
           className={styles.linkBtn}
           onClick={handleResend}
-          disabled={loading || cooldown > 0}
+          disabled={resendDisabled}
         >
-          {cooldown > 0 ? `Resend Code (${cooldown}s)` : 'Resend Code'}
+          {!cooldownReady ? 'Resend Code' : cooldown > 0 ? `Resend Code (${cooldown}s)` : 'Resend Code'}
         </button>
         <span>·</span>
         <button type="button" className={styles.linkBtn} onClick={handleChangeEmail}>

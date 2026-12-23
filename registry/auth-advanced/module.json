@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "name": "auth-advanced",
   "title": "Advanced Authentication",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "description": "Advanced multi-feature authentication: MFA, passkeys, OAuth, RBAC, multi-tenancy, audit logs, and an optional admin panel",
   "distribution": "hybrid",
   "incompatibleModules": [

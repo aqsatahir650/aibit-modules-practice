@@ -149,6 +149,7 @@ test('SMTP_FROM_EMAIL is accepted as a from-address alias', async () => {
 
 test('recovery forms verify OTP on the backend before showing the password step', () => {
     const forms = fs.readFileSync(path.join(FRONTEND, 'components/forms/PasswordForms.jsx'), 'utf8');
+    const recovery = fs.readFileSync(path.join(FRONTEND, 'utils/passwordRecovery.js'), 'utf8');
     assert.match(forms, /Verify Your Email/);
     assert.match(forms, /Verify Code/);
     assert.match(forms, /Resend Code/);
@@ -156,9 +157,22 @@ test('recovery forms verify OTP on the backend before showing the password step'
     assert.match(forms, /Back to Sign In/);
     assert.match(forms, /verifyResetOtp/);
     assert.match(forms, /resetAuthorization/);
+    assert.match(forms, /storageReady/);
+    assert.match(forms, /remainingResendCooldownSeconds/);
+    assert.match(forms, /useState\(null\)/);
+    assert.doesNotMatch(forms, /useState\(\(\) => \{/);
     assert.doesNotMatch(forms, /setStep\('password'\)/);
     assert.doesNotMatch(forms, /Enter OTP code/);
     assert.doesNotMatch(forms, /Re-enter verification code/);
+    assert.doesNotMatch(recovery, /Date\.now\(\)/);
+});
+
+test('password recovery helpers keep expiry and cooldown checks deterministic until a clock is supplied', async () => {
+    const recovery = await import(pathToFileURL(path.join(FRONTEND, 'utils/passwordRecovery.js')).href);
+    assert.equal(recovery.remainingResendCooldownSeconds(Date.now() + 5000, null), 0);
+    assert.equal(recovery.hasResetAuthorization({ resetAuthorization: 'token', authorizationExpiresAt: 1 }, null), true);
+    assert.equal(recovery.hasResetAuthorization({ resetAuthorization: 'token', authorizationExpiresAt: 1 }, 2), false);
+    assert.equal(recovery.remainingResendCooldownSeconds(10_000, 7_100), 3);
 });
 
 test(

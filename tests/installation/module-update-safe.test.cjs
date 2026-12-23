@@ -442,7 +442,7 @@ test('safe update merges Login improvements and preserves features', async () =>
         fs.readFileSync(paths.recordFile, 'utf8')
     );
 
-    assert.equal(afterRecord.version, '1.2.5');
+    assert.equal(afterRecord.version, '1.2.6');
     assert.equal(
         afterRecord.features['remember-me'],
         false

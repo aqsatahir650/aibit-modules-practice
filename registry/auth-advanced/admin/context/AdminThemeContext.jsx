@@ -13,6 +13,7 @@ export function AdminThemeProvider({ initialTheme = DEFAULT_ADMIN_THEME, childre
     ...(initialTheme || {}),
     tokens: { ...DEFAULT_ADMIN_THEME.tokens, ...(initialTheme?.tokens || {}) },
   }));
+  const [systemDark, setSystemDark] = useState(false);
 
   useEffect(() => {
     if (!initialTheme) return;
@@ -23,6 +24,15 @@ export function AdminThemeProvider({ initialTheme = DEFAULT_ADMIN_THEME, childre
     }));
   }, [initialTheme]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    setSystemDark(mq.matches);
+    const onChange = (event) => setSystemDark(event.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   const setAdminTheme = useCallback((patch) => {
     setThemeState((prev) => ({
       ...prev,
@@ -32,11 +42,11 @@ export function AdminThemeProvider({ initialTheme = DEFAULT_ADMIN_THEME, childre
   }, []);
 
   const resolvedMode = useMemo(() => {
-    if (theme.mode === 'system' && typeof window !== 'undefined') {
-      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    if (theme.mode === 'system') {
+      return systemDark ? 'dark' : 'light';
     }
     return theme.mode === 'dark' ? 'dark' : 'light';
-  }, [theme.mode]);
+  }, [theme.mode, systemDark]);
 
   const value = useMemo(
     () => ({ theme, resolvedMode, setAdminTheme }),

@@ -112,7 +112,7 @@ function createProject(framework) {
             JSON.stringify({
                 name: 'client',
                 private: true,
-                dependencies: { next: '^15.0.0', react: '^19.0.0', 'react-dom': '^19.0.0' }
+                dependencies: { next: '16.5.3', react: '^19.0.0', 'react-dom': '^19.0.0' }
             }, null, 2)
         );
         write(
@@ -167,7 +167,7 @@ function createProject(framework) {
     for (const [dir, name, version] of [
         [client, 'react', '19.0.0'],
         [client, 'react-dom', '19.0.0'],
-        [client, framework === 'nextjs' ? 'next' : 'vite', framework === 'nextjs' ? '15.0.0' : '6.0.0'],
+        [client, framework === 'nextjs' ? 'next' : 'vite', framework === 'nextjs' ? '16.5.3' : '6.0.0'],
         [server, 'express', '5.0.0'],
         [server, 'mysql2', '3.14.0'],
         [server, 'cookie-parser', '1.4.7']
@@ -290,10 +290,14 @@ test('Vite and Next.js browsers complete backend-verified password recovery', as
             } else {
                 const nextConfig = path.join(project.frontendDir, 'next.config.mjs');
                 if (fs.existsSync(nextConfig)) {
-                    fs.writeFileSync(
-                        nextConfig,
-                        read(nextConfig).replace(/localhost:4000|127\.0\.0\.1:4000/g, `127.0.0.1:${backendPort}`)
-                    );
+                    let source = read(nextConfig).replace(/localhost:4000|127\.0\.0\.1:4000/g, `127.0.0.1:${backendPort}`);
+                    if (!source.includes('cacheComponents')) {
+                        source = source.replace(
+                            'const nextConfig = {',
+                            'const nextConfig = {\n  cacheComponents: true,\n  partialPrefetching: true,'
+                        );
+                    }
+                    fs.writeFileSync(nextConfig, source);
                 }
             }
 
@@ -340,6 +344,7 @@ const auth = createAuthModule({
       devAccess: true,
       devToken: process.env.AUTH_DEV_EMAIL_TOKEN
     },
+    otp: { resendCooldownSeconds: 2, ttlSeconds: 300, maxAttempts: 5, length: 6 },
     rateLimits: { loginMax: 200, otpMax: 200, generalMax: 400 }
   }
 });
@@ -410,15 +415,30 @@ app.listen(Number(process.env.PORT), '127.0.0.1', () => {
                     { cwd: project.frontendDir, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
                 );
             } else {
+                const nextBin = path.join(project.frontendDir, 'node_modules', 'next', 'dist', 'bin', 'next');
+                const build = spawnSync(
+                    process.execPath,
+                    [nextBin, 'build'],
+                    {
+                        cwd: project.frontendDir,
+                        encoding: 'utf8',
+                        windowsHide: true,
+                        timeout: 300000,
+                        env: { ...process.env, NODE_ENV: 'production' }
+                    }
+                );
+                if (build.status !== 0) {
+                    throw new Error(`Next.js prerender build failed:\n${build.stdout}\n${build.stderr}`);
+                }
                 frontend = spawn(
                     process.execPath,
-                    [
-                        path.join(project.frontendDir, 'node_modules', 'next', 'dist', 'bin', 'next'),
-                        'dev',
-                        '--hostname', '127.0.0.1',
-                        '--port', String(frontendPort)
-                    ],
-                    { cwd: project.frontendDir, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
+                    [nextBin, 'start', '--hostname', '127.0.0.1', '--port', String(frontendPort)],
+                    {
+                        cwd: project.frontendDir,
+                        windowsHide: true,
+                        stdio: ['ignore', 'pipe', 'pipe'],
+                        env: { ...process.env, NODE_ENV: 'production' }
+                    }
                 );
             }
             frontend.stdout.on('data', captureFrontend);
@@ -466,9 +486,50 @@ app.listen(Number(process.env.PORT), '127.0.0.1', () => {
                 await page.getByLabel('Email address').fill(email);
                 await page.getByRole('button', { name: 'Send Email OTP' }).click();
                 await page.getByRole('heading', { name: 'Verify Your Email' }).waitFor();
+                await page.locator('[aria-label="Digit 1 of 6"]').waitFor();
                 assert.match(page.url(), /\/reset-password/);
                 assert.equal(page.url().includes('challengeId='), false);
                 assert.equal(await page.getByText('Enter OTP code').count(), 0);
+                assert.equal(
+                    pageErrors.some(message => /Date\.now\(\)|unstable value/i.test(message)),
+                    false,
+                    `${framework} reported a prerender error: ${pageErrors.join(' | ')}`
+                );
+                assert.equal(await page.getByText('unstable value Date.now()').count(), 0);
+
+                const resendButton = page.getByRole('button', { name: /Resend Code/ });
+                await resendButton.waitFor();
+                assert.equal(await resendButton.isDisabled(), true);
+
+                await page.reload({ waitUntil: 'domcontentloaded' });
+                await page.getByRole('heading', { name: 'Verify Your Email' }).waitFor();
+                await page.locator('[aria-label="Digit 1 of 6"]').waitFor();
+                assert.match(page.url(), /\/reset-password/);
+                assert.equal(
+                    pageErrors.some(message => /Date\.now\(\)|unstable value/i.test(message)),
+                    false,
+                    `${framework} reported a prerender error after refresh: ${pageErrors.join(' | ')}`
+                );
+
+                const firstOtpResponse = await fetch(
+                    `http://127.0.0.1:${backendPort}/api/v1/auth/dev/email-otp?to=${encodeURIComponent(email)}`,
+                    { headers: { 'x-dev-email-token': env.AUTH_DEV_EMAIL_TOKEN } }
+                );
+                const firstOtpJson = await firstOtpResponse.json();
+                assert.equal(firstOtpResponse.status, 200, JSON.stringify(firstOtpJson));
+
+                await page.getByRole('button', { name: 'Resend Code' }).waitFor({ timeout: 10000 });
+                await page.waitForFunction(() => {
+                    const button = [...document.querySelectorAll('button')].find(node => node.textContent === 'Resend Code');
+                    return Boolean(button && !button.disabled);
+                }, null, { timeout: 10000 });
+                await page.getByRole('button', { name: 'Resend Code' }).click();
+                await page.getByRole('button', { name: /Resend Code \(/ }).waitFor();
+
+                await fillOtp(page, firstOtpJson.data.otp);
+                await page.getByRole('button', { name: 'Verify Code' }).click();
+                await page.getByRole('heading', { name: 'Verify Your Email' }).waitFor();
+                assert.equal(await page.locator('#ua-newPassword').count(), 0);
 
                 await fillOtp(page, '000000');
                 await page.getByRole('button', { name: 'Verify Code' }).click();
@@ -489,7 +550,7 @@ app.listen(Number(process.env.PORT), '127.0.0.1', () => {
                 } catch (error) {
                     throw new Error(`${framework} did not reach the password screen after OTP ${otpJson.data.otp}: ${await page.locator('body').innerText()}\n${error.message}`);
                 }
-                assert.equal(await page.getByRole('button', { name: 'Resend Code' }).count(), 0);
+                assert.equal(await page.getByRole('button', { name: /Resend Code/ }).count(), 0);
                 assert.equal(await page.getByRole('button', { name: 'Re-enter verification code' }).count(), 0);
 
                 await page.locator('#ua-newPassword').fill(NEW_PASSWORD);
@@ -497,6 +558,11 @@ app.listen(Number(process.env.PORT), '127.0.0.1', () => {
                 await page.getByRole('button', { name: 'Reset Password' }).click();
                 await page.getByText('active sessions have been signed out').waitFor();
                 await page.waitForURL(/\/login/, { timeout: 10000 });
+                assert.equal(
+                    pageErrors.some(message => /Date\.now\(\)|unstable value/i.test(message)),
+                    false,
+                    `${framework} reported a prerender error during recovery: ${pageErrors.join(' | ')}`
+                );
 
                 const login = await fetch(`http://127.0.0.1:${backendPort}/api/v1/auth/login`, {
                     method: 'POST',

@@ -83,7 +83,7 @@ test('loads authentication without preview flag', () => {
 
     assert.equal(result.manifest.name, 'auth-advanced');
 
-    assert.equal(result.manifest.version, '1.2.5');
+    assert.equal(result.manifest.version, '1.2.6');
 
     assert.ok(result.inventory.files.length > 24);
 });

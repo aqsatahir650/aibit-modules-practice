@@ -20,8 +20,12 @@ export function RegisterForm({ showHeader = true }) {
   const [successNotice, setSuccessNotice] = useState(null);
   const [deliveryNotice, setDeliveryNotice] = useState(null);
   const [inviteInfo, setInviteInfo] = useState(null);
-  const inviteToken = nav.getSearchParam('invite') || '';
+  const [inviteToken, setInviteToken] = useState('');
   const captcha = useCaptcha();
+
+  useEffect(() => {
+    setInviteToken(nav.getSearchParam('invite') || '');
+  }, [nav]);
 
   useEffect(() => {
     if (inviteToken && features['invitation-registration']) {

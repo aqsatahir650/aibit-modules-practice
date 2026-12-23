@@ -265,19 +265,19 @@ function createProject() {
     };
 }
 
-test('CLI registry pin matches registry 3.0.1', () => {
+test('CLI registry pin matches registry 3.0.2', () => {
     const versions = validateCliRegistryPin();
-    assert.equal(REGISTRY_VERSION, '3.0.1');
-    assert.equal(versions.pin, '3.0.1');
-    assert.equal(versions.registryPackage, '3.0.1');
+    assert.equal(REGISTRY_VERSION, '3.0.2');
+    assert.equal(versions.pin, '3.0.2');
+    assert.equal(versions.registryPackage, '3.0.2');
 });
 
-test('cached registry 2.5.2 is ignored when 3.0.1 is required', async () => {
+test('cached registry 2.5.2 is ignored when 3.0.2 is required', async () => {
     await withIsolatedHome(home => {
         seedCache(home, '2.5.0', { authAdvancedVersion: '1.2.0' });
         seedCache(home, '2.5.2', { authAdvancedVersion: '1.2.1' });
         seedCache(home, '2.5.5');
-        seedCache(home, '3.0.1');
+        seedCache(home, '3.0.2');
 
         assert.equal(registryCacheRoot('2.5.2').startsWith(home), true);
         assert.equal(readCachedRegistry('2.5.2').version, '2.5.2');
@@ -287,36 +287,36 @@ test('cached registry 2.5.2 is ignored when 3.0.1 is required', async () => {
             '.aibit',
             'cache',
             'registries',
-            '3.0.1',
+            '3.0.2',
             'package.json'
         );
         const original = fs.readFileSync(poisoned, 'utf8');
         rewriteJson(poisoned, data => {
             data.version = '2.5.2';
         });
-        assert.equal(readCachedRegistry('3.0.1'), null);
+        assert.equal(readCachedRegistry('3.0.2'), null);
         fs.writeFileSync(poisoned, original);
 
         const provider = retrieveRegistry();
         try {
-            assert.equal(provider.version, '3.0.1');
+            assert.equal(provider.version, '3.0.2');
             assert.equal(provider.cached, true);
             const registry = loadRegistry(provider.directory);
             const advanced = loadModule(registry, 'auth-advanced');
-            assert.equal(registry.version, '3.0.1');
-            assert.equal(advanced.manifest.version, '1.2.5');
+            assert.equal(registry.version, '3.0.2');
+            assert.equal(advanced.manifest.version, '1.2.6');
         } finally {
             provider.cleanup();
         }
     });
 });
 
-test('auth-advanced 1.2.0 updates to 1.2.5 despite cached registry 2.5.0', async () => {
+test('auth-advanced 1.2.0 updates to 1.2.6 despite cached registry 2.5.0', async () => {
     await withIsolatedHome(async home => {
         seedCache(home, '2.5.0', { authAdvancedVersion: '1.2.0' });
         seedCache(home, '2.5.2', { authAdvancedVersion: '1.2.1' });
         seedCache(home, '2.5.5');
-        seedCache(home, '3.0.1');
+        seedCache(home, '3.0.2');
 
         const staleProvider = retrieveRegistry({ version: '2.5.0' });
         try {
@@ -330,8 +330,8 @@ test('auth-advanced 1.2.0 updates to 1.2.5 despite cached registry 2.5.0', async
         const provider = retrieveRegistry();
         const registry = loadRegistry(provider.directory);
         const advanced = loadModule(registry, 'auth-advanced');
-        assert.equal(provider.version, '3.0.1');
-        assert.equal(advanced.manifest.version, '1.2.5');
+        assert.equal(provider.version, '3.0.2');
+        assert.equal(advanced.manifest.version, '1.2.6');
 
         const project = createProject();
 
@@ -465,7 +465,7 @@ test('auth-advanced 1.2.0 updates to 1.2.5 despite cached registry 2.5.0', async
             );
 
             const nextRecord = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
-            assert.equal(nextRecord.version, '1.2.5');
+            assert.equal(nextRecord.version, '1.2.6');
             assert.equal(nextRecord.previousVersion, '1.2.0');
             assert.equal(nextRecord.features['remember-me'], false);
             assert.equal(nextRecord.features.captcha, false);

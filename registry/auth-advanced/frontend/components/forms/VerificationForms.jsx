@@ -15,12 +15,17 @@ export function EmailVerificationForm() {
   const nav = useRouterAdapter();
   const { verifyEmail, resendEmail, loading, error, setError } = useVerification();
 
-  const [email, setEmail] = useState(user?.email || nav.getSearchParam('email') || nav.getSearchParam('dest') || '');
+  const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [cooldown, setCooldown] = useState(0);
   const [verified, setVerified] = useState(false);
+  const [deliveryStatus, setDeliveryStatus] = useState(null);
   const captcha = useCaptcha();
-  const deliveryStatus = nav.getSearchParam('delivery');
+
+  useEffect(() => {
+    setEmail(user?.email || nav.getSearchParam('email') || nav.getSearchParam('dest') || '');
+    setDeliveryStatus(nav.getSearchParam('delivery'));
+  }, [user, nav]);
   const nextDestination = resolveUnauthenticatedDestination(
     clientConfig.routes.afterEmailVerification || clientConfig.routes.login,
     clientConfig,
@@ -111,12 +116,16 @@ export function OtpVerificationForm() {
   const { clientConfig, serverConfig, services, t } = useAuthContext();
   const nav = useRouterAdapter();
   const [destination, setDestination] = useState('');
-  const [challengeId, setChallengeId] = useState(nav.getSearchParam('challengeId') || '');
+  const [challengeId, setChallengeId] = useState('');
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
   const captcha = useCaptcha();
+
+  useEffect(() => {
+    setChallengeId(nav.getSearchParam('challengeId') || '');
+  }, [nav]);
 
   const handleSend = async () => {
     setLoading(true);

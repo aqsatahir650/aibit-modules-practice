@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { z } from 'zod';
 import styles from '../../styles/admin.module.css';
 import { useAuthAdminContext } from '../../context/AdminAuthContext.jsx';
@@ -22,10 +22,10 @@ const InviteSchema = z.object({
   expiresInHours: z.coerce.number().int().min(1, 'Minimum 1 hour').max(720, 'Maximum 720 hours'),
 });
 
-function resolveInvitationStatus(inv) {
+function resolveInvitationStatus(inv, now) {
   if (inv.revoked_at) return 'revoked';
   if (inv.accepted_at) return 'accepted';
-  if (inv.expires_at && new Date(inv.expires_at).getTime() <= Date.now()) return 'expired';
+  if (now != null && inv.expires_at && new Date(inv.expires_at).getTime() <= now) return 'expired';
   return 'pending';
 }
 
@@ -65,6 +65,11 @@ export function AdminInvitationManagement({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(defaultPageSize);
   const [revokeDialog, setRevokeDialog] = useState({ open: false, invitation: null, loading: false });
+  const [nowMs, setNowMs] = useState(null);
+
+  useEffect(() => {
+    setNowMs(Date.now());
+  }, [invitations]);
 
   const confirmCfg = { ...adminConfig.confirmations, ...confirmations };
 
@@ -128,7 +133,7 @@ export function AdminInvitationManagement({
     {
       key: 'status',
       label: 'Status',
-      render: (inv) => <AdminStatusBadge status={resolveInvitationStatus(inv)} statusConfig={statusConfig} />,
+      render: (inv) => <AdminStatusBadge status={resolveInvitationStatus(inv, nowMs)} statusConfig={statusConfig} />,
     },
     {
       key: 'expires_at',

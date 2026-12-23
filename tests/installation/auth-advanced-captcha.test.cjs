@@ -424,7 +424,7 @@ test('module update preserves CAPTCHA-related client customizations', async () =
         assert.equal(updated.applied, true, JSON.stringify(updated.conflicts || updated, null, 2));
         assert.match(read(loginFile), /CLIENT_CUSTOM_MARKER/);
         const nextRecord = JSON.parse(read(recordFile));
-        assert.equal(nextRecord.version, '1.2.5');
+        assert.equal(nextRecord.version, '1.2.6');
         assert.equal(nextRecord.features.captcha, true);
     } finally {
         project.cleanup();

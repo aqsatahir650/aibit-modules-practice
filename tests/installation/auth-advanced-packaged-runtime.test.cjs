@@ -1,6 +1,6 @@
 /**
  * Mandatory pre-publish runtime validation against PACKAGED
- * CLI 3.0.1 + registry 3.0.1 tarballs:
+ * CLI 3.0.2 + registry 3.0.2 tarballs:
  *  - Next.js production build of the CLI-generated client
  *  - Express startup + MySQL migrations
  *  - login / signup / disabled APIs / feature enable / admin auth
@@ -18,11 +18,11 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const RELEASES = path.join(ROOT, 'releases');
 const CLI_TGZ = path.join(
     RELEASES,
-    'aqsatahir650-practice-module-cli-3.0.1.tgz'
+    'aqsatahir650-practice-module-cli-3.0.2.tgz'
 );
 const REGISTRY_TGZ = path.join(
     RELEASES,
-    'aqsatahir650-practice-module-registry-3.0.1.tgz'
+    'aqsatahir650-practice-module-registry-3.0.2.tgz'
 );
 
 const ADVANCED_FEATURES = Object.keys(
@@ -440,7 +440,7 @@ test(
     'packaged runtime: Next production build + Express login/signup/disabled/admin',
     async (t) => {
         if (!haveArtifacts()) {
-            t.skip('CLI 3.0.1 / registry 3.0.1 artifacts missing');
+            t.skip('CLI 3.0.2 / registry 3.0.2 artifacts missing');
             return;
         }
 

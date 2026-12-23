@@ -46,13 +46,24 @@ export function clearRecoveryState() {
   if (store) store.removeItem(STORAGE_KEY);
 }
 
+export function remainingResendCooldownSeconds(resendAvailableAt, now) {
+  if (now == null) return 0;
+  const availableAt = Number(resendAvailableAt || 0);
+  if (!availableAt) return 0;
+  return Math.max(0, Math.ceil((availableAt - Number(now)) / 1000));
+}
+
 export function hasPendingRecovery(state = loadRecoveryState()) {
   return Boolean(state?.challengeId && state?.destination);
 }
 
-export function hasResetAuthorization(state = loadRecoveryState()) {
+export function hasResetAuthorization(state = loadRecoveryState(), now = null) {
   if (!state?.resetAuthorization) return false;
-  if (state.authorizationExpiresAt && Number(state.authorizationExpiresAt) <= Date.now()) {
+  if (
+    now != null &&
+    state.authorizationExpiresAt &&
+    Number(state.authorizationExpiresAt) <= Number(now)
+  ) {
     return false;
   }
   return true;

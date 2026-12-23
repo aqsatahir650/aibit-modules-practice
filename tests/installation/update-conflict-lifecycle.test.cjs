@@ -490,7 +490,7 @@ test('auth.config conflict can be resolved and continued', async () => {
         fs.readFileSync(paths.recordFile, 'utf8')
     );
 
-    assert.equal(record.version, '1.2.5');
+    assert.equal(record.version, '1.2.6');
     assert.equal(record.features.signup, true);
     assert.equal(
         record.features['remember-me'],
