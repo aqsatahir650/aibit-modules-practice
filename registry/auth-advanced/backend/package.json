@@ -1,0 +1,6 @@
+{
+    "name": "auth-advanced-backend-source",
+    "description": "Source module copied into host projects (modules/auth-advanced). Not published as an npm package.",
+    "private": true,
+    "type": "module"
+}

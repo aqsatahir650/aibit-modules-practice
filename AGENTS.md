@@ -1,0 +1,43 @@
+# Agent entry points
+
+Use these paths instead of exploring the whole repository.
+
+## Primary authentication
+
+- Canonical source: `registry/auth-advanced/`
+- Manifest: `registry/auth-advanced/module.json`
+- Feature inventory: `registry/auth-advanced/docs/FEATURE_INVENTORY.md`
+- Adaptation notes: `registry/auth-advanced/docs/AIBIT_ADAPTATION.md`
+- Focused tests: `npm run test:auth-advanced`
+
+Preserve auth-advanced 1.2.4 navigation: no auto-login after registration;
+after registration / email verification / logout / password reset go to
+`/login`; after login go to `/profile`.
+
+## CLI and registry
+
+- CLI: `packages/module-cli/`
+- Canonical registry: `registry/registry.json`
+- Build: `npm run registry:build`
+- Pin check: `npm run release:validate-pin`
+
+## Booking and future modules
+
+- Booking source packages: `packages/booking-node/`, `packages/booking-react/`
+- Booking registry placeholder: `registry/booking/`
+- Booking CLI templates: `packages/module-cli/templates/booking/`
+- Keep shared infrastructure reusable for Payments, Notifications, and
+  Staff Management.
+
+## Legacy Basic Authentication
+
+`auth` is discontinued. If a client still has it installed, detect it and
+tell the operator to use historical CLI/registry `2.2.8`. Do not convert
+databases or treat `auth` as `auth-advanced`.
+
+## Do not edit
+
+- `Vite-React-Frontend/`
+- `Node-Backend/`
+- Client MySQL databases
+- Generated `packages/module-registry/registry/` except by rebuilding

@@ -1,6 +1,10 @@
 node_modules/
 dist/
 coverage/
+.next/
+**/.next/
+build/
+out/
 
 .env
 .env.*
@@ -9,3 +13,14 @@ coverage/
 .npmrc
 *.tgz
 releases/
+
+*.log
+*-out.txt
+
+packages/module-registry/.registry-build-*/
+packages/module-registry/registry/
+
+tmp/
+temp/
+.tmp/
+.temp/

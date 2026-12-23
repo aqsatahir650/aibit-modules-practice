@@ -1,10 +1,12 @@
 {
   "name": "@aqsatahir650/practice-module-cli",
-  "version": "1.2.0",
+  "version": "3.0.2",
   "description": "AiBit common interactive module installer",
   "type": "commonjs",
   "bin": {
-    "aibit-practice": "bin/cli.js"
+    "aibit-practice": "bin/cli.js",
+    "aibit-hybrid": "bin/hybrid.js",
+    "aibit": "bin/manage.js"
   },
   "files": [
     "bin",
@@ -27,6 +29,7 @@
     "node": "^22.0.0 || ^24.0.0 || ^26.0.0"
   },
   "dependencies": {
-    "@inquirer/prompts": "9.0.0"
+    "@inquirer/prompts": "9.0.0",
+    "semver": "7.8.6"
   }
 }
