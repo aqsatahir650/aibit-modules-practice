@@ -15,6 +15,10 @@ const {
 } = require('../src/source-registry');
 
 const {
+    discontinuedModuleMessage
+} = require('../src/legacy-modules');
+
+const {
     detectProject,
     checkModuleCompatibility
 } = require('../src/compatibility');
@@ -235,6 +239,12 @@ function main() {
         throw new Error(
             'Unknown setup option'
         );
+    }
+
+    const discontinued = discontinuedModuleMessage(moduleName);
+
+    if (discontinued) {
+        throw new Error(discontinued);
     }
 
     const registry = loadRegistry(

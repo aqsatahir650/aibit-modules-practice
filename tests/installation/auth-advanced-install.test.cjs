@@ -72,9 +72,18 @@ const REGISTRY = path.join(
     'registry'
 );
 
+const {
+    plantLegacyAuthInstallation
+} = require('../helpers/legacy-auth-install.cjs');
+
 const registry = loadRegistry(REGISTRY);
 const advanced = loadModule(registry, 'auth-advanced');
-const basic = loadModule(registry, 'auth');
+const basic = {
+    manifest: {
+        name: 'auth',
+        incompatibleModules: ['auth-advanced']
+    }
+};
 
 const FEATURE_IDS = Object.keys(advanced.manifest.features);
 
@@ -758,8 +767,9 @@ test('installed basic auth blocks auth-advanced in dry-run and apply', async () 
             backendDir: project.backendDir
         });
 
-        installSource(basic, detectedProject, {
-            features: { login: true, signup: true, 'remember-me': false }
+        plantLegacyAuthInstallation({
+            frontendDir: project.frontendDir,
+            backendDir: project.backendDir
         });
 
         const detected = detectProjectPaths(project.root);
@@ -840,13 +850,10 @@ test('installed auth-advanced blocks basic auth', async () => {
             compatibility.blockers.some(item => item.type === 'incompatible-module')
         );
 
-        const planned = planSingleModuleSetup(
-            basic,
-            detected,
-            { features: { login: true, signup: true } }
+        assert.throws(
+            () => loadModule(registry, 'auth'),
+            /no longer distributed/
         );
-
-        assert.ok(planned.moduleConflicts.blockers.length > 0);
 
     } finally {
         project.cleanup();

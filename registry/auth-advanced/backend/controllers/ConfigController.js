@@ -2,6 +2,7 @@ import { resolveFieldConfiguration } from '../config/fields.js';
 import { FEATURE_DEFINITIONS } from '../config/features.js';
 import { isLocalDevelopmentEmailInspectionAllowed } from '../utils/devEmailAccess.js';
 import { publicCaptchaConfig } from '../utils/captcha.js';
+import { resolveNavigationConfig } from '../utils/navigation.js';
 
 export class ConfigController {
   constructor({ pool, emailProvider, oauthService, config }) {
@@ -61,6 +62,7 @@ export class ConfigController {
           resendCooldownSeconds: this.config.otp.resendCooldownSeconds,
         },
         verification: this.config.verification,
+        navigation: this.config.navigation || resolveNavigationConfig(this.config),
         legal: this.config.legal,
         branding: this.config.branding,
         admin: {

@@ -3,6 +3,7 @@ import { useAuthContext } from '../../context/AuthContext.jsx';
 import { usePermissions, useRoles } from '../../hooks/index.js';
 import { useRouterAdapter } from '../../context/RouterAdapterContext.jsx';
 import { LoadingSpinner } from './Feedback.jsx';
+import { resolveUnauthenticatedDestination } from '../../utils/navigation.js';
 
 /**
  * @param {{
@@ -31,11 +32,17 @@ export function ProtectedRoute({
   useEffect(() => {
     if (isLoading) return;
     if (!isAuthenticated) {
-      nav.replace(redirectTo || clientConfig.routes.login);
+      nav.replace(
+        resolveUnauthenticatedDestination(
+          redirectTo || clientConfig.routes.login,
+          clientConfig,
+          clientConfig.routes.login,
+        ),
+      );
     } else if (!roleOk || !permOk) {
       nav.replace(clientConfig.routes.unauthorized);
     }
-  }, [isLoading, isAuthenticated, roleOk, permOk, nav, redirectTo, clientConfig.routes.login, clientConfig.routes.unauthorized]);
+  }, [isLoading, isAuthenticated, roleOk, permOk, nav, redirectTo, clientConfig]);
 
   if (isLoading) {
     return fallback || (

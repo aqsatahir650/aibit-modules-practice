@@ -2,13 +2,19 @@
 export { AuthProvider, useAuthContext } from './context/AuthContext.jsx';
 export { ThemeProvider } from './context/ThemeContext.jsx';
 export { RouterAdapterProvider, useRouterAdapter } from './context/RouterAdapterContext.jsx';
-export { createClientAuthConfig, DEFAULT_ROUTES, DEFAULT_THEME, DEFAULT_LABELS } from './config/authConfig.js';
+export { createClientAuthConfig, DEFAULT_ROUTES, DEFAULT_THEME, DEFAULT_LABELS, DEFAULT_NAVIGATION } from './config/authConfig.js';
 export {
   createViteNavigationAdapter,
   createNextNavigationAdapter,
   createBrowserNavigationAdapter,
   validateClientRedirect,
 } from './utils/adapters.js';
+export {
+  resolveSafeAuthRedirect,
+  resolveAuthenticatedDestination,
+  resolveUnauthenticatedDestination,
+  applyNavigationSettings,
+} from './utils/navigation.js';
 
 // Hooks
 export {

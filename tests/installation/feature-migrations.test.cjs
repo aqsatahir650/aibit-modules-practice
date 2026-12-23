@@ -114,7 +114,7 @@ test('filterMigrationFiles keeps ordering and shared files', () => {
     );
 });
 
-test('auth registry login-owned migrations stay available for login-only', () => {
+test('auth-advanced login-owned migrations stay available for login-only', () => {
 
     const root = path.resolve(__dirname, '..', '..');
     const migrationsDir = path.join(
@@ -122,7 +122,7 @@ test('auth registry login-owned migrations stay available for login-only', () =>
         'packages',
         'module-registry',
         'registry',
-        'auth',
+        'auth-advanced',
         'migrations'
     );
 
@@ -133,7 +133,7 @@ test('auth registry login-owned migrations stay available for login-only', () =>
                 'packages',
                 'module-registry',
                 'registry',
-                'auth',
+                'auth-advanced',
                 'module.json'
             ),
             'utf8'
@@ -148,10 +148,15 @@ test('auth registry login-owned migrations stay available for login-only', () =>
         { login: true, signup: false }
     );
 
-    assert.equal(filtered.length, files.length);
+    assert.ok(filtered.length > 0);
     assert.ok(
         filtered.some(file =>
             file.name.startsWith('001_')
+        )
+    );
+    assert.ok(
+        filtered.some(file =>
+            file.name.startsWith('002_')
         )
     );
 });

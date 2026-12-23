@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createClientAuthConfig } from '../config/authConfig.js';
+import { applyNavigationSettings } from '../utils/navigation.js';
 import { createHttpClient } from '../services/httpClient.js';
 import { createAuthServices } from '../services/authService.js';
 import { ThemeProvider } from './ThemeContext.jsx';
@@ -11,10 +12,6 @@ const AuthContext = createContext(/** @type {any} */ (null));
  * @param {{ config?: any, navigationAdapter?: any, children?: any }} props
  */
 export function AuthProvider({ config: userConfig = {}, navigationAdapter = null, children }) {
-  const clientConfig = useMemo(() => createClientAuthConfig(userConfig), [userConfig]);
-  const http = useMemo(() => createHttpClient(clientConfig.apiBaseUrl), [clientConfig.apiBaseUrl]);
-  const services = useMemo(() => createAuthServices(http), [http]);
-
   const [status, setStatus] = useState('loading'); // 'loading' | 'authenticated' | 'unauthenticated'
   const [user, setUser] = useState(null);
   const [sessionId, setSessionId] = useState(null);
@@ -22,6 +19,14 @@ export function AuthProvider({ config: userConfig = {}, navigationAdapter = null
   const [serverConfig, setServerConfig] = useState(null);
   const [configError, setConfigError] = useState(null);
   const initStarted = useRef(false);
+
+  const baseClientConfig = useMemo(() => createClientAuthConfig(userConfig), [userConfig]);
+  const clientConfig = useMemo(
+    () => applyNavigationSettings(baseClientConfig, serverConfig, userConfig),
+    [baseClientConfig, serverConfig, userConfig],
+  );
+  const http = useMemo(() => createHttpClient(clientConfig.apiBaseUrl), [clientConfig.apiBaseUrl]);
+  const services = useMemo(() => createAuthServices(http), [http]);
 
   const restoreSession = useCallback(async () => {
     try {

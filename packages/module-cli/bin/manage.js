@@ -25,6 +25,11 @@ const {
 } = require('../src/source-registry');
 
 const {
+    discontinuedModuleMessage,
+    formatInstalledDiscontinuedWarning
+} = require('../src/legacy-modules');
+
+const {
     planModuleUpdate,
     applyModuleUpdate,
     planRollback,
@@ -101,8 +106,6 @@ Usage:
   aibit repair <module> [--apply] [--verbose]
   aibit rollback <module> [--apply]
   aibit migrate <module> [--apply] [--table-prefix <prefix>]
-  aibit auth create-user [--username <name>]
-      [--password-env <ENV_VAR>] [--role customer|admin]
   aibit feature enable <module> <feature> [--apply]
   aibit feature disable <module> <feature> [--apply]
 
@@ -1463,6 +1466,13 @@ async function main() {
             );
         }
 
+        const discontinuedFeatureModule =
+            discontinuedModuleMessage(targetModule);
+
+        if (discontinuedFeatureModule) {
+            throw new Error(discontinuedFeatureModule);
+        }
+
         if (action === 'disable') {
 
             const project = await resolveProjectForCli(
@@ -1743,62 +1753,9 @@ async function main() {
     }
 
     if (command === 'auth') {
-
-        const subcommand = moduleNames[0];
-
-        if (subcommand !== 'create-user') {
-            throw new Error(
-                'Usage: aibit auth create-user ' +
-                '[--username <name>] [--password-env <ENV>] [--role customer|admin]'
-            );
-        }
-
-        const project = await resolveProjectForCli(options);
-        const {
-            createAuthUser,
-            promptCreateAuthUser
-        } = require('../src/auth-provision');
-
-        let created;
-
-        if (options.username && options.passwordEnv) {
-
-            const password =
-                process.env[options.passwordEnv];
-
-            if (!password) {
-                throw new Error(
-                    `Environment variable ${options.passwordEnv} is empty or unset`
-                );
-            }
-
-            created = await createAuthUser({
-                backendDir: project.backendDir,
-                username: options.username,
-                password,
-                role: options.role || 'customer'
-            });
-
-        } else if (
-            options.username ||
-            options.passwordEnv
-        ) {
-            throw new Error(
-                'Non-interactive provisioning requires both ' +
-                '--username and --password-env'
-            );
-        } else {
-            created = await promptCreateAuthUser(
-                project.backendDir
-            );
-        }
-
-        console.log(
-            `\nCreated user ${created.username} ` +
-            `(id=${created.id}, role=${created.role})`
+        throw new Error(
+            discontinuedModuleMessage('auth')
         );
-
-        return;
     }
 
     const requiresModules = [
@@ -1825,6 +1782,12 @@ async function main() {
                 throw new Error(
                     `Invalid module name: ${name}`
                 );
+            }
+
+            const discontinued = discontinuedModuleMessage(name);
+
+            if (discontinued) {
+                throw new Error(discontinued);
             }
         }
 
@@ -1876,19 +1839,35 @@ async function main() {
 
     if (command === 'doctor') {
 
+        const installed = listInstalledModules(project);
+
         console.log('\nInstalled modules:');
-        console.table(
-            listInstalledModules(project)
+        console.table(installed);
+
+        const warning = formatInstalledDiscontinuedWarning(
+            installed
         );
+
+        if (warning) {
+            console.warn(`\n${warning}`);
+        }
 
         return;
     }
 
     if (command === 'installed') {
 
-        console.table(
-            listInstalledModules(project)
+        const installed = listInstalledModules(project);
+
+        console.table(installed);
+
+        const warning = formatInstalledDiscontinuedWarning(
+            installed
         );
+
+        if (warning) {
+            console.warn(`\n${warning}`);
+        }
 
         return;
     }

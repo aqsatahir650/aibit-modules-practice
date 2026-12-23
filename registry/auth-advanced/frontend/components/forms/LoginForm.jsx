@@ -10,11 +10,12 @@ import { SocialLoginButtons } from '../social/SocialLoginButtons.jsx';
 import { PasskeyLoginButton } from '../passkeys/PasskeyManagement.jsx';
 import { useCaptcha } from '../../hooks/useCaptcha.js';
 import { CaptchaWidget } from '../captcha/CaptchaWidget.jsx';
+import { appendQuery, resolveAuthenticatedDestination } from '../../utils/navigation.js';
 
 export function LoginForm({ redirectTo = null, showHeader = true }) {
   const { features, serverConfig, clientConfig, services, setAuthenticatedUser, t } = useAuthContext();
   const nav = useRouterAdapter();
-  const { login, loading: pwLoading, error: pwError } = useLogin();
+  const { login, loading: pwLoading, error: pwError, errorCode } = useLogin();
 
   const canSignup = useFeature('signup');
   const canForgot = useFeature('forgot-password');
@@ -46,10 +47,14 @@ export function LoginForm({ redirectTo = null, showHeader = true }) {
       identifier: identifier.trim(),
       identifierType: identifierTab,
       password,
-      rememberMe,
+      rememberMe: Boolean(features['remember-me'] && rememberMe),
       ...captcha.payload,
-    }, redirectTo).catch(() => {
+    }, redirectTo).catch((err) => {
       captcha.reset();
+      if (err?.code === 'EMAIL_NOT_VERIFIED' && features['email-verification']) {
+        const email = identifier.includes('@') ? identifier.trim() : '';
+        nav.push(appendQuery(clientConfig.routes.verifyEmail, { email }));
+      }
     });
   };
 
@@ -106,7 +111,15 @@ export function LoginForm({ redirectTo = null, showHeader = true }) {
       ? '+14155552671'
       : 'adalovelace';
 
-  const activeError = localError || pwError || captcha.error;
+  const statusError =
+    errorCode === 'ACCOUNT_SUSPENDED' ||
+    errorCode === 'ACCOUNT_PENDING_APPROVAL' ||
+    errorCode === 'ACCOUNT_DEACTIVATED' ||
+    errorCode === 'ACCOUNT_LOCKED' ||
+    errorCode === 'EMAIL_NOT_VERIFIED'
+      ? pwError
+      : null;
+  const activeError = localError || statusError || pwError || captcha.error;
 
   return (
     <AuthCard>
@@ -214,7 +227,7 @@ export function LoginForm({ redirectTo = null, showHeader = true }) {
               identifier={identifier}
               onSuccess={(u) => {
                 setAuthenticatedUser(u);
-                nav.push(clientConfig.routes.afterLogin);
+                nav.push(resolveAuthenticatedDestination(clientConfig, nav, redirectTo));
               }}
               onMfaRequired={() => nav.push(clientConfig.routes.mfa)}
               onError={(msg) => setLocalError(msg)}

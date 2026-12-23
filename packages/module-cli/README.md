@@ -25,34 +25,34 @@ aibit installed
 aibit init
 
 # Preview a single-module install
-aibit setup auth
+aibit setup auth-advanced
 
 # Apply a single-module install
-aibit setup auth --apply
+aibit setup auth-advanced --apply
 
 # Apply multiple modules in one planned batch
-aibit setup auth booking inventory --apply
+aibit setup auth-advanced booking --apply
 
 # Approve a specific dependency resolution plan (CI / non-interactive)
-aibit setup auth --apply --approve-deps=<plan-id>
+aibit setup auth-advanced --apply --approve-deps=<plan-id>
 
 # Approve the printed dependency resolution plan
-aibit setup auth --apply --approve-deps
+aibit setup auth-advanced --apply --approve-deps
 
 # Show verbose npm conflict details when resolution fails
-aibit setup auth --apply --verbose
+aibit setup auth-advanced --apply --verbose
 
 # Repair application wiring for an already installed module
-aibit integrate auth
-aibit integrate auth --apply
+aibit integrate auth-advanced
+aibit integrate auth-advanced --apply
 
-aibit diff auth
+aibit diff auth-advanced
 aibit outdated
-aibit update auth --dry-run
-aibit update auth --apply
-aibit rollback auth
-aibit migrate auth
-aibit migrate auth --apply
+aibit update auth-advanced --dry-run
+aibit update auth-advanced --apply
+aibit rollback auth-advanced
+aibit migrate auth-advanced
+aibit migrate auth-advanced --apply
 
 # Enable or disable an optional feature
 aibit feature enable auth-advanced captcha --apply
@@ -114,7 +114,7 @@ aibit setup auth-advanced --apply --accept-feature-defaults `
 --preview
 ```
 
-Default registry package version: `2.5.4`.
+Default registry package version: `3.0.0`.
 
 CAPTCHA-enabled auth-advanced installs prompt for Cloudflare Turnstile, Google
 reCAPTCHA, or the development-only test provider. Non-interactive installs can

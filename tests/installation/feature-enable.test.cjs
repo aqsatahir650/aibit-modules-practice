@@ -4,12 +4,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
-const { spawn, execFileSync } = require('node:child_process');
+const { spawn } = require('node:child_process');
 
 const {
-    ensureBackendMount,
-    syncBackendFeatureFlags
-} = require('../../packages/module-cli/src/adapters/express-auth');
+    ensureBackendMount
+} = require('../../packages/module-cli/src/adapters/express-auth-advanced');
 
 const {
     applyEnableFeature,
@@ -25,6 +24,10 @@ const {
 } = require('../../packages/module-cli/src/integration-engine');
 
 const {
+    applyTablePrefix
+} = require('../../packages/module-cli/src/migrate');
+
+const {
     loadRegistry,
     loadModule
 } = require('../../packages/module-cli/src/source-registry');
@@ -38,18 +41,48 @@ const REGISTRY = path.join(
 );
 const AUTH_BACKEND = path.join(
     REGISTRY,
-    'auth',
+    'auth-advanced',
     'backend'
 );
 const MIGRATIONS = path.join(
     REGISTRY,
-    'auth',
+    'auth-advanced',
     'migrations'
 );
+
+const MODULE_NAME = 'auth-advanced';
 
 function write(file, contents) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, contents);
+}
+
+function featureMap(moduleData, enabled = []) {
+    const selected = {};
+
+    for (const id of Object.keys(moduleData.manifest.features)) {
+        selected[id] = false;
+    }
+
+    selected.login = true;
+    selected['email-login'] = true;
+
+    for (const id of enabled) {
+        selected[id] = true;
+    }
+
+    return selected;
+}
+
+function stubPackage(root, name, version) {
+    const segments = name.startsWith('@')
+        ? name.split('/')
+        : [name];
+
+    write(
+        path.join(root, 'node_modules', ...segments, 'package.json'),
+        JSON.stringify({ name, version })
+    );
 }
 
 function createProject() {
@@ -74,7 +107,10 @@ function createProject() {
             name: 'frontend',
             dependencies: {
                 react: '19.0.0',
-                vite: '6.0.0'
+                'react-dom': '19.0.0',
+                vite: '6.0.0',
+                'react-hook-form': '7.56.1',
+                zod: '3.24.2'
             }
         })
     );
@@ -85,10 +121,19 @@ function createProject() {
             name: 'backend',
             type: 'commonjs',
             dependencies: {
-                express: '5.1.0'
+                express: '5.1.0',
+                mysql2: '3.14.0'
             }
         })
     );
+
+    stubPackage(frontend, 'react', '19.0.0');
+    stubPackage(frontend, 'react-dom', '19.0.0');
+    stubPackage(frontend, 'vite', '6.0.0');
+    stubPackage(frontend, 'react-hook-form', '7.56.1');
+    stubPackage(frontend, 'zod', '3.24.2');
+    stubPackage(backend, 'express', '5.1.0');
+    stubPackage(backend, 'mysql2', '3.14.0');
 
     write(
         path.join(frontend, 'src', 'main.jsx'),
@@ -122,6 +167,11 @@ function createProject() {
         `app.listen(5055);\n`
     );
 
+    write(
+        path.join(backend, '.env'),
+        'NODE_ENV=development\n'
+    );
+
     return {
         root,
         frontendDir: frontend,
@@ -131,63 +181,82 @@ function createProject() {
     };
 }
 
-test('syncBackendFeatureFlags updates stale signup=false mounts', () => {
+function registerFormPath(project) {
+    return path.join(
+        project.frontendDir,
+        'src',
+        'modules',
+        MODULE_NAME,
+        'components',
+        'forms',
+        'RegisterForm.jsx'
+    );
+}
+
+test('ensureBackendMount updates stale signup=false auth-advanced mounts', () => {
 
     const source =
-        `async function __aibitMountAuth() {\n` +
-        `  return mountAuthModule(app, {\n` +
-        `    database: db,\n` +
-        `    sessionSecret: process.env.SESSION_SECRET,\n` +
-        `    routePrefix: '/auth',\n` +
-        `    features: { signup: false }\n` +
-        `  });\n` +
-        `}\n`;
+        `const express = require('express');\n` +
+        `const app = express();\n` +
+        `app.use(express.json());\n` +
+        `const db = {};\n` +
+        `app.listen(5055);\n`;
 
-    const synced = syncBackendFeatureFlags(source, {
-        signupEnabled: true,
-        rememberMeEnabled: false
+    const disabled = ensureBackendMount(source, {
+        features: {
+            login: true,
+            signup: false,
+            'email-login': true
+        }
+    });
+
+    assert.equal(disabled.complete, true);
+    assert.match(
+        disabled.source,
+        /['"]signup['"]\s*:\s*false/
+    );
+
+    const synced = ensureBackendMount(disabled.source, {
+        features: {
+            login: true,
+            signup: true,
+            'email-login': true
+        }
     });
 
     assert.equal(synced.changed, true);
+    assert.equal(synced.complete, true);
     assert.match(
         synced.source,
-        /features:\s*\{\s*signup:\s*true,\s*'remember-me':\s*false\s*\}/
+        /['"]signup['"]\s*:\s*true/
     );
 
-    const repaired = ensureBackendMount(source, {
-        signupEnabled: true,
-        rememberMeEnabled: false
-    });
-
-    assert.equal(repaired.changed, true);
-    assert.equal(repaired.complete, true);
-    assert.match(
-        repaired.source,
-        /features:\s*\{\s*signup:\s*true,\s*'remember-me':\s*false\s*\}/
-    );
-
-    const again = ensureBackendMount(repaired.source, {
-        signupEnabled: true,
-        rememberMeEnabled: false
+    const again = ensureBackendMount(synced.source, {
+        features: {
+            login: true,
+            signup: true,
+            'email-login': true
+        }
     });
 
     assert.equal(again.changed, false);
     assert.equal(again.complete, true);
 });
 
-test('feature enable plans Register.jsx and reconciles backend mount', async () => {
+test('feature enable plans RegisterForm.jsx and reconciles backend mount', async () => {
 
     const registry = loadRegistry(REGISTRY);
-    const moduleData = loadModule(registry, 'auth');
+    const moduleData = loadModule(registry, MODULE_NAME);
     const project = createProject();
+    const disabledFeatures = featureMap(moduleData);
 
     installSource(moduleData, project, {
-        features: { login: true, signup: false }
+        features: disabledFeatures
     });
 
-    applyApplicationIntegration('auth', project, {
+    applyApplicationIntegration(MODULE_NAME, project, {
         apply: true,
-        features: { login: true, signup: false }
+        features: disabledFeatures
     });
 
     const entry = path.join(
@@ -198,25 +267,10 @@ test('feature enable plans Register.jsx and reconciles backend mount', async () 
 
     assert.match(
         fs.readFileSync(entry, 'utf8'),
-        /signup:\s*false/
-    );
-    assert.match(
-        fs.readFileSync(entry, 'utf8'),
-        /['"]remember-me['"]\s*:\s*false/
+        /['"]signup['"]\s*:\s*false/
     );
 
-    assert.ok(
-        !fs.existsSync(
-            path.join(
-                project.frontendDir,
-                'src',
-                'modules',
-                'auth',
-                'components',
-                'Register.jsx'
-            )
-        )
-    );
+    assert.ok(!fs.existsSync(registerFormPath(project)));
 
     const planned = planEnableFeature(
         moduleData,
@@ -227,7 +281,7 @@ test('feature enable plans Register.jsx and reconciles backend mount', async () 
     assert.equal(planned.alreadyEnabled, false);
     assert.ok(
         planned.filesToAdd.some(file =>
-            file.path.includes('Register.jsx')
+            file.path.includes('RegisterForm.jsx')
         )
     );
 
@@ -238,54 +292,33 @@ test('feature enable plans Register.jsx and reconciles backend mount', async () 
         { apply: true }
     );
 
-    assert.equal(result.complete, true);
-    assert.equal(result.status, 'enabled');
-    assert.ok(
-        fs.existsSync(
-            path.join(
-                project.frontendDir,
-                'src',
-                'modules',
-                'auth',
-                'components',
-                'Register.jsx'
-            )
-        )
+    assert.equal(
+        result.complete,
+        true,
+        JSON.stringify({
+            status: result.status,
+            inconsistencies: result.inconsistencies,
+            integration: result.integration
+        }, null, 2)
     );
+    assert.equal(result.status, 'enabled');
+    assert.ok(fs.existsSync(registerFormPath(project)));
 
     const after = fs.readFileSync(entry, 'utf8');
-    assert.match(after, /signup:\s*true/);
-    assert.match(
-        after,
-        /['"]remember-me['"]\s*:\s*false/
-    );
-
-    const config = fs.readFileSync(
-        path.join(
-            project.frontendDir,
-            'src',
-            'modules',
-            'auth',
-            'config',
-            'auth.config.js'
-        ),
-        'utf8'
-    );
-
-    assert.match(config, /signupEnabled:\s*true/);
+    assert.match(after, /['"]signup['"]\s*:\s*true/);
 
     const barrel = fs.readFileSync(
         path.join(
             project.frontendDir,
             'src',
             'modules',
-            'auth',
+            MODULE_NAME,
             'index.js'
         ),
         'utf8'
     );
 
-    assert.match(barrel, /Register/);
+    assert.match(barrel, /RegisterForm/);
 
     const again = await applyEnableFeature(
         moduleData,
@@ -318,6 +351,7 @@ function requestJson(port, method, urlPath, body, headers = {}) {
             method,
             headers: {
                 'content-type': 'application/json',
+                origin: 'http://127.0.0.1:5173',
                 ...(payload
                     ? { 'content-length': payload.length }
                     : {}),
@@ -347,6 +381,16 @@ function requestJson(port, method, urlPath, body, headers = {}) {
     });
 }
 
+function linkIfPresent(from, to) {
+    if (!fs.existsSync(from)) {
+        return false;
+    }
+
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.symlinkSync(from, to, 'junction');
+    return true;
+}
+
 test(
     'HTTP signup is disabled then enabled after feature activation',
     {
@@ -370,6 +414,29 @@ test(
             mysql2 = require('mysql2/promise');
         } catch {
             t.skip('mysql2 required');
+            return;
+        }
+
+        const requiredPackages = [
+            'express',
+            'mysql2',
+            'cookie-parser',
+            'jose',
+            'argon2',
+            'zod'
+        ];
+
+        const missingPackages = requiredPackages.filter(
+            name =>
+                !fs.existsSync(
+                    path.join(ROOT, 'node_modules', name)
+                )
+        );
+
+        if (missingPackages.length) {
+            t.skip(
+                `Missing runtime packages: ${missingPackages.join(', ')}`
+            );
             return;
         }
 
@@ -399,9 +466,12 @@ test(
                 .sort()
             ) {
                 await admin.query(
-                    fs.readFileSync(
-                        path.join(MIGRATIONS, name),
-                        'utf8'
+                    applyTablePrefix(
+                        fs.readFileSync(
+                            path.join(MIGRATIONS, name),
+                            'utf8'
+                        ),
+                        'auth_'
                     )
                 );
             }
@@ -430,51 +500,60 @@ test(
                 `DB_USER=${process.env.DB_USER || 'root'}`,
                 `DB_PASSWORD=${process.env.DB_PASSWORD || ''}`,
                 `DB_NAME=${dbName}`,
-                `SESSION_SECRET=${'a'.repeat(64)}`
+                'APP_URL=http://127.0.0.1:5173',
+                'COOKIE_SECURE=false',
+                'COOKIE_SAMESITE=lax',
+                'EMAIL_PROVIDER=test',
+                'AUTH_TABLE_PREFIX=auth_',
+                `JWT_ACCESS_SECRET=${'a'.repeat(64)}`,
+                `JWT_REFRESH_SECRET=${'b'.repeat(64)}`,
+                `OTP_HMAC_SECRET=${'c'.repeat(64)}`,
+                `ENCRYPTION_KEY=${'d'.repeat(64)}`
             ].join('\n') + '\n'
         );
 
         fs.cpSync(
             AUTH_BACKEND,
-            path.join(backendDir, 'modules', 'auth'),
+            path.join(backendDir, 'modules', MODULE_NAME),
             { recursive: true }
-        );
-
-        fs.mkdirSync(
-            path.join(
-                backendDir,
-                'node_modules',
-                '@aqsatahir650'
-            ),
-            { recursive: true }
-        );
-
-        fs.symlinkSync(
-            path.join(ROOT, 'packages', 'core-node'),
-            path.join(
-                backendDir,
-                'node_modules',
-                '@aqsatahir650',
-                'practice-core-node'
-            ),
-            'junction'
         );
 
         for (const name of [
             'express',
             'mysql2',
-            'bcryptjs',
-            'express-session',
+            'cookie-parser',
+            'jose',
+            'argon2',
+            'zod',
+            'multer',
+            'nodemailer',
+            'otpauth',
+            'qrcode',
             'dotenv'
         ]) {
-            const from = path.join(ROOT, 'node_modules', name);
-            if (fs.existsSync(from)) {
-                fs.symlinkSync(
-                    from,
-                    path.join(backendDir, 'node_modules', name),
-                    'junction'
-                );
-            }
+            linkIfPresent(
+                path.join(ROOT, 'node_modules', name),
+                path.join(backendDir, 'node_modules', name)
+            );
+        }
+
+        const simpleWebAuthn = path.join(
+            ROOT,
+            'node_modules',
+            '@simplewebauthn',
+            'server'
+        );
+
+        if (fs.existsSync(simpleWebAuthn)) {
+            linkIfPresent(
+                simpleWebAuthn,
+                path.join(
+                    backendDir,
+                    'node_modules',
+                    '@simplewebauthn',
+                    'server'
+                )
+            );
         }
 
         const entry = path.join(
@@ -485,10 +564,10 @@ test(
 
         const base =
             `const express = require('express');\n` +
-            `const mysql = require('mysql2');\n` +
+            `const mysql = require('mysql2/promise');\n` +
             `const app = express();\n` +
             `app.use(express.json());\n` +
-            `const db = mysql.createConnection({\n` +
+            `const db = mysql.createPool({\n` +
             `  host: process.env.DB_HOST,\n` +
             `  user: process.env.DB_USER,\n` +
             `  password: process.env.DB_PASSWORD || '',\n` +
@@ -498,10 +577,16 @@ test(
             `app.use((req, res) => res.status(404).json({ error: 'missing' }));\n` +
             `app.listen(0);\n`;
 
+        const disabledFeatures = {
+            login: true,
+            signup: false,
+            'email-login': true
+        };
+
         const disabled = ensureBackendMount(base, {
             backendDir,
             entryFile: entry,
-            signupEnabled: false
+            features: disabledFeatures
         });
 
         let disabledSource = disabled.source.replace(
@@ -512,10 +597,9 @@ test(
         );
 
         write(entry, disabledSource);
-        assert.match(disabledSource, /signup:\s*false/);
         assert.match(
             disabledSource,
-            /['"]remember-me['"]\s*:\s*false/
+            /['"]signup['"]\s*:\s*false/
         );
 
         function startServer() {
@@ -539,7 +623,15 @@ test(
                                 process.env.DB_PASSWORD ||
                                 '',
                             DB_NAME: dbName,
-                            SESSION_SECRET: 'a'.repeat(64)
+                            APP_URL: 'http://127.0.0.1:5173',
+                            COOKIE_SECURE: 'false',
+                            COOKIE_SAMESITE: 'lax',
+                            EMAIL_PROVIDER: 'test',
+                            AUTH_TABLE_PREFIX: 'auth_',
+                            JWT_ACCESS_SECRET: 'a'.repeat(64),
+                            JWT_REFRESH_SECRET: 'b'.repeat(64),
+                            OTP_HMAC_SECRET: 'c'.repeat(64),
+                            ENCRYPTION_KEY: 'd'.repeat(64)
                         },
                         stdio: ['ignore', 'pipe', 'pipe']
                     }
@@ -604,26 +696,29 @@ test(
             const csrf = await requestJson(
                 first.port,
                 'GET',
-                '/auth/csrf'
+                '/api/v1/auth/csrf'
             );
 
-            assert.equal(csrf.status, 200);
+            assert.equal(csrf.status, 200, csrf.body);
 
             const cookie =
                 (csrf.headers['set-cookie'] || [])
                     .map(item => item.split(';')[0])
                     .join('; ');
 
-            const csrfToken = JSON.parse(csrf.body)
-                .csrfToken;
+            const csrfToken =
+                JSON.parse(csrf.body)?.data?.csrfToken ||
+                JSON.parse(csrf.body)?.csrfToken;
 
             const blocked = await requestJson(
                 first.port,
                 'POST',
-                '/auth/signup',
+                '/api/v1/auth/register',
                 {
-                    username: 'newbie',
-                    password: 'password123'
+                    firstName: 'New',
+                    lastName: 'User',
+                    email: 'newbie@example.com',
+                    password: 'Password123!'
                 },
                 {
                     cookie,
@@ -631,7 +726,7 @@ test(
                 }
             );
 
-            assert.equal(blocked.status, 404);
+            assert.equal(blocked.status, 404, blocked.body);
 
         } finally {
             first.child.kill('SIGTERM');
@@ -646,7 +741,11 @@ test(
             {
                 backendDir,
                 entryFile: entry,
-                signupEnabled: true
+                features: {
+                    login: true,
+                    signup: true,
+                    'email-login': true
+                }
             }
         );
 
@@ -662,7 +761,10 @@ test(
         }
 
         write(entry, enabledSource);
-        assert.match(enabledSource, /signup:\s*true/);
+        assert.match(
+            enabledSource,
+            /['"]signup['"]\s*:\s*true/
+        );
 
         const second = await startServer();
 
@@ -671,7 +773,7 @@ test(
             const csrf = await requestJson(
                 second.port,
                 'GET',
-                '/auth/csrf'
+                '/api/v1/auth/csrf'
             );
 
             const cookie =
@@ -679,16 +781,19 @@ test(
                     .map(item => item.split(';')[0])
                     .join('; ');
 
-            const csrfToken = JSON.parse(csrf.body)
-                .csrfToken;
+            const csrfToken =
+                JSON.parse(csrf.body)?.data?.csrfToken ||
+                JSON.parse(csrf.body)?.csrfToken;
 
             const created = await requestJson(
                 second.port,
                 'POST',
-                '/auth/signup',
+                '/api/v1/auth/register',
                 {
-                    username: 'newbie',
-                    password: 'password123'
+                    firstName: 'New',
+                    lastName: 'User',
+                    email: 'newbie@example.com',
+                    password: 'Password123!'
                 },
                 {
                     cookie,
@@ -705,7 +810,7 @@ test(
             const loginCsrf = await requestJson(
                 second.port,
                 'GET',
-                '/auth/csrf'
+                '/api/v1/auth/csrf'
             );
 
             const loginCookie =
@@ -713,17 +818,17 @@ test(
                     .map(item => item.split(';')[0])
                     .join('; ');
 
-            const loginToken = JSON.parse(
-                loginCsrf.body
-            ).csrfToken;
+            const loginToken =
+                JSON.parse(loginCsrf.body)?.data?.csrfToken ||
+                JSON.parse(loginCsrf.body)?.csrfToken;
 
             const login = await requestJson(
                 second.port,
                 'POST',
-                '/auth/login',
+                '/api/v1/auth/login',
                 {
-                    username: 'newbie',
-                    password: 'password123'
+                    email: 'newbie@example.com',
+                    password: 'Password123!'
                 },
                 {
                     cookie: loginCookie,

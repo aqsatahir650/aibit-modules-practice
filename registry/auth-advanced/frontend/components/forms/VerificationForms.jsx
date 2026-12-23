@@ -8,17 +8,24 @@ import { FormError, FormSuccess, LoadingSpinner } from '../ui/Feedback.jsx';
 import { TextInput, OTPInput } from '../fields/Inputs.jsx';
 import { useCaptcha } from '../../hooks/useCaptcha.js';
 import { CaptchaWidget } from '../captcha/CaptchaWidget.jsx';
+import { resolveUnauthenticatedDestination } from '../../utils/navigation.js';
 
 export function EmailVerificationForm() {
   const { clientConfig, serverConfig, user, t } = useAuthContext();
   const nav = useRouterAdapter();
   const { verifyEmail, resendEmail, loading, error, setError } = useVerification();
 
-  const [email, setEmail] = useState(user?.email || '');
+  const [email, setEmail] = useState(user?.email || nav.getSearchParam('email') || nav.getSearchParam('dest') || '');
   const [code, setCode] = useState('');
   const [cooldown, setCooldown] = useState(0);
   const [verified, setVerified] = useState(false);
   const captcha = useCaptcha();
+  const deliveryStatus = nav.getSearchParam('delivery');
+  const nextDestination = resolveUnauthenticatedDestination(
+    clientConfig.routes.afterEmailVerification || clientConfig.routes.login,
+    clientConfig,
+    clientConfig.routes.login,
+  );
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -31,6 +38,12 @@ export function EmailVerificationForm() {
     const res = await verifyEmail({ email: email.trim(), code }).catch(() => null);
     if (res?.verified) setVerified(true);
   };
+
+  useEffect(() => {
+    if (!verified) return undefined;
+    const timer = window.setTimeout(() => nav.push(nextDestination), 1200);
+    return () => window.clearTimeout(timer);
+  }, [verified, nav, nextDestination]);
 
   const handleResend = async () => {
     if (!email.trim()) {
@@ -56,14 +69,17 @@ export function EmailVerificationForm() {
       <AuthHeader title={t('verifyEmailTitle')} subtitle="Enter the verification code sent to your inbox." />
       {verified ? (
         <div className={styles.form}>
-          <FormSuccess message="Your email address has been verified." />
-          <button type="button" className={styles.primaryBtn} onClick={() => nav.push(clientConfig.routes.profile)}>
-            Continue
+          <FormSuccess message="Your email address has been verified. Please sign in to continue." />
+          <button type="button" className={styles.primaryBtn} onClick={() => nav.push(nextDestination)}>
+            Continue to sign in
           </button>
         </div>
       ) : (
         <form className={styles.form} onSubmit={handleVerify}>
           <FormError message={error || captcha.error} />
+          {deliveryStatus && deliveryStatus !== 'sent' ? (
+            <FormError message="The verification email could not be delivered. Check the address and resend the code." />
+          ) : null}
           <TextInput
             name="email"
             type="email"

@@ -185,5 +185,14 @@ export function createDefaultConfig() {
     },
 
     allowedRedirectOrigins: [],
+
+    navigation: {
+      autoLoginAfterRegistration: false,
+      afterRegistration: '/login',
+      afterEmailVerification: '/login',
+      afterLogin: '/profile',
+      afterLogout: '/login',
+      afterPasswordReset: '/login',
+    },
   };
 }

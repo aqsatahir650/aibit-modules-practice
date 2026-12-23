@@ -14,6 +14,25 @@ const {
     inspectIntegrationState
 } = require('../../packages/module-cli/src/integration-engine');
 
+const ADVANCED_FEATURES = {
+    login: true,
+    'email-login': true,
+    signup: true
+};
+
+function applyAdvanced(project, extra = {}) {
+    return applyApplicationIntegration(
+        'auth-advanced',
+        project,
+        {
+            apply: true,
+            features: ADVANCED_FEATURES,
+            installAdmin: false,
+            ...extra
+        }
+    );
+}
+
 function createBaseProject(overrides = {}) {
 
     const root = fs.mkdtempSync(
@@ -115,6 +134,45 @@ function createBaseProject(overrides = {}) {
     };
 }
 
+test('planApplicationIntegration throws for discontinued basic auth', () => {
+
+    const project = createBaseProject();
+
+    assert.throws(
+        () => planApplicationIntegration('auth', project),
+        /no longer distributed/
+    );
+
+    fs.rmSync(project.root, {
+        recursive: true,
+        force: true
+    });
+});
+
+test('applyApplicationIntegration throws for discontinued basic auth', () => {
+
+    const project = createBaseProject();
+
+    assert.throws(
+        () => applyApplicationIntegration('auth', project, {
+            apply: true
+        }),
+        /no longer distributed/
+    );
+
+    const app = fs.readFileSync(
+        path.join(project.frontendDir, 'src', 'App.jsx'),
+        'utf8'
+    );
+
+    assert.match(app, /Home/);
+
+    fs.rmSync(project.root, {
+        recursive: true,
+        force: true
+    });
+});
+
 test('plans deterministic frontend and backend integration', () => {
 
     const project = createBaseProject({
@@ -143,11 +201,13 @@ test('plans deterministic frontend and backend integration', () => {
     });
 
     const plan = planApplicationIntegration(
-        'auth',
-        project
+        'auth-advanced',
+        project,
+        { features: ADVANCED_FEATURES }
     );
 
     assert.equal(plan.supported, true);
+    assert.equal(plan.module, 'auth-advanced');
     assert.ok(plan.frontend.appFile);
     assert.ok(plan.backend.serverFile);
 
@@ -161,13 +221,13 @@ test('integrates standard Vite app without React Router', () => {
 
     const project = createBaseProject();
 
-    const result = applyApplicationIntegration(
-        'auth',
-        project,
-        { apply: true }
-    );
+    const result = applyAdvanced(project);
 
-    assert.equal(result.complete, true);
+    assert.equal(result.complete, true, JSON.stringify({
+        status: result.status,
+        blockers: result.blockers,
+        instructions: result.instructions
+    }));
     assert.equal(result.applied, true);
 
     const app = fs.readFileSync(
@@ -185,7 +245,7 @@ test('integrates standard Vite app without React Router', () => {
             project.frontendDir,
             'src',
             'aibit',
-            'AiBitAuthPathRouter.jsx'
+            'AiBitAuthAdvancedPathRouter.jsx'
         ),
         'utf8'
     );
@@ -195,17 +255,24 @@ test('integrates standard Vite app without React Router', () => {
         'utf8'
     );
 
+    const server = fs.readFileSync(
+        path.join(project.backendDir, 'index.js'),
+        'utf8'
+    );
+
     assert.match(app, /function App\(/);
     assert.match(app, /Home/);
-    assert.doesNotMatch(app, /<Login\s*\/>/);
-    assert.match(main, /AiBitProvider/);
-    assert.match(main, /AiBitAuthPathRouter/);
+    assert.doesNotMatch(app, /<LoginForm\s*\/>/);
+    assert.match(main, /AuthAdvancedProvider/);
+    assert.match(main, /AiBitAuthAdvancedPathRouter/);
     assert.match(main, /StrictMode/);
-    assert.match(router, /<Login\s*\/>/);
-    assert.match(router, /<Register\s*\/>/);
+    assert.match(router, /<LoginForm\s*\/>/);
+    assert.match(router, /<RegisterForm\s*\/>/);
     assert.match(vite, /server\s*:/);
-    assert.match(vite, /['"]\/auth['"]/);
+    assert.match(vite, /['"]\/api\/v1\/auth['"]/);
     assert.match(vite, /localhost:4000/);
+    assert.match(server, /createAuthModule/);
+    assert.match(server, /modules\/auth-advanced\/index\.js/);
 
     fs.rmSync(project.root, {
         recursive: true,
@@ -243,23 +310,13 @@ test('preserves complex App hooks and routes via path router', () => {
             `}\n`
     });
 
-    // Simulate a prior incomplete install that only added an unused import.
-    fs.writeFileSync(
-        path.join(project.frontendDir, 'src', 'App.jsx'),
-        `import { Login, Register, resolveAuthConfig } from './modules/auth';\n` +
-        fs.readFileSync(
-            path.join(project.frontendDir, 'src', 'App.jsx'),
-            'utf8'
-        )
-    );
+    const result = applyAdvanced(project);
 
-    const result = applyApplicationIntegration(
-        'auth',
-        project,
-        { apply: true }
-    );
-
-    assert.equal(result.complete, true);
+    assert.equal(result.complete, true, JSON.stringify({
+        status: result.status,
+        blockers: result.blockers,
+        instructions: result.instructions
+    }));
 
     const app = fs.readFileSync(
         path.join(project.frontendDir, 'src', 'App.jsx'),
@@ -274,17 +331,10 @@ test('preserves complex App hooks and routes via path router', () => {
     assert.match(app, /useState/);
     assert.match(app, /useEffect/);
     assert.match(app, /Inventory/);
-    assert.doesNotMatch(
-        app,
-        /import\s*\{[^}]*Login[^}]*\}\s*from/
-    );
-    assert.match(main, /AiBitAuthPathRouter/);
+    assert.match(main, /AiBitAuthAdvancedPathRouter/);
+    assert.match(main, /AuthAdvancedProvider/);
 
-    const again = applyApplicationIntegration(
-        'auth',
-        project,
-        { apply: true }
-    );
+    const again = applyAdvanced(project);
 
     assert.equal(again.complete, true);
 
@@ -329,7 +379,7 @@ test('adds Vite proxy when server section is absent', () => {
         `  plugins: [react()],\n` +
         `})\n`;
 
-    const result = ensureViteProxy(source, '/auth', {
+    const result = ensureViteProxy(source, '/api/v1/auth', {
         backendPort: 4000
     });
 
@@ -337,6 +387,7 @@ test('adds Vite proxy when server section is absent', () => {
     assert.match(result.source, /plugins:\s*\[react\(\)\]/);
     assert.match(result.source, /proxy/);
     assert.match(result.source, /localhost:4000/);
+    assert.match(result.source, /\/api\/v1\/auth/);
 });
 
 test('reuses existing compatible Vite proxy', () => {
@@ -345,7 +396,7 @@ test('reuses existing compatible Vite proxy', () => {
         `export default defineConfig({\n` +
         `  server: {\n` +
         `    proxy: {\n` +
-        `      '/auth': {\n` +
+        `      '/api/v1/auth': {\n` +
         `        target: 'http://localhost:4000',\n` +
         `        changeOrigin: true\n` +
         `      }\n` +
@@ -353,7 +404,7 @@ test('reuses existing compatible Vite proxy', () => {
         `  }\n` +
         `})\n`;
 
-    const result = ensureViteProxy(source, '/auth', {
+    const result = ensureViteProxy(source, '/api/v1/auth', {
         backendPort: 4000
     });
 
@@ -367,7 +418,7 @@ test('detects conflicting Vite proxy target', () => {
         `export default defineConfig({\n` +
         `  server: {\n` +
         `    proxy: {\n` +
-        `      '/auth': {\n` +
+        `      '/api/v1/auth': {\n` +
         `        target: 'http://localhost:9999',\n` +
         `        changeOrigin: true\n` +
         `      }\n` +
@@ -375,7 +426,7 @@ test('detects conflicting Vite proxy target', () => {
         `  }\n` +
         `})\n`;
 
-    const result = ensureViteProxy(source, '/auth', {
+    const result = ensureViteProxy(source, '/api/v1/auth', {
         backendPort: 4000
     });
 
@@ -390,7 +441,7 @@ test('blocks Vite proxy when backend port is unknown', () => {
         `  plugins: []\n` +
         `})\n`;
 
-    const result = ensureViteProxy(source, '/auth', {
+    const result = ensureViteProxy(source, '/api/v1/auth', {
         backendPort: null
     });
 
@@ -453,25 +504,34 @@ test('integrates existing React Router app without replacing routes', () => {
             `app.use(express.json());\nconst db = {};\napp.listen(5000);\n`
     });
 
-    const result = applyApplicationIntegration(
-        'auth',
-        project,
-        { apply: true }
-    );
+    const result = applyAdvanced(project);
 
     const app = fs.readFileSync(
         path.join(project.frontendDir, 'src', 'App.jsx'),
         'utf8'
     );
 
-    assert.equal(result.complete, true);
+    const main = fs.readFileSync(
+        path.join(project.frontendDir, 'src', 'main.jsx'),
+        'utf8'
+    );
+
+    assert.equal(result.complete, true, JSON.stringify({
+        status: result.status,
+        blockers: result.blockers,
+        instructions: result.instructions
+    }));
     assert.match(app, /path="\/about"/);
     assert.match(app, /path="\/login"/);
     assert.match(app, /path="\/register"/);
+    assert.match(app, /LoginForm/);
+    assert.match(app, /RegisterForm/);
     assert.equal(
         (app.match(/<Routes/g) || []).length,
         1
     );
+    assert.match(main, /AuthAdvancedProvider/);
+    assert.doesNotMatch(main, /AiBitAuthAdvancedPathRouter/);
 
     fs.rmSync(project.root, {
         recursive: true,
@@ -483,19 +543,14 @@ test('duplicate integration attempts are idempotent', () => {
 
     const project = createBaseProject();
 
-    const first = applyApplicationIntegration(
-        'auth',
-        project,
-        { apply: true }
-    );
+    const first = applyAdvanced(project);
+    const second = applyAdvanced(project);
 
-    const second = applyApplicationIntegration(
-        'auth',
-        project,
-        { apply: true }
-    );
-
-    assert.equal(first.complete, true);
+    assert.equal(first.complete, true, JSON.stringify({
+        status: first.status,
+        blockers: first.blockers,
+        instructions: first.instructions
+    }));
     assert.equal(second.complete, true);
     assert.equal(second.changes.length, 0);
     assert.equal(
@@ -519,11 +574,11 @@ test('duplicate integration attempts are idempotent', () => {
     );
 
     assert.equal(mainAfterFirst, mainAfterSecond);
-    assert.match(mainAfterSecond, /AiBitAuthPathRouter/);
+    assert.match(mainAfterSecond, /AiBitAuthAdvancedPathRouter/);
     assert.match(appAfterSecond, /Home/);
     assert.equal(
         (mainAfterSecond.match(
-            /AiBitAuthPathRouter/g
+            /AiBitAuthAdvancedPathRouter/g
         ) || []).length >= 2,
         true
     );
@@ -570,15 +625,53 @@ test('respects disabled signup feature', () => {
         result.source,
         /path="\/register"/
     );
+
+    const project = createBaseProject({
+        app: withRouter
+    });
+
+    const applied = applyApplicationIntegration(
+        'auth-advanced',
+        project,
+        {
+            apply: true,
+            features: {
+                login: true,
+                'email-login': true,
+                signup: false
+            },
+            installAdmin: false
+        }
+    );
+
+    assert.equal(applied.complete, true, JSON.stringify({
+        status: applied.status,
+        blockers: applied.blockers,
+        instructions: applied.instructions
+    }));
+
+    const app = fs.readFileSync(
+        path.join(project.frontendDir, 'src', 'App.jsx'),
+        'utf8'
+    );
+
+    assert.match(app, /path="\/login"/);
+    assert.doesNotMatch(app, /path="\/register"/);
+    assert.doesNotMatch(app, /RegisterForm/);
+
+    fs.rmSync(project.root, {
+        recursive: true,
+        force: true
+    });
 });
 
-test('detects existing /auth route conflicts', () => {
+test('detects existing /api/v1/auth route conflicts', () => {
 
     const project = createBaseProject({
         server:
             `import express from 'express';\n` +
             `const app = express();\n` +
-            `app.use('/auth', (req, res) => res.end());\n` +
+            `app.use('/api/v1/auth', (req, res) => res.end());\n` +
             `app.listen(5000);\n`
     });
 
@@ -587,11 +680,7 @@ test('detects existing /auth route conflicts', () => {
         'utf8'
     );
 
-    const result = applyApplicationIntegration(
-        'auth',
-        project,
-        { apply: true }
-    );
+    const result = applyAdvanced(project);
 
     const afterApp = fs.readFileSync(
         path.join(project.frontendDir, 'src', 'App.jsx'),
@@ -612,13 +701,15 @@ test('inspectIntegrationState recognizes completed manual integration', () => {
 
     const project = createBaseProject();
 
-    applyApplicationIntegration('auth', project, {
-        apply: true
-    });
+    applyAdvanced(project);
 
     const inspection = inspectIntegrationState(
-        'auth',
-        project
+        'auth-advanced',
+        project,
+        {
+            features: ADVANCED_FEATURES,
+            installAdmin: false
+        }
     );
 
     assert.equal(inspection.alreadyIntegrated, true);

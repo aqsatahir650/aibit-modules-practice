@@ -42,9 +42,56 @@ const REGISTRY = path.join(
     'registry'
 );
 
+const FEATURES = {
+    login: true,
+    signup: true,
+    'email-login': true,
+    'remember-me': false,
+    'role-management': false,
+    'permission-management': false,
+    'admin-user-management': false,
+    'account-approval': false,
+    'account-suspension': false,
+    'security-audit-logs': false,
+    'admin-auth-settings': false
+};
+
+const LOGIN_ONLY_FEATURES = {
+    login: true,
+    signup: false,
+    'email-login': true,
+    'remember-me': false,
+    'invitation-registration': false,
+    'terms-consent': false,
+    'privacy-consent': false,
+    'marketing-consent': false,
+    'role-management': false,
+    'permission-management': false,
+    'admin-user-management': false,
+    'account-approval': false,
+    'account-suspension': false,
+    'security-audit-logs': false,
+    'admin-auth-settings': false
+};
+
 function write(file, contents) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, contents);
+}
+
+function stubPkg(root, name, version) {
+    const parts = name.startsWith('@')
+        ? name.split('/')
+        : [name];
+    write(
+        path.join(
+            root,
+            'node_modules',
+            ...parts,
+            'package.json'
+        ),
+        JSON.stringify({ name, version })
+    );
 }
 
 function createProject() {
@@ -63,16 +110,38 @@ function createProject() {
         recursive: true
     });
 
+    const frontendDeps = {
+        react: '19.0.0',
+        'react-dom': '19.0.0',
+        vite: '6.0.0',
+        axios: '1.21.1',
+        '@aqsatahir650/practice-core-react': '1.0.0',
+        '@hookform/resolvers': '5.0.1',
+        '@simplewebauthn/browser': '13.1.0',
+        'react-hook-form': '7.56.1',
+        zod: '3.24.2'
+    };
+
+    const backendDeps = {
+        express: '5.1.0',
+        mysql2: '3.14.0',
+        '@aqsatahir650/practice-core-node': '1.0.1',
+        '@simplewebauthn/server': '13.1.1',
+        argon2: '0.44.0',
+        'cookie-parser': '1.4.7',
+        jose: '6.0.10',
+        multer: '2.0.0',
+        nodemailer: '7.0.3',
+        otpauth: '9.4.0',
+        qrcode: '1.5.4',
+        zod: '3.24.2'
+    };
+
     write(
         path.join(frontend, 'package.json'),
         JSON.stringify({
             name: 'frontend',
-            dependencies: {
-                react: '19.0.0',
-                vite: '6.0.0',
-                axios: '1.21.1',
-                '@aqsatahir650/practice-core-react': '1.0.0'
-            }
+            dependencies: frontendDeps
         })
     );
 
@@ -83,33 +152,16 @@ function createProject() {
             private: true,
             type: 'commonjs',
             main: 'src/index.js',
-            dependencies: {
-                express: '5.1.0',
-                mysql2: '3.11.0',
-                '@aqsatahir650/practice-core-node': '1.0.1'
-            }
+            dependencies: backendDeps
         })
     );
 
-    function stubPkg(root, name, version) {
-        const parts = name.startsWith('@')
-            ? name.split('/')
-            : [name];
-        write(
-            path.join(
-                root,
-                'node_modules',
-                ...parts,
-                'package.json'
-            ),
-            JSON.stringify({ name, version })
-        );
+    for (const [name, version] of Object.entries(frontendDeps)) {
+        stubPkg(frontend, name, version);
     }
-
-    stubPkg(backend, '@aqsatahir650/practice-core-node', '1.0.1');
-    stubPkg(backend, 'mysql2', '3.11.0');
-    stubPkg(frontend, 'axios', '1.21.1');
-    stubPkg(frontend, '@aqsatahir650/practice-core-react', '1.0.0');
+    for (const [name, version] of Object.entries(backendDeps)) {
+        stubPkg(backend, name, version);
+    }
 
     write(
         path.join(frontend, 'src', 'main.jsx'),
@@ -156,7 +208,7 @@ function installationPaths(project) {
     const integrationDir = path.join(
         project.frontendDir,
         'aibit-integration',
-        'auth'
+        'auth-advanced'
     );
 
     return {
@@ -169,15 +221,16 @@ function installationPaths(project) {
             project.frontendDir,
             'src',
             'modules',
-            'auth',
+            'auth-advanced',
             'components',
-            'Login.jsx'
+            'forms',
+            'LoginForm.jsx'
         ),
         cssFile: path.join(
             project.frontendDir,
             'src',
             'modules',
-            'auth',
+            'auth-advanced',
             'styles',
             'auth.module.css'
         )
@@ -236,21 +289,18 @@ test('three-way merge preserves customization with upstream Login improvements',
 test('safe update merges Login improvements and preserves features', async () => {
 
     const registry = loadRegistry(REGISTRY);
-    const moduleData = loadModule(registry, 'auth');
+    const moduleData = loadModule(registry, 'auth-advanced');
     const project = createProject();
     const paths = installationPaths(project);
 
-    const features = {
-        login: true,
-        signup: true,
-        'remember-me': false
-    };
+    const features = { ...FEATURES };
 
     installSource(moduleData, project, { features });
 
-    applyApplicationIntegration('auth', project, {
+    applyApplicationIntegration('auth-advanced', project, {
         apply: true,
-        features
+        features,
+        installAdmin: false
     });
 
     const record = JSON.parse(
@@ -263,7 +313,7 @@ test('safe update merges Login improvements and preserves features', async () =>
     );
 
     const loginRecord = record.files.find(file =>
-        file.source.endsWith('components/Login.jsx')
+        file.source.endsWith('components/forms/LoginForm.jsx')
     );
 
     assert.ok(loginRecord);
@@ -278,23 +328,18 @@ test('safe update merges Login improvements and preserves features', async () =>
         'utf8'
     );
 
-    // Simulate older baseline without the new password toggle,
+    // Simulate older baseline without remember-me state,
     // then add a non-overlapping client customization.
-    const olderLogin = installedLogin
-        .replace(
-            /const \[showPassword, setShowPassword\] = useState\(false\);\r?\n\r?\n/,
-            ''
-        )
-        .replace(
-            /const \[rememberMe, setRememberMe\] = useState\(false\);\r?\n\r?\n/,
-            ''
-        );
+    const olderLogin = installedLogin.replace(
+        /const \[rememberMe, setRememberMe\] = useState\(false\);\r?\n/,
+        ''
+    );
 
     assert.notEqual(olderLogin, installedLogin);
 
     const customizedLogin = olderLogin.replace(
-        'export default function Login({',
-        '// CLIENT_CUSTOM_MARKER\nexport default function Login({'
+        'export function LoginForm({',
+        '// CLIENT_CUSTOM_MARKER\nexport function LoginForm({'
     );
 
     fs.writeFileSync(baselineLogin, olderLogin);
@@ -311,9 +356,14 @@ test('safe update merges Login improvements and preserves features', async () =>
 
     const olderCss = fs.readFileSync(baselineCss, 'utf8')
         .replace(
-            /\.container \.passwordField[\s\S]*?@keyframes aibit-auth-spin \{[\s\S]*?\}\r?\n/,
+            /\.primaryBtn \{[\s\S]*?\}\r?\n/,
             ''
         );
+
+    assert.notEqual(
+        olderCss,
+        fs.readFileSync(baselineCss, 'utf8')
+    );
 
     const customizedCss =
         olderCss +
@@ -327,8 +377,8 @@ test('safe update merges Login improvements and preserves features', async () =>
     cssRecord.originalHash = sha256(olderCss);
     cssRecord.installedHash = hashFile(paths.cssFile);
 
-    record.version = '2.3.2';
-    record.registryVersion = '2.3.2';
+    record.version = '1.2.0';
+    record.registryVersion = '1.2.0';
 
     fs.writeFileSync(
         paths.recordFile,
@@ -337,7 +387,7 @@ test('safe update merges Login improvements and preserves features', async () =>
 
     const plan = planModuleUpdate(
         registry,
-        'auth',
+        'auth-advanced',
         project
     );
 
@@ -354,7 +404,7 @@ test('safe update merges Login improvements and preserves features', async () =>
 
     const loginAction = plan.actions.find(action =>
         action.file?.source?.endsWith(
-            'components/Login.jsx'
+            'components/forms/LoginForm.jsx'
         )
     );
 
@@ -364,7 +414,7 @@ test('safe update merges Login improvements and preserves features', async () =>
     const mergedLogin = loginAction.buffer.toString('utf8');
 
     assert.match(mergedLogin, /CLIENT_CUSTOM_MARKER/);
-    assert.match(mergedLogin, /showPassword/);
+    assert.match(mergedLogin, /rememberMe/);
 
     const applied = await applyModuleUpdate(plan, {
         apply: true
@@ -378,7 +428,7 @@ test('safe update merges Login improvements and preserves features', async () =>
     );
 
     assert.match(updatedLogin, /CLIENT_CUSTOM_MARKER/);
-    assert.match(updatedLogin, /showPassword/);
+    assert.match(updatedLogin, /rememberMe/);
 
     const updatedCss = fs.readFileSync(
         paths.cssFile,
@@ -386,13 +436,13 @@ test('safe update merges Login improvements and preserves features', async () =>
     );
 
     assert.match(updatedCss, /CLIENT_CSS_MARKER/);
-    assert.match(updatedCss, /passwordField/);
+    assert.match(updatedCss, /primaryBtn/);
 
     const afterRecord = JSON.parse(
         fs.readFileSync(paths.recordFile, 'utf8')
     );
 
-    assert.equal(afterRecord.version, '2.3.4');
+    assert.equal(afterRecord.version, '1.2.4');
     assert.equal(
         afterRecord.features['remember-me'],
         false
@@ -400,20 +450,6 @@ test('safe update merges Login improvements and preserves features', async () =>
     assert.equal(
         afterRecord.features.signup,
         true
-    );
-
-    assert.equal(
-        fs.existsSync(
-            path.join(
-                project.frontendDir,
-                'src',
-                'modules',
-                'auth',
-                'components',
-                'RememberMeField.jsx'
-            )
-        ),
-        false
     );
 
     const enabled = await applyEnableFeature(
@@ -424,17 +460,14 @@ test('safe update merges Login improvements and preserves features', async () =>
     );
 
     assert.equal(enabled.complete, true);
-    assert.ok(
-        fs.existsSync(
-            path.join(
-                project.frontendDir,
-                'src',
-                'modules',
-                'auth',
-                'components',
-                'RememberMeField.jsx'
-            )
-        )
+
+    const afterEnable = JSON.parse(
+        fs.readFileSync(paths.recordFile, 'utf8')
+    );
+
+    assert.equal(
+        afterEnable.features['remember-me'],
+        true
     );
 
     const stillCustom = fs.readFileSync(
@@ -453,16 +486,12 @@ test('safe update merges Login improvements and preserves features', async () =>
 test('conflicting Login edits block update and remain recoverable', async () => {
 
     const registry = loadRegistry(REGISTRY);
-    const moduleData = loadModule(registry, 'auth');
+    const moduleData = loadModule(registry, 'auth-advanced');
     const project = createProject();
     const paths = installationPaths(project);
 
     installSource(moduleData, project, {
-        features: {
-            login: true,
-            signup: false,
-            'remember-me': false
-        }
+        features: LOGIN_ONLY_FEATURES
     });
 
     const record = JSON.parse(
@@ -470,7 +499,7 @@ test('conflicting Login edits block update and remain recoverable', async () => 
     );
 
     const loginRecord = record.files.find(file =>
-        file.source.endsWith('components/Login.jsx')
+        file.source.endsWith('components/forms/LoginForm.jsx')
     );
 
     const baselineLogin = path.join(
@@ -479,27 +508,26 @@ test('conflicting Login edits block update and remain recoverable', async () => 
     );
 
     const base =
-        'export default function Login(){ return <h1>Base</h1>; }\n';
+        'export function LoginForm(){ return <h1>Base</h1>; }\n';
     const client =
-        'export default function Login(){ return <h1>Client Title</h1>; }\n';
+        'export function LoginForm(){ return <h1>Client Title</h1>; }\n';
 
     fs.writeFileSync(baselineLogin, base);
     fs.writeFileSync(paths.loginFile, client);
 
     loginRecord.originalHash = sha256(base);
     loginRecord.installedHash = sha256(client);
-    record.version = '2.3.2';
+    record.version = '1.2.0';
 
     fs.writeFileSync(
         paths.recordFile,
         JSON.stringify(record, null, 2) + '\n'
     );
 
-    // Force an overlapping conflict against current upstream Login.
-    // Upstream Login no longer equals base and overlaps the title line.
+    // Force an overlapping conflict against current upstream LoginForm.
     const plan = planModuleUpdate(
         registry,
-        'auth',
+        'auth-advanced',
         project
     );
 
@@ -507,7 +535,7 @@ test('conflicting Login edits block update and remain recoverable', async () => 
     assert.ok(
         plan.conflicts.some(item =>
             item.type === 'merge-conflict' &&
-            String(item.source).includes('Login.jsx')
+            String(item.source).includes('LoginForm.jsx')
         )
     );
 
@@ -524,7 +552,7 @@ test('conflicting Login edits block update and remain recoverable', async () => 
     // Idempotent re-plan still reports conflict.
     const again = planModuleUpdate(
         registry,
-        'auth',
+        'auth-advanced',
         project
     );
 
@@ -539,16 +567,12 @@ test('conflicting Login edits block update and remain recoverable', async () => 
 test('successful update can roll back baselines and source', async () => {
 
     const registry = loadRegistry(REGISTRY);
-    const moduleData = loadModule(registry, 'auth');
+    const moduleData = loadModule(registry, 'auth-advanced');
     const project = createProject();
     const paths = installationPaths(project);
 
     installSource(moduleData, project, {
-        features: {
-            login: true,
-            signup: true,
-            'remember-me': false
-        }
+        features: FEATURES
     });
 
     const beforeLogin = fs.readFileSync(
@@ -561,7 +585,7 @@ test('successful update can roll back baselines and source', async () => {
     );
 
     const loginRecord = record.files.find(file =>
-        file.source.endsWith('components/Login.jsx')
+        file.source.endsWith('components/forms/LoginForm.jsx')
     );
 
     const baselineLogin = path.join(
@@ -573,14 +597,14 @@ test('successful update can roll back baselines and source', async () => {
     // then force a version bump with a trivial upstream-compatible edit.
     const older =
         beforeLogin.replace(
-            'Login Page',
-            'Login Page'
+            'LoginForm',
+            'LoginForm'
         );
 
     fs.writeFileSync(baselineLogin, older);
     loginRecord.originalHash = hashFile(baselineLogin);
     loginRecord.installedHash = hashFile(paths.loginFile);
-    record.version = '2.3.2';
+    record.version = '1.2.0';
 
     fs.writeFileSync(
         paths.recordFile,
@@ -589,12 +613,12 @@ test('successful update can roll back baselines and source', async () => {
 
     const plan = planModuleUpdate(
         registry,
-        'auth',
+        'auth-advanced',
         project
     );
 
     if (plan.conflicts?.length) {
-        // If Login cannot merge cleanly from this fixture, skip rollback path.
+        // If LoginForm cannot merge cleanly from this fixture, skip rollback path.
         assert.ok(plan.conflicts.length > 0);
         fs.rmSync(project.root, {
             recursive: true,
@@ -611,7 +635,7 @@ test('successful update can roll back baselines and source', async () => {
 
     const rollbackPlan = planRollback(
         project,
-        'auth'
+        'auth-advanced'
     );
 
     assert.ok(rollbackPlan);
@@ -626,7 +650,7 @@ test('successful update can roll back baselines and source', async () => {
         fs.readFileSync(paths.recordFile, 'utf8')
     );
 
-    assert.equal(afterRecord.version, '2.3.2');
+    assert.equal(afterRecord.version, '1.2.0');
 
     fs.rmSync(project.root, {
         recursive: true,

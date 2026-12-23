@@ -28,6 +28,7 @@ export class PasswordController {
         throw new AuthError(ERROR_CODES.VALIDATION_ERROR, parsed.error.issues[0]?.message || 'Invalid reset input.', 400);
       }
       const result = await this.passwordService.resetPassword(parsed.data, req);
+      clearAuthCookies(res, this.config);
       res.json({ success: true, data: result });
     } catch (err) {
       next(err);

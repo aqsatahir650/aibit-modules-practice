@@ -1,3 +1,7 @@
+import { DEFAULT_NAVIGATION, applyNavigationSettings } from '../utils/navigation.js';
+
+export { DEFAULT_NAVIGATION };
+
 export const DEFAULT_ROUTES = {
   login: '/login',
   register: '/register',
@@ -14,9 +18,12 @@ export const DEFAULT_ROUTES = {
   adminRoles: '/admin/roles',
   adminPermissions: '/admin/permissions',
   unauthorized: '/unauthorized',
-  afterLogin: '/profile',
-  afterRegister: '/profile',
-  afterLogout: '/login',
+  afterLogin: DEFAULT_NAVIGATION.afterLogin,
+  afterRegister: DEFAULT_NAVIGATION.afterRegistration,
+  afterRegistration: DEFAULT_NAVIGATION.afterRegistration,
+  afterEmailVerification: DEFAULT_NAVIGATION.afterEmailVerification,
+  afterLogout: DEFAULT_NAVIGATION.afterLogout,
+  afterPasswordReset: DEFAULT_NAVIGATION.afterPasswordReset,
 };
 
 export const DEFAULT_THEME = {
@@ -87,10 +94,24 @@ export function createClientAuthConfig(overrides = {}) {
     overrides.apiBaseUrl ||
     resolveDefaultApiBaseUrl();
 
-  return {
+  const navigationOverrides = overrides.navigation || {};
+  const routeOverrides = { ...(overrides.routes || {}) };
+  if (routeOverrides.afterRegister && !routeOverrides.afterRegistration) {
+    routeOverrides.afterRegistration = routeOverrides.afterRegister;
+  }
+  if (routeOverrides.afterRegistration && !routeOverrides.afterRegister) {
+    routeOverrides.afterRegister = routeOverrides.afterRegistration;
+  }
+
+  const base = {
     apiBaseUrl: String(apiBaseUrl).replace(/\/+$/, ''),
     language: overrides.language || 'en',
-    routes: { ...DEFAULT_ROUTES, ...(overrides.routes || {}) },
+    autoLoginAfterRegistration: Boolean(
+      navigationOverrides.autoLoginAfterRegistration ??
+        overrides.autoLoginAfterRegistration ??
+        DEFAULT_NAVIGATION.autoLoginAfterRegistration,
+    ),
+    routes: { ...DEFAULT_ROUTES, ...routeOverrides },
     theme: { ...DEFAULT_THEME, ...(overrides.theme || {}) },
     labels: {
       en: { ...DEFAULT_LABELS.en, ...(overrides.labels?.en || {}) },
@@ -98,4 +119,6 @@ export function createClientAuthConfig(overrides = {}) {
     },
     allowedRedirectOrigins: overrides.allowedRedirectOrigins || [],
   };
+
+  return applyNavigationSettings(base, null, overrides);
 }

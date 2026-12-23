@@ -37,10 +37,39 @@ const REGISTRY = path.join(
     'module-registry',
     'registry'
 );
+const MODULE_NAME = 'auth-advanced';
 
 function write(file, contents) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, contents);
+}
+
+function featureMap(moduleData, enabled = []) {
+    const selected = {};
+
+    for (const id of Object.keys(moduleData.manifest.features)) {
+        selected[id] = false;
+    }
+
+    selected.login = true;
+    selected['email-login'] = true;
+
+    for (const id of enabled) {
+        selected[id] = true;
+    }
+
+    return selected;
+}
+
+function stubPackage(root, name, version) {
+    const segments = name.startsWith('@')
+        ? name.split('/')
+        : [name];
+
+    write(
+        path.join(root, 'node_modules', ...segments, 'package.json'),
+        JSON.stringify({ name, version })
+    );
 }
 
 function createProject() {
@@ -66,7 +95,10 @@ function createProject() {
             private: true,
             dependencies: {
                 react: '19.0.0',
-                vite: '6.0.0'
+                'react-dom': '19.0.0',
+                vite: '6.0.0',
+                'react-hook-form': '7.56.1',
+                zod: '3.24.2'
             }
         })
     );
@@ -77,10 +109,19 @@ function createProject() {
             name: 'backend',
             type: 'commonjs',
             dependencies: {
-                express: '5.1.0'
+                express: '5.1.0',
+                mysql2: '3.14.0'
             }
         })
     );
+
+    stubPackage(frontend, 'react', '19.0.0');
+    stubPackage(frontend, 'react-dom', '19.0.0');
+    stubPackage(frontend, 'vite', '6.0.0');
+    stubPackage(frontend, 'react-hook-form', '7.56.1');
+    stubPackage(frontend, 'zod', '3.24.2');
+    stubPackage(backend, 'express', '5.1.0');
+    stubPackage(backend, 'mysql2', '3.14.0');
 
     write(
         path.join(frontend, 'src', 'main.jsx'),
@@ -114,6 +155,11 @@ function createProject() {
         `app.listen(5055);\n`
     );
 
+    write(
+        path.join(backend, '.env'),
+        'NODE_ENV=development\n'
+    );
+
     return {
         root,
         frontendDir: frontend,
@@ -123,23 +169,15 @@ function createProject() {
     };
 }
 
-function installRememberMeBase(moduleData, project) {
+function installSignupBase(moduleData, project) {
 
-    installSource(moduleData, project, {
-        features: {
-            login: true,
-            signup: true,
-            'remember-me': false
-        }
-    });
+    const features = featureMap(moduleData);
 
-    applyApplicationIntegration('auth', project, {
+    installSource(moduleData, project, { features });
+
+    applyApplicationIntegration(MODULE_NAME, project, {
         apply: true,
-        features: {
-            login: true,
-            signup: true,
-            'remember-me': false
-        }
+        features
     });
 }
 
@@ -147,7 +185,7 @@ function installationPath(project) {
     return path.join(
         project.frontendDir,
         'aibit-integration',
-        'auth',
+        MODULE_NAME,
         'installation.json'
     );
 }
@@ -171,25 +209,23 @@ function markFeatureEnabledInMetadata(project, featureId) {
     );
 }
 
-function authConfigPath(project) {
+function backendEntryPath(project) {
     return path.join(
-        project.frontendDir,
+        project.backendDir,
         'src',
-        'modules',
-        'auth',
-        'config',
-        'auth.config.js'
+        'index.js'
     );
 }
 
-function rememberMeComponentPath(project) {
+function registerFormPath(project) {
     return path.join(
         project.frontendDir,
         'src',
         'modules',
-        'auth',
+        MODULE_NAME,
         'components',
-        'RememberMeField.jsx'
+        'forms',
+        'RegisterForm.jsx'
     );
 }
 
@@ -198,56 +234,63 @@ function authBarrelPath(project) {
         project.frontendDir,
         'src',
         'modules',
-        'auth',
+        MODULE_NAME,
         'index.js'
     );
 }
 
+function staleSignupBackendFlag(project) {
+    const entry = backendEntryPath(project);
+    const source = fs.readFileSync(entry, 'utf8').replace(
+        /(['"]signup['"]\s*:\s*)true/,
+        '$1false'
+    );
+    fs.writeFileSync(entry, source, 'utf8');
+}
+
 test(
-    'stale frontend config is reported and reconciled',
+    'stale backend feature flag is reported and reconciled',
     async () => {
 
         const registry = loadRegistry(REGISTRY);
-        const moduleData = loadModule(registry, 'auth');
+        const moduleData = loadModule(registry, MODULE_NAME);
         const project = createProject();
 
-        installRememberMeBase(moduleData, project);
+        installSignupBase(moduleData, project);
 
         const enabled = await applyEnableFeature(
             moduleData,
             project,
-            'remember-me',
+            'signup',
             { apply: true }
         );
 
-        assert.equal(enabled.complete, true);
-
-        const configFile = authConfigPath(project);
-        let config = fs.readFileSync(configFile, 'utf8');
-        config = config.replace(
-            /rememberMeEnabled:\s*true/,
-            'rememberMeEnabled: false'
+        assert.equal(
+            enabled.complete,
+            true,
+            JSON.stringify(enabled.inconsistencies || enabled, null, 2)
         );
-        fs.writeFileSync(configFile, config, 'utf8');
+
+        staleSignupBackendFlag(project);
 
         const planned = planEnableFeature(
             moduleData,
             project,
-            'remember-me'
+            'signup'
         );
 
         assert.equal(planned.alreadyEnabled, true);
         assert.equal(planned.needsReconciliation, true);
         assert.ok(
             planned.inconsistencies.some(
-                item => item.type === 'stale-config'
+                item => item.type === 'stale-backend-flag'
             )
         );
 
         const dryRun = await applyEnableFeature(
             moduleData,
             project,
-            'remember-me',
+            'signup',
             { apply: false }
         );
 
@@ -257,28 +300,32 @@ test(
         );
         assert.equal(dryRun.complete, false);
         assert.match(
-            fs.readFileSync(configFile, 'utf8'),
-            /rememberMeEnabled:\s*false/
+            fs.readFileSync(backendEntryPath(project), 'utf8'),
+            /['"]signup['"]\s*:\s*false/
         );
 
         const reconciled = await applyEnableFeature(
             moduleData,
             project,
-            'remember-me',
+            'signup',
             { apply: true }
         );
 
-        assert.equal(reconciled.complete, true);
+        assert.equal(
+            reconciled.complete,
+            true,
+            JSON.stringify(reconciled.inconsistencies || reconciled, null, 2)
+        );
         assert.equal(reconciled.status, 'reconciled');
         assert.match(
-            fs.readFileSync(configFile, 'utf8'),
-            /rememberMeEnabled:\s*true/
+            fs.readFileSync(backendEntryPath(project), 'utf8'),
+            /['"]signup['"]\s*:\s*true/
         );
 
         const again = await applyEnableFeature(
             moduleData,
             project,
-            'remember-me',
+            'signup',
             { apply: true }
         );
 
@@ -298,26 +345,26 @@ test(
     async () => {
 
         const registry = loadRegistry(REGISTRY);
-        const moduleData = loadModule(registry, 'auth');
+        const moduleData = loadModule(registry, MODULE_NAME);
         const project = createProject();
 
-        installRememberMeBase(moduleData, project);
+        installSignupBase(moduleData, project);
 
         await applyEnableFeature(
             moduleData,
             project,
-            'remember-me',
+            'signup',
             { apply: true }
         );
 
-        fs.rmSync(rememberMeComponentPath(project), {
+        fs.rmSync(registerFormPath(project), {
             force: true
         });
 
         const planned = planEnableFeature(
             moduleData,
             project,
-            'remember-me'
+            'signup'
         );
 
         assert.equal(planned.needsReconciliation, true);
@@ -328,20 +375,24 @@ test(
         );
         assert.ok(
             planned.filesToAdd.some(file =>
-                file.path.includes('RememberMeField.jsx')
+                file.path.includes('RegisterForm.jsx')
             )
         );
 
         const reconciled = await applyEnableFeature(
             moduleData,
             project,
-            'remember-me',
+            'signup',
             { apply: true }
         );
 
-        assert.equal(reconciled.complete, true);
+        assert.equal(
+            reconciled.complete,
+            true,
+            JSON.stringify(reconciled.inconsistencies || reconciled, null, 2)
+        );
         assert.ok(
-            fs.existsSync(rememberMeComponentPath(project))
+            fs.existsSync(registerFormPath(project))
         );
 
         fs.rmSync(project.root, {
@@ -356,36 +407,35 @@ test(
     async () => {
 
         const registry = loadRegistry(REGISTRY);
-        const moduleData = loadModule(registry, 'auth');
+        const moduleData = loadModule(registry, MODULE_NAME);
         const project = createProject();
 
-        installRememberMeBase(moduleData, project);
+        installSignupBase(moduleData, project);
 
         await applyEnableFeature(
             moduleData,
             project,
-            'remember-me',
+            'signup',
             { apply: true }
         );
 
         const barrelFile = authBarrelPath(project);
         const barrel = fs.readFileSync(barrelFile, 'utf8')
-            .replace(
-                /export \{ default as RememberMeField \}[\s\S]*?from '\.\/components\/RememberMeField\.jsx';\s*/m,
-                ''
-            );
+            .split(/\r?\n/)
+            .filter(line => !line.includes('RegisterForm'))
+            .join('\n');
 
         fs.writeFileSync(barrelFile, barrel, 'utf8');
 
         assert.ok(
             !fs.readFileSync(barrelFile, 'utf8')
-                .includes('RememberMeField')
+                .includes('RegisterForm')
         );
 
         const planned = planEnableFeature(
             moduleData,
             project,
-            'remember-me'
+            'signup'
         );
 
         assert.equal(planned.needsReconciliation, true);
@@ -398,14 +448,18 @@ test(
         const reconciled = await applyEnableFeature(
             moduleData,
             project,
-            'remember-me',
+            'signup',
             { apply: true }
         );
 
-        assert.equal(reconciled.complete, true);
+        assert.equal(
+            reconciled.complete,
+            true,
+            JSON.stringify(reconciled.inconsistencies || reconciled, null, 2)
+        );
         assert.match(
             fs.readFileSync(barrelFile, 'utf8'),
-            /RememberMeField/
+            /RegisterForm/
         );
 
         fs.rmSync(project.root, {
@@ -420,25 +474,21 @@ test(
     async () => {
 
         const registry = loadRegistry(REGISTRY);
-        const moduleData = loadModule(registry, 'auth');
+        const moduleData = loadModule(registry, MODULE_NAME);
         const project = createProject();
 
-        installRememberMeBase(moduleData, project);
+        installSignupBase(moduleData, project);
         markFeatureEnabledInMetadata(
             project,
-            'remember-me'
+            'signup'
         );
 
         const state = inspectFeatureState(
             moduleData,
             project,
-            'remember-me',
+            'signup',
             {
-                features: {
-                    login: true,
-                    signup: true,
-                    'remember-me': true
-                }
+                features: featureMap(moduleData, ['signup'])
             }
         );
 
@@ -451,14 +501,14 @@ test(
         );
         assert.ok(
             state.inconsistencies.some(
-                item => item.type === 'stale-config'
+                item => item.type === 'stale-backend-flag'
             )
         );
 
         const dryRun = await applyEnableFeature(
             moduleData,
             project,
-            'remember-me',
+            'signup',
             { apply: false }
         );
 
@@ -468,28 +518,21 @@ test(
         const reconciled = await applyEnableFeature(
             moduleData,
             project,
-            'remember-me',
+            'signup',
             { apply: true }
         );
 
-        assert.equal(reconciled.complete, true);
+        assert.equal(
+            reconciled.complete,
+            true,
+            JSON.stringify(reconciled.inconsistencies || reconciled, null, 2)
+        );
         assert.ok(
-            fs.existsSync(rememberMeComponentPath(project))
+            fs.existsSync(registerFormPath(project))
         );
         assert.match(
-            fs.readFileSync(authConfigPath(project), 'utf8'),
-            /rememberMeEnabled:\s*true/
-        );
-        assert.match(
-            fs.readFileSync(
-                path.join(
-                    project.backendDir,
-                    'src',
-                    'index.js'
-                ),
-                'utf8'
-            ),
-            /['"]remember-me['"]\s*:\s*true/
+            fs.readFileSync(backendEntryPath(project), 'utf8'),
+            /['"]signup['"]\s*:\s*true/
         );
 
         fs.rmSync(project.root, {
@@ -504,10 +547,10 @@ test(
     async () => {
 
         const registry = loadRegistry(REGISTRY);
-        const moduleData = loadModule(registry, 'auth');
+        const moduleData = loadModule(registry, MODULE_NAME);
         const project = createProject();
 
-        installRememberMeBase(moduleData, project);
+        installSignupBase(moduleData, project);
 
         const patched = {
             ...moduleData,
@@ -515,10 +558,8 @@ test(
                 ...moduleData.manifest,
                 features: {
                     ...moduleData.manifest.features,
-                    'remember-me': {
-                        ...moduleData.manifest.features[
-                            'remember-me'
-                        ],
+                    signup: {
+                        ...moduleData.manifest.features.signup,
                         npmDependencies: {
                             'left-pad': '1.3.0'
                         }
@@ -529,34 +570,28 @@ test(
 
         markFeatureEnabledInMetadata(
             project,
-            'remember-me'
+            'signup'
         );
 
         write(
-            rememberMeComponentPath(project),
-            'export default function RememberMeField() { return null; }\n'
+            registerFormPath(project),
+            'export function RegisterForm() { return null; }\n'
         );
 
-        const configFile = authConfigPath(project);
+        const barrelFile = authBarrelPath(project);
         fs.writeFileSync(
-            configFile,
-            fs.readFileSync(configFile, 'utf8').replace(
-                /rememberMeEnabled:\s*false/,
-                'rememberMeEnabled: true'
-            ),
+            barrelFile,
+            fs.readFileSync(barrelFile, 'utf8') +
+                "\nexport { RegisterForm } from './components/forms/RegisterForm.jsx';\n",
             'utf8'
         );
 
         const state = inspectFeatureState(
             patched,
             project,
-            'remember-me',
+            'signup',
             {
-                features: {
-                    login: true,
-                    signup: true,
-                    'remember-me': true
-                }
+                features: featureMap(moduleData, ['signup'])
             }
         );
 
@@ -571,7 +606,7 @@ test(
         const planned = planEnableFeature(
             patched,
             project,
-            'remember-me'
+            'signup'
         );
 
         assert.equal(planned.needsReconciliation, true);
@@ -579,7 +614,7 @@ test(
         const dryRun = await applyEnableFeature(
             patched,
             project,
-            'remember-me',
+            'signup',
             { apply: false }
         );
 
@@ -602,42 +637,32 @@ test(
 );
 
 test(
-    'integrate repair reconciles stale config without claiming already-integrated',
+    'integrate repair reconciles stale backend flags without claiming already-integrated',
     async () => {
 
         const registry = loadRegistry(REGISTRY);
-        const moduleData = loadModule(registry, 'auth');
+        const moduleData = loadModule(registry, MODULE_NAME);
         const project = createProject();
 
-        installRememberMeBase(moduleData, project);
+        installSignupBase(moduleData, project);
 
         await applyEnableFeature(
             moduleData,
             project,
-            'remember-me',
+            'signup',
             { apply: true }
         );
 
-        const configFile = authConfigPath(project);
-        fs.writeFileSync(
-            configFile,
-            fs.readFileSync(configFile, 'utf8').replace(
-                /rememberMeEnabled:\s*true/,
-                'rememberMeEnabled: false'
-            ),
-            'utf8'
-        );
+        staleSignupBackendFlag(project);
+
+        const enabledFeatures = featureMap(moduleData, ['signup']);
 
         const dryRun = repairModuleIntegration(
-            'auth',
+            MODULE_NAME,
             project,
             {
                 apply: false,
-                features: {
-                    login: true,
-                    signup: true,
-                    'remember-me': true
-                },
+                features: enabledFeatures,
                 featureDefinitions:
                     moduleData.manifest.features,
                 manifest: moduleData.manifest,
@@ -655,15 +680,11 @@ test(
         );
 
         const applied = repairModuleIntegration(
-            'auth',
+            MODULE_NAME,
             project,
             {
                 apply: true,
-                features: {
-                    login: true,
-                    signup: true,
-                    'remember-me': true
-                },
+                features: enabledFeatures,
                 featureDefinitions:
                     moduleData.manifest.features,
                 manifest: moduleData.manifest,
@@ -672,10 +693,18 @@ test(
         );
 
         assert.match(
-            fs.readFileSync(configFile, 'utf8'),
-            /rememberMeEnabled:\s*true/
+            fs.readFileSync(backendEntryPath(project), 'utf8'),
+            /['"]signup['"]\s*:\s*true/
         );
-        assert.equal(applied.complete, true);
+        assert.equal(
+            applied.complete,
+            true,
+            JSON.stringify(
+                applied.featureInconsistencies || applied,
+                null,
+                2
+            )
+        );
 
         fs.rmSync(project.root, {
             recursive: true,
@@ -689,24 +718,28 @@ test(
     async () => {
 
         const registry = loadRegistry(REGISTRY);
-        const moduleData = loadModule(registry, 'auth');
+        const moduleData = loadModule(registry, MODULE_NAME);
         const project = createProject();
 
-        installRememberMeBase(moduleData, project);
+        installSignupBase(moduleData, project);
 
         const first = await applyEnableFeature(
             moduleData,
             project,
-            'remember-me',
+            'signup',
             { apply: true }
         );
 
-        assert.equal(first.complete, true);
+        assert.equal(
+            first.complete,
+            true,
+            JSON.stringify(first.inconsistencies || first, null, 2)
+        );
 
         const second = await applyEnableFeature(
             moduleData,
             project,
-            'remember-me',
+            'signup',
             { apply: true }
         );
 
@@ -718,7 +751,7 @@ test(
         const third = await applyEnableFeature(
             moduleData,
             project,
-            'remember-me',
+            'signup',
             { apply: false }
         );
 

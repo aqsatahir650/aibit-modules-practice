@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useAuthContext } from '../context/AuthContext.jsx';
 import { useThemeContext } from '../context/ThemeContext.jsx';
 import { useRouterAdapter } from '../context/RouterAdapterContext.jsx';
-import { validateClientRedirect } from '../utils/adapters.js';
+import { appendQuery, resolveAuthenticatedDestination, resolveUnauthenticatedDestination } from '../utils/navigation.js';
 
 export function useAuth() {
   return useAuthContext();
@@ -53,40 +53,41 @@ export function useAuthTheme() {
 }
 
 export function useLogin() {
-  const { services, setAuthenticatedUser, clientConfig } = useAuthContext();
+  const { services, setAuthenticatedUser, clientConfig, features } = useAuthContext();
   const nav = useRouterAdapter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [errorCode, setErrorCode] = useState(null);
 
   const login = useCallback(
     async (payload, redirectTo = null) => {
       setLoading(true);
       setError(null);
+      setErrorCode(null);
       try {
-        const res = await services.login(payload);
+        const res = await services.login({
+          ...payload,
+          rememberMe: Boolean(features?.['remember-me'] && payload?.rememberMe),
+        });
         if (res.mfaRequired) {
           nav.push(clientConfig.routes.mfa);
           return res;
         }
         setAuthenticatedUser(res.user);
-        const nextPath = validateClientRedirect(
-          redirectTo || nav.getSearchParam('next') || clientConfig.routes.afterLogin,
-          clientConfig.allowedRedirectOrigins,
-          clientConfig.routes.afterLogin,
-        );
-        nav.push(nextPath);
+        nav.push(resolveAuthenticatedDestination(clientConfig, nav, redirectTo));
         return res;
       } catch (err) {
         setError(err?.message || 'Sign in failed.');
+        setErrorCode(err?.code || null);
         throw err;
       } finally {
         setLoading(false);
       }
     },
-    [services, setAuthenticatedUser, clientConfig, nav],
+    [services, setAuthenticatedUser, clientConfig, nav, features],
   );
 
-  return { login, loading, error, setError };
+  return { login, loading, error, errorCode, setError };
 }
 
 export function useRegister() {
@@ -102,12 +103,17 @@ export function useRegister() {
       try {
         const res = await services.register(payload);
         if (res.requiresEmailVerification) {
-          nav.push(clientConfig.routes.verifyEmail);
+          nav.push(
+            appendQuery(clientConfig.routes.verifyEmail, {
+              email: payload?.email,
+              delivery: res.emailDelivery?.status && res.emailDelivery.status !== 'sent' ? res.emailDelivery.status : undefined,
+            }),
+          );
           return res;
         }
-        if (!res.requiresApproval && res.user) {
+        if (res.authenticated && res.user) {
           setAuthenticatedUser(res.user);
-          nav.push(clientConfig.routes.afterRegister);
+          nav.push(resolveAuthenticatedDestination(clientConfig, nav));
         }
         return res;
       } catch (err) {
@@ -134,7 +140,11 @@ export function useLogout() {
     setError(null);
     try {
       await logout();
-      const nextPath = redirectTo || clientConfig.routes.afterLogout || clientConfig.routes.login;
+      const nextPath = resolveUnauthenticatedDestination(
+        redirectTo || clientConfig.routes.afterLogout || clientConfig.routes.login,
+        clientConfig,
+        clientConfig.routes.afterLogout || clientConfig.routes.login,
+      );
       if (typeof nav.replace === 'function') {
         nav.replace(nextPath);
       } else {
@@ -184,7 +194,7 @@ export function useOTP() {
           return res;
         }
         setAuthenticatedUser(res.user);
-        nav.push(clientConfig.routes.afterLogin);
+        nav.push(resolveAuthenticatedDestination(clientConfig, nav));
         return res;
       } catch (err) {
         setError(err?.message || 'Invalid verification code.');
@@ -255,7 +265,7 @@ export function useSession() {
 }
 
 export function usePasswordReset() {
-  const { services } = useAuthContext();
+  const { services, logout } = useAuthContext();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -280,7 +290,9 @@ export function usePasswordReset() {
       setLoading(true);
       setError(null);
       try {
-        return await services.resetPassword(payload);
+        const res = await services.resetPassword(payload);
+        await logout().catch(() => {});
+        return res;
       } catch (err) {
         setError(err?.message || 'Password reset failed.');
         throw err;
@@ -288,7 +300,7 @@ export function usePasswordReset() {
         setLoading(false);
       }
     },
-    [services],
+    [services, logout],
   );
 
   return { requestReset, confirmReset, loading, error, setError };

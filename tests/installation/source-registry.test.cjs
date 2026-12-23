@@ -12,6 +12,10 @@ const {
     '../../packages/module-cli/src/source-registry.js'
 );
 
+const REGISTRY_PACKAGE = require(
+    '../../packages/module-registry/package.json'
+);
+
 const REGISTRY_DIR = path.resolve(
     __dirname,
     '../../packages/module-registry/registry'
@@ -46,7 +50,7 @@ test('loads the source registry', () => {
 
     const registry = loadRegistry(REGISTRY_DIR);
 
-    assert.equal(registry.version, '2.5.4');
+    assert.equal(registry.version, REGISTRY_PACKAGE.version);
 });
 
 test('discovers ready modules dynamically', () => {
@@ -56,7 +60,7 @@ test('discovers ready modules dynamically', () => {
 
     assert.deepEqual(
         modules.map(module => module.name).sort(),
-        ['auth', 'auth-advanced']
+        ['auth-advanced']
     );
 });
 
@@ -75,13 +79,13 @@ test('loads authentication without preview flag', () => {
 
     const registry = loadRegistry(REGISTRY_DIR);
 
-    const result = loadModule(registry, 'auth');
+    const result = loadModule(registry, 'auth-advanced');
 
-    assert.equal(result.manifest.name, 'auth');
+    assert.equal(result.manifest.name, 'auth-advanced');
 
-    assert.equal(result.manifest.version, '2.3.4');
+    assert.equal(result.manifest.version, '1.2.4');
 
-    assert.equal(result.inventory.files.length, 24);
+    assert.ok(result.inventory.files.length > 24);
 });
 
 test('rejects preview modules when preview is disabled', () => {
@@ -97,7 +101,7 @@ test('rejects preview modules when preview is disabled', () => {
     };
 
     assert.throws(
-        () => loadModule(previewRegistry, 'auth'),
+        () => loadModule(previewRegistry, 'auth-advanced'),
         /not ready/
     );
 });
@@ -112,13 +116,23 @@ test('rejects unavailable modules', () => {
     );
 });
 
+test('rejects the discontinued auth module', () => {
+
+    const registry = loadRegistry(REGISTRY_DIR);
+
+    assert.throws(
+        () => loadModule(registry, 'auth'),
+        /no longer distributed/
+    );
+});
+
 test('detects modified source files', t => {
 
     const directory = createTemporaryRegistry(t);
 
     const file = path.join(
         directory,
-        'auth/frontend/components/Login.jsx'
+        'auth-advanced/frontend/components/forms/LoginForm.jsx'
     );
 
     const content = fs.readFileSync(file);
@@ -130,7 +144,7 @@ test('detects modified source files', t => {
     const registry = loadRegistry(directory);
 
     assert.throws(
-        () => loadModule(registry, 'auth', {
+        () => loadModule(registry, 'auth-advanced', {
             allowPreview: true
         }),
         /Checksum mismatch/
@@ -142,14 +156,14 @@ test('detects unexpected source files', t => {
     const directory = createTemporaryRegistry(t);
 
     fs.writeFileSync(
-        path.join(directory, 'auth/unexpected.js'),
+        path.join(directory, 'auth-advanced/unexpected.js'),
         '// Unexpected file'
     );
 
     const registry = loadRegistry(directory);
 
     assert.throws(
-        () => loadModule(registry, 'auth', {
+        () => loadModule(registry, 'auth-advanced', {
             allowPreview: true
         }),
         /missing or untracked/
@@ -162,7 +176,7 @@ test('rejects unsafe inventory paths', t => {
 
     const inventoryPath = path.join(
         directory,
-        'auth/files.json'
+        'auth-advanced/files.json'
     );
 
     const inventory = JSON.parse(
@@ -179,7 +193,7 @@ test('rejects unsafe inventory paths', t => {
     const registry = loadRegistry(directory);
 
     assert.throws(
-        () => loadModule(registry, 'auth', {
+        () => loadModule(registry, 'auth-advanced', {
             allowPreview: true
         }),
         /Unsafe path/

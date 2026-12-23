@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import styles from '../../styles/auth.module.css';
 import { useAuthContext } from '../../context/AuthContext.jsx';
 import { useRouterAdapter } from '../../context/RouterAdapterContext.jsx';
+import { resolveAuthenticatedDestination } from '../../utils/navigation.js';
 
 const PROVIDERS = [
   { id: 'google', flag: 'google-login', label: 'Google' },
@@ -57,7 +58,7 @@ export function SocialLoginButtons({ mode = 'login', onLinked = null, onError = 
         if (event.data.linked && onLinked) {
           onLinked();
         } else if (mode === 'login') {
-          nav.push(clientConfig.routes.afterLogin);
+          nav.push(resolveAuthenticatedDestination(clientConfig, nav));
         }
       } else if (event.data?.type === 'OAUTH_MFA_REQUIRED') {
         nav.push(clientConfig.routes.mfa);
@@ -71,7 +72,7 @@ export function SocialLoginButtons({ mode = 'login', onLinked = null, onError = 
       window.removeEventListener('message', onMessage);
       stopPolling();
     };
-  }, [refreshUser, nav, clientConfig.routes.afterLogin, clientConfig.routes.mfa, mode, onLinked, onError]);
+  }, [refreshUser, nav, clientConfig, mode, onLinked, onError]);
 
   // Show buttons when the feature is selected (enabled), independent of credential configuration.
   const selectedProviders = PROVIDERS.filter((p) => features?.[p.flag]);
@@ -101,7 +102,7 @@ export function SocialLoginButtons({ mode = 'login', onLinked = null, onError = 
         setBusyProvider(null);
         const user = await refreshUser().catch(() => null);
         if (user && mode === 'login') {
-          nav.push(clientConfig.routes.afterLogin);
+          nav.push(resolveAuthenticatedDestination(clientConfig, nav));
         }
       }, 500);
     } catch (err) {

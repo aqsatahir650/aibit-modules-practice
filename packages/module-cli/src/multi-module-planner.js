@@ -496,7 +496,6 @@ function planMultiModuleInstallation(
 
             const routePrefix =
                 manifest.integration?.routePrefix ||
-                (name === 'auth' ? '/auth' : null) ||
                 (name === 'auth-advanced' ? '/api/v1/auth' : null);
 
             if (routePrefix) {
@@ -564,7 +563,6 @@ function planMultiModuleInstallation(
 }
 
 const INTEGRATION_SUPPORTED = new Set([
-    'auth',
     'auth-advanced'
 ]);
 

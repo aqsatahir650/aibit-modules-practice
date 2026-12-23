@@ -1,6 +1,6 @@
 /**
  * Mandatory pre-publish runtime validation against PACKAGED
- * CLI 2.2.8 + registry 2.5.4 tarballs:
+ * CLI 3.0.0 + registry 3.0.0 tarballs:
  *  - Next.js production build of the CLI-generated client
  *  - Express startup + MySQL migrations
  *  - login / signup / disabled APIs / feature enable / admin auth
@@ -18,11 +18,11 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const RELEASES = path.join(ROOT, 'releases');
 const CLI_TGZ = path.join(
     RELEASES,
-    'aqsatahir650-practice-module-cli-2.2.8.tgz'
+    'aqsatahir650-practice-module-cli-3.0.0.tgz'
 );
 const REGISTRY_TGZ = path.join(
     RELEASES,
-    'aqsatahir650-practice-module-registry-2.5.4.tgz'
+    'aqsatahir650-practice-module-registry-3.0.0.tgz'
 );
 
 const ADVANCED_FEATURES = Object.keys(
@@ -440,7 +440,7 @@ test(
     'packaged runtime: Next production build + Express login/signup/disabled/admin',
     async (t) => {
         if (!haveArtifacts()) {
-            t.skip('CLI 2.2.8 / registry 2.5.4 artifacts missing');
+            t.skip('CLI 3.0.0 / registry 3.0.0 artifacts missing');
             return;
         }
 
@@ -703,6 +703,17 @@ test(
                     );
                 }
 
+                {
+                    const config = await request(api, 'GET', '/config');
+                    assert.equal(config.status, 200, JSON.stringify(config.body));
+                    assert.equal(config.body?.data?.navigation?.autoLoginAfterRegistration, false);
+                    assert.equal(config.body?.data?.navigation?.afterRegistration, '/login');
+                    assert.equal(config.body?.data?.navigation?.afterLogin, '/profile');
+                    assert.equal(config.body?.data?.navigation?.afterLogout, '/login');
+                    assert.equal(config.body?.data?.navigation?.afterPasswordReset, '/login');
+                    assert.equal(JSON.stringify(config.body).includes('SMTP_PASS'), false);
+                }
+
                 // Signup + login.
                 let sessionJar = {};
                 {
@@ -731,6 +742,20 @@ test(
                         JSON.stringify(register.body)
                     );
                     assert.ok(register.body?.data?.user?.id);
+                    assert.equal(register.body?.data?.authenticated, false);
+                    assert.equal(Boolean(csrf.jar.ua_access_token), false);
+
+                    const meAfterRegister = await request(
+                        api,
+                        'GET',
+                        '/me',
+                        { jar: csrf.jar }
+                    );
+                    assert.equal(
+                        meAfterRegister.status,
+                        401,
+                        JSON.stringify(meAfterRegister.body)
+                    );
                     sessionJar = csrf.jar;
                 }
 
@@ -761,6 +786,38 @@ test(
                         login.body?.data?.user
                     );
                     sessionJar = csrf.jar;
+                }
+
+                {
+                    const csrf = await withCsrf(api, { ...sessionJar });
+                    const logout = await request(
+                        api,
+                        'POST',
+                        '/logout',
+                        { jar: csrf.jar, headers: csrf.headers }
+                    );
+                    assert.equal(logout.status, 200, JSON.stringify(logout.body));
+                    const meAfterLogout = await request(
+                        api,
+                        'GET',
+                        '/me',
+                        { jar: csrf.jar }
+                    );
+                    assert.equal(meAfterLogout.status, 401);
+
+                    const loginCsrf = await withCsrf(api, {});
+                    const relogin = await request(
+                        api,
+                        'POST',
+                        '/login',
+                        {
+                            jar: loginCsrf.jar,
+                            headers: loginCsrf.headers,
+                            body: { identifier: email, password }
+                        }
+                    );
+                    assert.equal(relogin.status, 200, JSON.stringify(relogin.body));
+                    sessionJar = loginCsrf.jar;
                 }
 
                 // Admin authorization: customer is forbidden.

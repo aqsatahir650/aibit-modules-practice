@@ -167,6 +167,7 @@ export class AuthService {
       user: await this.formatPublicUser(user),
       requiresEmailVerification: true,
       requiresApproval: false,
+      authenticated: false,
       verification: delivery.verification,
       emailDelivery: delivery.emailDelivery,
       recovered: true,
@@ -395,7 +396,8 @@ export class AuthService {
     }
 
     let session = null;
-    if (initialStatus === 'active') {
+    const autoLoginAfterRegistration = Boolean(this.config.navigation?.autoLoginAfterRegistration);
+    if (initialStatus === 'active' && autoLoginAfterRegistration) {
       session = await this.tokenService.issueNewSession({ userId, rememberMe: false, req });
     }
 
@@ -403,6 +405,7 @@ export class AuthService {
       user: await this.formatPublicUser(user),
       requiresEmailVerification: initialStatus === 'pending_verification',
       requiresApproval: initialStatus === 'pending_approval',
+      authenticated: Boolean(session),
       verification,
       emailDelivery,
       recovered: false,

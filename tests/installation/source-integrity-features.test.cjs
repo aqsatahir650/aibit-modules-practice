@@ -32,6 +32,16 @@ const REGISTRY = path.join(
     'registry'
 );
 
+const LOGIN_ONLY_FEATURES = {
+    login: true,
+    signup: false,
+    'invitation-registration': false,
+    'terms-consent': false,
+    'privacy-consent': false,
+    'marketing-consent': false,
+    'account-approval': false
+};
+
 function createProject() {
 
     const root = fs.mkdtempSync(
@@ -67,7 +77,7 @@ function createProject() {
 test('login-only install verifies original then tracks transformed index', () => {
 
     const registry = loadRegistry(REGISTRY);
-    const moduleData = loadModule(registry, 'auth');
+    const moduleData = loadModule(registry, 'auth-advanced');
     const project = createProject();
 
     const inventoryIndex = moduleData.inventory.files.find(
@@ -91,10 +101,7 @@ test('login-only install verifies original then tracks transformed index', () =>
         moduleData,
         project,
         {
-            features: {
-                login: true,
-                signup: false
-            }
+            features: LOGIN_ONLY_FEATURES
         }
     );
 
@@ -102,7 +109,7 @@ test('login-only install verifies original then tracks transformed index', () =>
         project.frontendDir,
         'src',
         'modules',
-        'auth',
+        'auth-advanced',
         'index.js'
     );
 
@@ -111,20 +118,23 @@ test('login-only install verifies original then tracks transformed index', () =>
         'utf8'
     );
 
-    assert.doesNotMatch(installed, /Register/);
-    assert.match(installed, /Login/);
+    assert.doesNotMatch(installed, /RegisterForm/);
+    assert.match(installed, /LoginForm/);
 
-    const expected = buildFrontendIndexSource({
-        login: true,
-        signup: false
-    });
+    const expected = buildFrontendIndexSource(
+        LOGIN_ONLY_FEATURES,
+        {
+            manifest: moduleData.manifest,
+            moduleDirectory: moduleData.directory
+        }
+    );
 
     assert.equal(installed, expected);
 
     const recordFile = path.join(
         project.frontendDir,
         'aibit-integration',
-        'auth',
+        'auth-advanced',
         'installation.json'
     );
 
@@ -155,7 +165,7 @@ test('login-only install verifies original then tracks transformed index', () =>
     const baseline = path.join(
         project.frontendDir,
         'aibit-integration',
-        'auth',
+        'auth-advanced',
         'baseline',
         'frontend',
         'index.js'
@@ -177,9 +187,10 @@ test('login-only install verifies original then tracks transformed index', () =>
                 project.frontendDir,
                 'src',
                 'modules',
-                'auth',
+                'auth-advanced',
                 'components',
-                'Register.jsx'
+                'forms',
+                'RegisterForm.jsx'
             )
         )
     );
@@ -193,7 +204,7 @@ test('login-only install verifies original then tracks transformed index', () =>
 test('login+signup+remember-me install keeps original index hash', () => {
 
     const registry = loadRegistry(REGISTRY);
-    const moduleData = loadModule(registry, 'auth');
+    const moduleData = loadModule(registry, 'auth-advanced');
     const project = createProject();
 
     const inventoryIndex = moduleData.inventory.files.find(
@@ -202,14 +213,7 @@ test('login+signup+remember-me install keeps original index hash', () => {
 
     const result = installSource(
         moduleData,
-        project,
-        {
-            features: {
-                login: true,
-                signup: true,
-                'remember-me': true
-            }
-        }
+        project
     );
 
     const indexRecord = result.record.files.find(
@@ -234,13 +238,13 @@ test('login+signup+remember-me install keeps original index hash', () => {
             project.frontendDir,
             'src',
             'modules',
-            'auth',
+            'auth-advanced',
             'index.js'
         ),
         'utf8'
     );
 
-    assert.match(installed, /Register/);
+    assert.match(installed, /RegisterForm/);
     assert.match(installed, /RememberMeField/);
 
     fs.rmSync(project.root, {
@@ -252,7 +256,7 @@ test('login+signup+remember-me install keeps original index hash', () => {
 test('failed source install rolls back module dirs without lock metadata', () => {
 
     const registry = loadRegistry(REGISTRY);
-    const moduleData = loadModule(registry, 'auth');
+    const moduleData = loadModule(registry, 'auth-advanced');
     const project = createProject();
 
     // Pre-create destination so copy fails after first dirs.
@@ -260,7 +264,7 @@ test('failed source install rolls back module dirs without lock metadata', () =>
         project.frontendDir,
         'src',
         'modules',
-        'auth'
+        'auth-advanced'
     );
 
     fs.mkdirSync(authDir, { recursive: true });
@@ -274,10 +278,7 @@ test('failed source install rolls back module dirs without lock metadata', () =>
             moduleData,
             project,
             {
-                features: {
-                    login: true,
-                    signup: false
-                }
+                features: LOGIN_ONLY_FEATURES
             }
         ),
         /overwrite|conflict|EEXIST|Installation would overwrite/i
@@ -288,7 +289,7 @@ test('failed source install rolls back module dirs without lock metadata', () =>
             path.join(
                 project.frontendDir,
                 'aibit-integration',
-                'auth',
+                'auth-advanced',
                 'installation.json'
             )
         )

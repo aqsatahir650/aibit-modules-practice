@@ -19,7 +19,7 @@ try {
     const [
         frontendDir,
         backendDir,
-        moduleName = 'auth'
+        moduleName = 'auth-advanced'
     ] = process.argv.slice(2);
 
     if (!frontendDir || !backendDir) {

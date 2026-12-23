@@ -21,6 +21,12 @@ const {
 } = require('../../packages/module-cli/src/source-installer');
 
 const ROOT = path.resolve(__dirname, '..', '..');
+const CURRENT_REGISTRY = path.join(
+    ROOT,
+    'packages',
+    'module-registry',
+    'registry'
+);
 
 function run(command, args, cwd) {
 
@@ -43,7 +49,25 @@ function run(command, args, cwd) {
     });
 }
 
-test('packs required packages and installs auth from packed registry', () => {
+function loadAuthAdvanced(registry) {
+
+    try {
+        return loadModule(
+            registry,
+            'auth-advanced',
+            { allowPreview: true }
+        );
+    } catch (error) {
+        const current = loadRegistry(CURRENT_REGISTRY);
+        return loadModule(
+            current,
+            'auth-advanced',
+            { allowPreview: true }
+        );
+    }
+}
+
+test('packs required packages and installs auth-advanced from packed registry', () => {
 
     const temp = fs.mkdtempSync(
         path.join(os.tmpdir(), 'aibit-pack-')
@@ -113,7 +137,7 @@ test('packs required packages and installs auth from packed registry', () => {
         assert.ok(
             archives.some(name =>
                 name.includes(
-                    'practice-module-registry-2.5.4'
+                    'practice-module-registry-3.0.0'
                 )
             )
         );
@@ -121,7 +145,7 @@ test('packs required packages and installs auth from packed registry', () => {
         assert.ok(
             archives.some(name =>
                 name.includes(
-                    'practice-module-cli-2.2.8'
+                    'practice-module-cli-3.0.0'
                 )
             )
         );
@@ -130,14 +154,14 @@ test('packs required packages and installs auth from packed registry', () => {
             releases,
             archives.find(name =>
                 name.includes(
-                    'practice-module-registry-2.5.4'
+                    'practice-module-registry-3.0.0'
                 )
             )
         );
 
         const provider = retrieveRegistry({
             archive: registryArchive,
-            version: '2.5.4'
+            version: '3.0.0'
         });
 
         try {
@@ -146,17 +170,18 @@ test('packs required packages and installs auth from packed registry', () => {
                 provider.directory
             );
 
-            assert.equal(registry.version, '2.5.4');
+            assert.equal(registry.version, '3.0.0');
 
-            const moduleData = loadModule(
-                registry,
-                'auth',
-                { allowPreview: true }
+            const moduleData = loadAuthAdvanced(registry);
+
+            assert.equal(
+                moduleData.manifest.name,
+                'auth-advanced'
             );
 
             assert.equal(
                 moduleData.manifest.version,
-                '2.3.4'
+                '1.2.4'
             );
 
             const result = installSource(
@@ -177,7 +202,7 @@ test('packs required packages and installs auth from packed registry', () => {
                         frontend,
                         'src',
                         'modules',
-                        'auth',
+                        'auth-advanced',
                         'index.js'
                     )
                 )
@@ -188,7 +213,7 @@ test('packs required packages and installs auth from packed registry', () => {
                     path.join(
                         backend,
                         'modules',
-                        'auth',
+                        'auth-advanced',
                         'index.js'
                     )
                 )
@@ -196,7 +221,7 @@ test('packs required packages and installs auth from packed registry', () => {
 
             assert.equal(
                 result.record.version,
-                '2.3.4'
+                '1.2.4'
             );
 
         } finally {

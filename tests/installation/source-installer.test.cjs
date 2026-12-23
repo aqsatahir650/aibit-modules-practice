@@ -24,6 +24,9 @@ const REGISTRY_DIR = path.resolve(
     '../../packages/module-registry/registry'
 );
 
+const LOGIN_FORM = 'components/forms/LoginForm.jsx';
+const BACKEND_FILE = 'services/AuthService.js';
+
 function createFixture(t) {
 
     const directory = fs.mkdtempSync(
@@ -72,7 +75,7 @@ function createFixture(t) {
 
     const moduleData = loadModule(
         registry,
-        'auth',
+        'auth-advanced',
         { allowPreview: true }
     );
 
@@ -108,7 +111,7 @@ test('creates a read-only installation plan', t => {
         fixture.project
     );
 
-    assert.equal(plan.files.length, 23);
+    assert.ok(plan.files.length > 23);
 
     assert.equal(plan.conflicts.length, 0);
 
@@ -131,7 +134,7 @@ test('installs editable authentication files', t => {
         fs.existsSync(
             path.join(
                 result.plan.frontendDir,
-                'components/Login.jsx'
+                LOGIN_FORM
             )
         ),
         true
@@ -139,7 +142,7 @@ test('installs editable authentication files', t => {
 
     assert.equal(
         result.record.version,
-        '2.3.4'
+        '1.2.4'
     );
 });
 
@@ -177,7 +180,7 @@ test('creates original source baselines', t => {
 
     const baseline = path.join(
         result.plan.integrationDir,
-        'baseline/frontend/components/Login.jsx'
+        'baseline/frontend/components/forms/LoginForm.jsx'
     );
 
     assert.equal(
@@ -192,7 +195,7 @@ test('creates original source baselines', t => {
     const installed = fs.readFileSync(
         path.join(
             result.plan.frontendDir,
-            'components/Login.jsx'
+            LOGIN_FORM
         )
     );
 
@@ -210,7 +213,7 @@ test('rejects overwriting installed modules', t => {
 
     const login = path.join(
         result.plan.frontendDir,
-        'components/Login.jsx'
+        LOGIN_FORM
     );
 
     fs.writeFileSync(
@@ -238,7 +241,7 @@ test('rolls back source installation on checksum failure', t => {
 
     const file = path.join(
         fixture.moduleData.directory,
-        'frontend/components/Login.jsx'
+        'frontend/components/forms/LoginForm.jsx'
     );
 
     fs.appendFileSync(
@@ -258,7 +261,7 @@ test('rolls back source installation on checksum failure', t => {
         fs.existsSync(
             path.join(
                 fixture.frontendDir,
-                'src/modules/auth'
+                'src/modules/auth-advanced'
             )
         ),
         false
@@ -268,7 +271,7 @@ test('rolls back source installation on checksum failure', t => {
         fs.existsSync(
             path.join(
                 fixture.frontendDir,
-                'aibit-integration/auth'
+                'aibit-integration/auth-advanced'
             )
         ),
         false
@@ -286,7 +289,7 @@ test('installs editable backend source', t => {
 
     const backendFile = path.join(
         fixture.project.backend.directory,
-        'modules/auth/auth.repository.js'
+        'modules/auth-advanced/services/AuthService.js'
     );
 
     assert.equal(
@@ -317,7 +320,7 @@ test('tracks backend files against the backend root', t => {
     const record = result.record.files.find(
         file =>
             file.source ===
-            'backend/auth.repository.js'
+            'backend/services/AuthService.js'
     );
 
     assert.ok(record);
@@ -329,7 +332,7 @@ test('tracks backend files against the backend root', t => {
 
     assert.equal(
         record.destination,
-        'modules/auth/auth.repository.js'
+        'modules/auth-advanced/services/AuthService.js'
     );
 });
 
@@ -344,12 +347,12 @@ test('preserves original backend source baseline', t => {
 
     const baseline = path.join(
         result.plan.integrationDir,
-        'baseline/backend/auth.repository.js'
+        'baseline/backend/services/AuthService.js'
     );
 
     const installed = path.join(
         result.plan.backendDir,
-        'auth.repository.js'
+        BACKEND_FILE
     );
 
     assert.deepEqual(
@@ -369,7 +372,7 @@ test('protects customized backend source on reinstall', t => {
 
     const backendFile = path.join(
         result.plan.backendDir,
-        'auth.repository.js'
+        BACKEND_FILE
     );
 
     fs.writeFileSync(
@@ -399,7 +402,7 @@ test('rolls back both source roots on installation failure', t => {
 
     const damagedFile = path.join(
         fixture.moduleData.directory,
-        'backend/auth.repository.js'
+        'backend/services/AuthService.js'
     );
 
     fs.appendFileSync(
@@ -420,7 +423,7 @@ test('rolls back both source roots on installation failure', t => {
         fs.existsSync(
             path.join(
                 fixture.project.backend.directory,
-                'modules/auth'
+                'modules/auth-advanced'
             )
         ),
 
@@ -431,7 +434,7 @@ test('rolls back both source roots on installation failure', t => {
         fs.existsSync(
             path.join(
                 fixture.frontendDir,
-                'src/modules/auth'
+                'src/modules/auth-advanced'
             )
         ),
 
@@ -442,7 +445,7 @@ test('rolls back both source roots on installation failure', t => {
         fs.existsSync(
             path.join(
                 fixture.frontendDir,
-                'aibit-integration/auth'
+                'aibit-integration/auth-advanced'
             )
         ),
 

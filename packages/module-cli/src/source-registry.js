@@ -2,6 +2,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
+const {
+    discontinuedModuleMessage
+} = require('./legacy-modules');
+
 function assert(condition, message) {
     if (!condition) {
         throw new Error(message);
@@ -221,10 +225,13 @@ function loadModule(
         item => item.name === moduleName
     );
 
-    assert(
-        entry,
-        `Module not available: ${moduleName}`
-    );
+    if (!entry) {
+        const discontinued = discontinuedModuleMessage(moduleName);
+        assert(
+            false,
+            discontinued || `Module not available: ${moduleName}`
+        );
+    }
 
     assert(
         entry.status === 'ready' ||

@@ -49,6 +49,20 @@ const REGISTRY = path.join(
     'registry'
 );
 
+const FEATURES = {
+    login: true,
+    signup: true,
+    'email-login': true,
+    'remember-me': false,
+    'role-management': false,
+    'permission-management': false,
+    'admin-user-management': false,
+    'account-approval': false,
+    'account-suspension': false,
+    'security-audit-logs': false,
+    'admin-auth-settings': false
+};
+
 function write(file, contents) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, contents);
@@ -59,6 +73,21 @@ function sha256(text) {
         .createHash('sha256')
         .update(text)
         .digest('hex');
+}
+
+function stubPkg(root, name, version) {
+    const parts = name.startsWith('@')
+        ? name.split('/')
+        : [name];
+    write(
+        path.join(
+            root,
+            'node_modules',
+            ...parts,
+            'package.json'
+        ),
+        JSON.stringify({ name, version })
+    );
 }
 
 function createProject() {
@@ -77,16 +106,38 @@ function createProject() {
         recursive: true
     });
 
+    const frontendDeps = {
+        react: '19.0.0',
+        'react-dom': '19.0.0',
+        vite: '6.0.0',
+        axios: '1.21.1',
+        '@aqsatahir650/practice-core-react': '1.0.0',
+        '@hookform/resolvers': '5.0.1',
+        '@simplewebauthn/browser': '13.1.0',
+        'react-hook-form': '7.56.1',
+        zod: '3.24.2'
+    };
+
+    const backendDeps = {
+        express: '5.1.0',
+        mysql2: '3.14.0',
+        '@aqsatahir650/practice-core-node': '1.0.1',
+        '@simplewebauthn/server': '13.1.1',
+        argon2: '0.44.0',
+        'cookie-parser': '1.4.7',
+        jose: '6.0.10',
+        multer: '2.0.0',
+        nodemailer: '7.0.3',
+        otpauth: '9.4.0',
+        qrcode: '1.5.4',
+        zod: '3.24.2'
+    };
+
     write(
         path.join(frontend, 'package.json'),
         JSON.stringify({
             name: 'frontend',
-            dependencies: {
-                react: '19.0.0',
-                vite: '6.0.0',
-                axios: '1.21.1',
-                '@aqsatahir650/practice-core-react': '1.0.0'
-            }
+            dependencies: frontendDeps
         })
     );
 
@@ -97,33 +148,16 @@ function createProject() {
             private: true,
             type: 'commonjs',
             main: 'src/index.js',
-            dependencies: {
-                express: '5.1.0',
-                mysql2: '3.11.0',
-                '@aqsatahir650/practice-core-node': '1.0.1'
-            }
+            dependencies: backendDeps
         })
     );
 
-    function stubPkg(root, name, version) {
-        const parts = name.startsWith('@')
-            ? name.split('/')
-            : [name];
-        write(
-            path.join(
-                root,
-                'node_modules',
-                ...parts,
-                'package.json'
-            ),
-            JSON.stringify({ name, version })
-        );
+    for (const [name, version] of Object.entries(frontendDeps)) {
+        stubPkg(frontend, name, version);
     }
-
-    stubPkg(backend, '@aqsatahir650/practice-core-node', '1.0.1');
-    stubPkg(backend, 'mysql2', '3.11.0');
-    stubPkg(frontend, 'axios', '1.21.1');
-    stubPkg(frontend, '@aqsatahir650/practice-core-react', '1.0.0');
+    for (const [name, version] of Object.entries(backendDeps)) {
+        stubPkg(backend, name, version);
+    }
 
     write(
         path.join(frontend, 'src', 'main.jsx'),
@@ -170,7 +204,7 @@ function pathsFor(project) {
     const integrationDir = path.join(
         project.frontendDir,
         'aibit-integration',
-        'auth'
+        'auth-advanced'
     );
 
     return {
@@ -183,23 +217,24 @@ function pathsFor(project) {
             project.frontendDir,
             'src',
             'modules',
-            'auth',
+            'auth-advanced',
             'config',
-            'auth.config.js'
+            'authConfig.js'
         ),
         loginFile: path.join(
             project.frontendDir,
             'src',
             'modules',
-            'auth',
+            'auth-advanced',
             'components',
-            'Login.jsx'
+            'forms',
+            'LoginForm.jsx'
         ),
         cssFile: path.join(
             project.frontendDir,
             'src',
             'modules',
-            'auth',
+            'auth-advanced',
             'styles',
             'auth.module.css'
         )
@@ -209,12 +244,13 @@ function pathsFor(project) {
 function installAuthFixture(project, features) {
 
     const registry = loadRegistry(REGISTRY);
-    const moduleData = loadModule(registry, 'auth');
+    const moduleData = loadModule(registry, 'auth-advanced');
 
     installSource(moduleData, project, { features });
-    applyApplicationIntegration('auth', project, {
+    applyApplicationIntegration('auth-advanced', project, {
         apply: true,
-        features
+        features,
+        installAdmin: false
     });
 
     return {
@@ -233,7 +269,7 @@ function simulateVersionBump(project, paths, {
     );
 
     const configRecord = record.files.find(file =>
-        file.source.endsWith('config/auth.config.js')
+        file.source.endsWith('config/authConfig.js')
     );
 
     assert.ok(configRecord);
@@ -248,8 +284,8 @@ function simulateVersionBump(project, paths, {
 
     configRecord.originalHash = sha256(oldConfig);
     configRecord.installedHash = sha256(customizedConfig);
-    record.version = '2.3.2';
-    record.registryVersion = '2.3.2';
+    record.version = '1.2.0';
+    record.registryVersion = '1.2.0';
 
     fs.writeFileSync(
         paths.recordFile,
@@ -274,11 +310,7 @@ test('auth.config conflict can be resolved and continued', async () => {
     const project = createProject();
     const paths = pathsFor(project);
 
-    const features = {
-        login: true,
-        signup: true,
-        'remember-me': false
-    };
+    const features = { ...FEATURES };
 
     const {
         registry,
@@ -290,22 +322,27 @@ test('auth.config conflict can be resolved and continued', async () => {
         'utf8'
     );
 
-    // Auth 2.3.2-style upstream baseline: no remember-me fields.
+    // Older upstream baseline: previous labels and no remember-me label.
     const oldUpstream = incomingConfig
         .replace(
-            /\n\s*rememberMeEnabled:\s*(true|false),?\r?\n/,
+            /\n\s*rememberMe:\s*'Keep me signed in',?\r?\n/,
             '\n'
         )
         .replace(
-            /\n\s*rememberMeMaxAgeMs:[^\n]+\r?\n/,
-            '\n'
+            /loginTitle:\s*'Sign in to your account'/,
+            "loginTitle: 'Login Page'"
         )
         .replace(
-            /\n\s*rememberMe:\s*'Remember me',?\r?\n/,
-            '\n'
+            /loginSubtitle:\s*'Enter your credentials to sign in.'/,
+            "loginSubtitle: 'Enter Login Details'"
+        )
+        .replace(
+            /signInBtn:\s*'Sign in'/,
+            "signInBtn: 'Login'"
         );
 
-    // Client customized the old upstream copy.
+    // Client customized the old upstream copy on the same label lines
+    // that current upstream later changed.
     const customizedConfig = oldUpstream
         .replace(
             /loginTitle:\s*'Login Page'/,
@@ -316,8 +353,8 @@ test('auth.config conflict can be resolved and continued', async () => {
             "loginSubtitle: 'Sign in to continue'"
         )
         .replace(
-            /loginButton:\s*'Login'/,
-            "loginButton: 'Access My Account'"
+            /signInBtn:\s*'Login'/,
+            "signInBtn: 'Access My Account'"
         );
 
     assert.match(incomingConfig, /rememberMe:/);
@@ -327,7 +364,7 @@ test('auth.config conflict can be resolved and continued', async () => {
     );
     assert.doesNotMatch(
         oldUpstream,
-        /rememberMeEnabled/
+        /rememberMe:/
     );
 
     simulateVersionBump(project, paths, {
@@ -344,7 +381,7 @@ test('auth.config conflict can be resolved and continued', async () => {
 
     const plan = planModuleUpdate(
         registry,
-        'auth',
+        'auth-advanced',
         project
     );
 
@@ -353,7 +390,7 @@ test('auth.config conflict can be resolved and continued', async () => {
     assert.ok(
         plan.conflicts.some(item =>
             String(item.source).endsWith(
-                'config/auth.config.js'
+                'config/authConfig.js'
             )
         )
     );
@@ -374,16 +411,16 @@ test('auth.config conflict can be resolved and continued', async () => {
     // preserving client copy customizations (actual client workflow).
     const resolvedConfig = incomingConfig
         .replace(
-            /loginTitle:\s*'Login Page'/,
+            /loginTitle:\s*'Sign in to your account'/,
             "loginTitle: 'Welcome Back'"
         )
         .replace(
-            /loginSubtitle:\s*'Enter Login Details'/,
+            /loginSubtitle:\s*'Enter your credentials to sign in.'/,
             "loginSubtitle: 'Sign in to continue'"
         )
         .replace(
-            /loginButton:\s*'Login'/,
-            "loginButton: 'Access My Account'"
+            /signInBtn:\s*'Sign in'/,
+            "signInBtn: 'Access My Account'"
         );
 
     write(paths.configFile, resolvedConfig);
@@ -397,20 +434,20 @@ test('auth.config conflict can be resolved and continued', async () => {
 
     const approved = resolvePendingConflict(
         project,
-        'auth',
-        'frontend/config/auth.config.js'
+        'auth-advanced',
+        'frontend/config/authConfig.js'
     );
 
     assert.ok(approved.contentHash);
 
-    const status = getUpdateStatus(project, 'auth');
+    const status = getUpdateStatus(project, 'auth-advanced');
     assert.equal(status.pending, true);
     assert.equal(status.unresolved.length, 0);
 
     const continued = await continuePendingUpdate(
         registry,
         project,
-        'auth',
+        'auth-advanced',
         { apply: true }
     );
 
@@ -432,7 +469,7 @@ test('auth.config conflict can be resolved and continued', async () => {
     );
     assert.match(
         afterConfig,
-        /rememberMeEnabled:\s*false/
+        /rememberMe:\s*'Keep me signed in'/
     );
 
     const afterCss = fs.readFileSync(
@@ -447,13 +484,13 @@ test('auth.config conflict can be resolved and continued', async () => {
         'utf8'
     );
 
-    assert.match(afterLogin, /showPassword|passwordToggle/);
+    assert.match(afterLogin, /rememberMe|RememberMeField/);
 
     const record = JSON.parse(
         fs.readFileSync(paths.recordFile, 'utf8')
     );
 
-    assert.equal(record.version, '2.3.4');
+    assert.equal(record.version, '1.2.4');
     assert.equal(record.features.signup, true);
     assert.equal(
         record.features['remember-me'],
@@ -461,7 +498,7 @@ test('auth.config conflict can be resolved and continued', async () => {
     );
 
     const configEntry = record.files.find(file =>
-        file.source.endsWith('config/auth.config.js')
+        file.source.endsWith('config/authConfig.js')
     );
 
     assert.ok(configEntry);
@@ -510,15 +547,20 @@ test('auth.config conflict can be resolved and continued', async () => {
     );
 
     assert.match(stillCustom, /Access My Account/);
-    assert.match(
-        stillCustom,
-        /rememberMeEnabled:\s*true/
+
+    const afterEnable = JSON.parse(
+        fs.readFileSync(paths.recordFile, 'utf8')
+    );
+
+    assert.equal(
+        afterEnable.features['remember-me'],
+        true
     );
 
     // Future planning still sees customization vs upstream baseline.
     const nextPlan = planModuleUpdate(
         registry,
-        'auth',
+        'auth-advanced',
         project
     );
 
@@ -535,34 +577,13 @@ test('stale resolution is rejected before continue', async () => {
     const project = createProject();
     const paths = pathsFor(project);
 
-    const features = {
-        login: true,
-        signup: true,
-        'remember-me': false
-    };
+    const features = { ...FEATURES };
 
     const { registry } = installAuthFixture(
         project,
         features
     );
 
-    const currentConfig = fs.readFileSync(
-        paths.configFile,
-        'utf8'
-    );
-
-    const oldConfig = currentConfig.replace(
-        /loginButton:\s*'Login'/,
-        "loginButton: 'Login'"
-    );
-
-    const customizedConfig = currentConfig.replace(
-        /loginButton:\s*'Login'/,
-        "loginButton: 'Access My Account'"
-    );
-
-    // Force a conflict by making baseline and current diverge from
-    // incoming on the same region using a synthetic baseline.
     const syntheticBase =
         "export const defaultAuthConfig = {\n" +
         "    loginButton: 'Login'\n" +
@@ -581,7 +602,7 @@ test('stale resolution is rejected before continue', async () => {
         fs.readFileSync(paths.recordFile, 'utf8')
     );
     const configRecord = record.files.find(file =>
-        file.source.endsWith('config/auth.config.js')
+        file.source.endsWith('config/authConfig.js')
     );
     const baselineConfig = path.join(
         paths.integrationDir,
@@ -592,17 +613,15 @@ test('stale resolution is rejected before continue', async () => {
     fs.writeFileSync(paths.configFile, syntheticOurs);
     configRecord.originalHash = sha256(syntheticBase);
     configRecord.installedHash = sha256(syntheticOurs);
-    record.version = '2.3.2';
+    record.version = '1.2.0';
     fs.writeFileSync(
         paths.recordFile,
         JSON.stringify(record, null, 2) + '\n'
     );
 
-    // Point incoming to synthetic theirs via a temporary module copy
-    // is heavy; instead create pending from a crafted conflict plan.
     const plan = planModuleUpdate(
         registry,
-        'auth',
+        'auth-advanced',
         project
     );
 
@@ -614,7 +633,7 @@ test('stale resolution is rejected before continue', async () => {
             conflicts: [
                 {
                     type: 'merge-conflict',
-                    source: 'frontend/config/auth.config.js',
+                    source: 'frontend/config/authConfig.js',
                     file: configRecord,
                     detail: {
                         type: 'merge-conflict',
@@ -651,8 +670,8 @@ test('stale resolution is rejected before continue', async () => {
 
     resolvePendingConflict(
         project,
-        'auth',
-        'frontend/config/auth.config.js',
+        'auth-advanced',
+        'frontend/config/authConfig.js',
         { registry }
     );
 
@@ -666,21 +685,21 @@ test('stale resolution is rejected before continue', async () => {
     const continued = await continuePendingUpdate(
         registry,
         project,
-        'auth',
+        'auth-advanced',
         { apply: true }
     );
 
     assert.equal(continued.applied, false);
     assert.ok(
         continued.validation.stale.some(item =>
-            item.source.endsWith('auth.config.js')
+            item.source.endsWith('authConfig.js')
         )
     );
 
-    abortPendingUpdate(project, 'auth');
+    abortPendingUpdate(project, 'auth-advanced');
 
     assert.equal(
-        getUpdateStatus(project, 'auth').pending,
+        getUpdateStatus(project, 'auth-advanced').pending,
         false
     );
 
@@ -696,9 +715,7 @@ test('abort leaves installation version unchanged', () => {
     const paths = pathsFor(project);
 
     const { registry } = installAuthFixture(project, {
-        login: true,
-        signup: true,
-        'remember-me': false
+        ...FEATURES
     });
 
     const before = JSON.parse(
@@ -708,7 +725,7 @@ test('abort leaves installation version unchanged', () => {
     // Create a pending state artificially.
     const plan = planModuleUpdate(
         registry,
-        'auth',
+        'auth-advanced',
         project
     );
 
@@ -717,7 +734,7 @@ test('abort leaves installation version unchanged', () => {
             createPendingUpdate(plan);
         } else {
             // Force pending by downgrading version then planning.
-            before.version = '2.3.2';
+            before.version = '1.2.0';
             fs.writeFileSync(
                 paths.recordFile,
                 JSON.stringify(before, null, 2) + '\n'
@@ -725,7 +742,7 @@ test('abort leaves installation version unchanged', () => {
 
             const bumped = planModuleUpdate(
                 registry,
-                'auth',
+                'auth-advanced',
                 project
             );
 
@@ -738,10 +755,10 @@ test('abort leaves installation version unchanged', () => {
                         {
                             type: 'merge-conflict',
                             source:
-                                'frontend/config/auth.config.js',
+                                'frontend/config/authConfig.js',
                             file: before.files.find(file =>
                                 file.source.endsWith(
-                                    'auth.config.js'
+                                    'authConfig.js'
                                 )
                             ),
                             baselineBuffer: Buffer.from(
@@ -760,7 +777,7 @@ test('abort leaves installation version unchanged', () => {
             }
         }
     } else {
-        before.version = '2.3.2';
+        before.version = '1.2.0';
         fs.writeFileSync(
             paths.recordFile,
             JSON.stringify(before, null, 2) + '\n'
@@ -768,7 +785,7 @@ test('abort leaves installation version unchanged', () => {
 
         const bumped = planModuleUpdate(
             registry,
-            'auth',
+            'auth-advanced',
             project
         );
 
@@ -780,10 +797,10 @@ test('abort leaves installation version unchanged', () => {
                     {
                         type: 'merge-conflict',
                         source:
-                            'frontend/config/auth.config.js',
+                            'frontend/config/authConfig.js',
                         file: before.files.find(file =>
                             file.source.endsWith(
-                                'auth.config.js'
+                                'authConfig.js'
                             )
                         ),
                         baselineBuffer: Buffer.from('a\n'),
@@ -796,19 +813,19 @@ test('abort leaves installation version unchanged', () => {
     }
 
     assert.equal(
-        getUpdateStatus(project, 'auth').pending,
+        getUpdateStatus(project, 'auth-advanced').pending,
         true
     );
 
-    abortPendingUpdate(project, 'auth');
+    abortPendingUpdate(project, 'auth-advanced');
 
     const after = JSON.parse(
         fs.readFileSync(paths.recordFile, 'utf8')
     );
 
-    assert.equal(after.version, '2.3.2');
+    assert.equal(after.version, '1.2.0');
     assert.equal(
-        getUpdateStatus(project, 'auth').pending,
+        getUpdateStatus(project, 'auth-advanced').pending,
         false
     );
 

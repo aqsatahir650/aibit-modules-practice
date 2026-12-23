@@ -8,8 +8,33 @@ const {
 } = require('../helpers/npm-exec.cjs');
 
 const ROOT = path.resolve(__dirname, '..', '..');
+const ADVANCED_FRONTEND = path.join(
+    ROOT,
+    'packages',
+    'module-registry',
+    'registry',
+    'auth-advanced',
+    'frontend'
+);
 
-test('auth frontend module builds with Vite', async t => {
+const ADVANCED_FEATURES = {
+    login: true,
+    'email-login': true,
+    signup: true
+};
+
+function frontendDependencies() {
+    return {
+        react: '^19.0.0',
+        'react-dom': '^19.0.0',
+        'react-hook-form': '^7.56.1',
+        zod: '^3.24.2',
+        '@hookform/resolvers': '^5.0.1',
+        '@simplewebauthn/browser': '^13.1.0'
+    };
+}
+
+test('auth-advanced frontend module builds with Vite', async t => {
 
     const temp = fs.mkdtempSync(
         path.join(os.tmpdir(), 'aibit-frontend-build-')
@@ -22,34 +47,17 @@ test('auth frontend module builds with Vite', async t => {
         });
     });
 
-    const source = path.join(
-        ROOT,
-        'registry',
-        'auth',
-        'frontend'
-    );
-
-    fs.cpSync(source, path.join(temp, 'src'), {
+    fs.cpSync(ADVANCED_FRONTEND, path.join(temp, 'src'), {
         recursive: true
     });
 
     fs.writeFileSync(
         path.join(temp, 'package.json'),
         JSON.stringify({
-            name: 'aibit-auth-frontend-build',
+            name: 'aibit-auth-advanced-frontend-build',
             private: true,
             type: 'module',
-            dependencies: {
-                react: '^19.0.0',
-                'react-dom': '^19.0.0',
-                axios: '^1.7.0',
-                '@aqsatahir650/practice-core-react':
-                    `file:${path.join(
-                        ROOT,
-                        'packages',
-                        'core-react'
-                    ).replace(/\\/g, '/')}`
-            },
+            dependencies: frontendDependencies(),
             devDependencies: {
                 vite: '^6.0.0',
                 '@vitejs/plugin-react': '^4.3.0'
@@ -64,7 +72,14 @@ test('auth frontend module builds with Vite', async t => {
 
     fs.writeFileSync(
         path.join(temp, 'main.jsx'),
-        `import React from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { Login } from './src/index.js';\ncreateRoot(document.getElementById('root')).render(<Login apiUrl="/auth" />);\n`
+        `import React from 'react';\n` +
+        `import { createRoot } from 'react-dom/client';\n` +
+        `import { AuthProvider, LoginForm } from './src/index.js';\n` +
+        `createRoot(document.getElementById('root')).render(\n` +
+        `  <AuthProvider config={{ apiBaseUrl: '/api/v1/auth' }}>\n` +
+        `    <LoginForm />\n` +
+        `  </AuthProvider>\n` +
+        `);\n`
     );
 
     fs.writeFileSync(
@@ -95,7 +110,7 @@ test('auth frontend module builds with Vite', async t => {
     );
 });
 
-test('generated no-router auth integration compiles with Vite', async t => {
+test('generated no-router auth-advanced integration compiles with Vite', async t => {
 
     const {
         applyApplicationIntegration
@@ -122,8 +137,8 @@ test('generated no-router auth integration compiles with Vite', async t => {
     fs.mkdirSync(backend, { recursive: true });
 
     fs.cpSync(
-        path.join(ROOT, 'registry', 'auth', 'frontend'),
-        path.join(frontend, 'src', 'modules', 'auth'),
+        ADVANCED_FRONTEND,
+        path.join(frontend, 'src', 'modules', 'auth-advanced'),
         { recursive: true }
     );
 
@@ -165,17 +180,7 @@ test('generated no-router auth integration compiles with Vite', async t => {
             name: 'aibit-integrated-frontend',
             private: true,
             type: 'module',
-            dependencies: {
-                react: '^19.0.0',
-                'react-dom': '^19.0.0',
-                axios: '^1.7.0',
-                '@aqsatahir650/practice-core-react':
-                    `file:${path.join(
-                        ROOT,
-                        'packages',
-                        'core-react'
-                    ).replace(/\\/g, '/')}`
-            },
+            dependencies: frontendDependencies(),
             devDependencies: {
                 vite: '^6.0.0',
                 '@vitejs/plugin-react': '^4.3.0'
@@ -200,15 +205,23 @@ test('generated no-router auth integration compiles with Vite', async t => {
     );
 
     const result = applyApplicationIntegration(
-        'auth',
+        'auth-advanced',
         {
             frontendDir: frontend,
             backendDir: backend
         },
-        { apply: true }
+        {
+            apply: true,
+            features: ADVANCED_FEATURES,
+            installAdmin: false
+        }
     );
 
-    assert.equal(result.complete, true);
+    assert.equal(result.complete, true, JSON.stringify({
+        status: result.status,
+        blockers: result.blockers,
+        instructions: result.instructions
+    }));
 
     const appSource = fs.readFileSync(
         path.join(frontend, 'src', 'App.jsx'),
@@ -221,7 +234,8 @@ test('generated no-router auth integration compiles with Vite', async t => {
     );
 
     assert.match(appSource, /Vite Home/);
-    assert.match(mainSource, /AiBitAuthPathRouter/);
+    assert.match(mainSource, /AuthAdvancedProvider/);
+    assert.match(mainSource, /AiBitAuthAdvancedPathRouter/);
 
     execNpmSync(
         ['install', '--no-fund', '--no-audit'],

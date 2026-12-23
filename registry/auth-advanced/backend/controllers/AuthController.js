@@ -29,6 +29,7 @@ export class AuthController {
           user: result.user,
           requiresEmailVerification: result.requiresEmailVerification,
           requiresApproval: result.requiresApproval,
+          authenticated: Boolean(result.session),
           verification: result.verification,
           emailDelivery: result.emailDelivery || null,
           recovered: Boolean(result.recovered),

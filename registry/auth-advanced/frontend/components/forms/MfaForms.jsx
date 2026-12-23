@@ -6,6 +6,7 @@ import { useRouterAdapter } from '../../context/RouterAdapterContext.jsx';
 import { AuthCard, AuthHeader } from '../ui/LayoutPrimitives.jsx';
 import { FormError, FormSuccess, LoadingSpinner } from '../ui/Feedback.jsx';
 import { OTPInput, TextInput } from '../fields/Inputs.jsx';
+import { resolveAuthenticatedDestination } from '../../utils/navigation.js';
 
 export function MFASetupForm() {
   const mfaEnabled = useFeature('two-factor-authentication');
@@ -237,7 +238,7 @@ export function MFAChallengeForm() {
     try {
       const res = await services.verifyMfaChallenge({ code });
       setAuthenticatedUser(res.user);
-      nav.push(clientConfig.routes.afterLogin);
+      nav.push(resolveAuthenticatedDestination(clientConfig, nav));
     } catch (err) {
       setError(err?.message || 'Invalid authenticator code.');
     } finally {
@@ -251,7 +252,7 @@ export function MFAChallengeForm() {
     try {
       const res = await services.verifyMfaChallenge({ recoveryCode });
       setAuthenticatedUser(res.user);
-      nav.push(clientConfig.routes.afterLogin);
+      nav.push(resolveAuthenticatedDestination(clientConfig, nav));
     } catch (err) {
       setError(err?.message || 'Invalid recovery code.');
     } finally {

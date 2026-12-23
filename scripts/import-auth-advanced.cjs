@@ -975,6 +975,11 @@ function planRegistryJson(plan) {
 
 function planAuthIncompatibility(plan) {
     const file = path.join(REGISTRY_DIR, 'auth', 'module.json');
+
+    if (!fs.existsSync(file)) {
+        return;
+    }
+
     const original = fs.readFileSync(file, 'utf8');
     const manifest = JSON.parse(original);
 

@@ -25,6 +25,15 @@ const auth = createAuthModule({
         corsOrigins: [process.env.APP_URL].filter(Boolean),
         // Toggle features at runtime (all 42 ids are listed in module.json):
         // features: { signup: true, passkeys: false, captcha: false }
+        // Navigation defaults (override per app; public /config exposes the resolved values):
+        // navigation: {
+        //   autoLoginAfterRegistration: false,
+        //   afterRegistration: '/login',
+        //   afterEmailVerification: '/login',
+        //   afterLogin: '/profile',
+        //   afterLogout: '/login',
+        //   afterPasswordReset: '/login'
+        // }
     }
 });
 

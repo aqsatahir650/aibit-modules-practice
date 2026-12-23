@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import styles from '../../styles/auth.module.css';
 import { useAuthContext } from '../../context/AuthContext.jsx';
 import { usePasswordReset } from '../../hooks/index.js';
@@ -8,6 +8,7 @@ import { FormError, FormSuccess, LoadingSpinner } from '../ui/Feedback.jsx';
 import { TextInput, PasswordInput, OTPInput } from '../fields/Inputs.jsx';
 import { useCaptcha } from '../../hooks/useCaptcha.js';
 import { CaptchaWidget } from '../captcha/CaptchaWidget.jsx';
+import { resolveUnauthenticatedDestination } from '../../utils/navigation.js';
 
 export function ForgotPasswordForm() {
   const { clientConfig, t } = useAuthContext();
@@ -97,11 +98,17 @@ export function ResetPasswordForm() {
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [step, setStep] = useState('otp');
   const [done, setDone] = useState(false);
 
   const otpLength = serverConfig?.otp?.length || 6;
+  const signInDestination = resolveUnauthenticatedDestination(
+    clientConfig.routes.afterPasswordReset || clientConfig.routes.login,
+    clientConfig,
+    clientConfig.routes.login,
+  );
 
-  const handleSubmit = async (e) => {
+  const handleVerifyOtp = (e) => {
     e.preventDefault();
     setError(null);
     if (!destination.trim() && !challengeId) {
@@ -112,6 +119,12 @@ export function ResetPasswordForm() {
       setError('Please enter the verification code sent to your email.');
       return;
     }
+    setStep('password');
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError(null);
     if (newPassword !== confirmPassword) {
       setError('Passwords do not match.');
       return;
@@ -122,24 +135,33 @@ export function ResetPasswordForm() {
       otp: otp.trim(),
       newPassword,
       confirmPassword,
-    }).catch(() => null);
+    }).catch(() => {
+      setStep('otp');
+      return null;
+    });
     if (res?.reset) {
       setDone(true);
     }
   };
 
+  useEffect(() => {
+    if (!done) return undefined;
+    const timer = window.setTimeout(() => nav.push(signInDestination), 1600);
+    return () => window.clearTimeout(timer);
+  }, [done, nav, signInDestination]);
+
   return (
     <AuthCard>
-      <AuthHeader title={t('resetPasswordTitle')} subtitle="Enter your email OTP code and choose a strong new password." />
+      <AuthHeader title={t('resetPasswordTitle')} subtitle="Enter your email OTP code, verify it, then choose a strong new password." />
       {done ? (
         <div className={styles.form}>
           <FormSuccess message="Your password has been updated and active sessions have been signed out." />
-          <button type="button" className={styles.primaryBtn} onClick={() => nav.push(clientConfig.routes.login)}>
+          <button type="button" className={styles.primaryBtn} onClick={() => nav.push(signInDestination)}>
             Continue to sign in
           </button>
         </div>
-      ) : (
-        <form className={styles.form} onSubmit={handleSubmit}>
+      ) : step === 'otp' ? (
+        <form className={styles.form} onSubmit={handleVerifyOtp}>
           <FormError message={error} />
           <TextInput
             name="destination"
@@ -157,6 +179,13 @@ export function ResetPasswordForm() {
             onChange={setOtp}
             label="Email verification code (OTP)"
           />
+          <button type="submit" className={styles.primaryBtn} disabled={otp.trim().length < 4}>
+            Verify code
+          </button>
+        </form>
+      ) : (
+        <form className={styles.form} onSubmit={handleSubmit}>
+          <FormError message={error} />
           <PasswordInput
             name="newPassword"
             label="New password"
@@ -181,6 +210,9 @@ export function ResetPasswordForm() {
           </p>
           <button type="submit" className={styles.primaryBtn} disabled={loading}>
             {loading ? <LoadingSpinner label="Updating password..." /> : 'Reset password'}
+          </button>
+          <button type="button" className={styles.linkBtn} onClick={() => setStep('otp')}>
+            Re-enter verification code
           </button>
         </form>
       )}

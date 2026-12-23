@@ -29,33 +29,13 @@ const {
     resolveEffectiveTablePrefix
 } = require('./table-prefix');
 
+const {
+    discontinuedModuleMessage
+} = require('./legacy-modules');
+
 const INTEGRATION_MANIFEST = {
     schemaVersion: 1,
     modules: {
-        auth: {
-            frontend: {
-                adapters: [
-                    'vite-react',
-                    'nextjs-app',
-                    'nextjs-pages'
-                ],
-                markers: {
-                    providerImport:
-                        '@aqsatahir650/practice-core-react',
-                    moduleImport: './modules/auth',
-                    provider: 'AiBitProvider',
-                    pathRouter: 'AiBitAuthPathRouter'
-                }
-            },
-            backend: {
-                adapter: 'express-mysql',
-                markers: {
-                    mountImport: './modules/auth/index.js',
-                    mountCall: 'mountAuthModule'
-                },
-                routePrefix: '/auth'
-            }
-        },
         'auth-advanced': {
             frontend: {
                 adapters: [
@@ -1192,6 +1172,12 @@ function planApplicationIntegration(
     project,
     { features = null } = {}
 ) {
+
+    const discontinued = discontinuedModuleMessage(moduleName);
+
+    if (discontinued) {
+        throw new Error(discontinued);
+    }
 
     const definition =
         INTEGRATION_MANIFEST.modules[moduleName];

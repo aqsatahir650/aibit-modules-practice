@@ -31,12 +31,12 @@ const MANIFEST_FEATURES = {
     login: {
         required: true,
         default: true,
-        files: ['frontend/components/Login.jsx']
+        files: ['frontend/components/forms/LoginForm.jsx']
     },
     signup: {
         required: false,
         default: true,
-        files: ['frontend/components/Register.jsx']
+        files: ['frontend/components/forms/RegisterForm.jsx']
     }
 };
 
@@ -44,7 +44,7 @@ test('shared files install regardless of feature selection', () => {
 
     assert.equal(
         shouldInstallSourceFile(
-            'frontend/hooks/useAuth.js',
+            'frontend/hooks/index.js',
             {
                 definitions: MANIFEST_FEATURES,
                 selectedFeatures: { signup: false }
@@ -58,7 +58,7 @@ test('signup-owned files are excluded when signup is disabled', () => {
 
     assert.equal(
         shouldInstallSourceFile(
-            'frontend/components/Register.jsx',
+            'frontend/components/forms/RegisterForm.jsx',
             {
                 definitions: MANIFEST_FEATURES,
                 selectedFeatures: {
@@ -72,7 +72,7 @@ test('signup-owned files are excluded when signup is disabled', () => {
 
     assert.equal(
         shouldInstallSourceFile(
-            'frontend/components/Login.jsx',
+            'frontend/components/forms/LoginForm.jsx',
             {
                 definitions: MANIFEST_FEATURES,
                 selectedFeatures: {
@@ -87,13 +87,31 @@ test('signup-owned files are excluded when signup is disabled', () => {
 
 test('frontend barrel omits Register when signup is disabled', () => {
 
-    const source = buildFrontendIndexSource({
-        login: true,
-        signup: false
-    });
+    if (!fs.existsSync(path.join(REGISTRY, 'registry.json'))) {
+        return;
+    }
 
-    assert.match(source, /Login/);
-    assert.doesNotMatch(source, /Register/);
+    const registry = loadRegistry(REGISTRY);
+    const moduleData = loadModule(registry, 'auth-advanced');
+
+    const source = buildFrontendIndexSource(
+        {
+            login: true,
+            signup: false,
+            'invitation-registration': false,
+            'terms-consent': false,
+            'privacy-consent': false,
+            'marketing-consent': false,
+            'account-approval': false
+        },
+        {
+            manifest: moduleData.manifest,
+            moduleDirectory: moduleData.directory
+        }
+    );
+
+    assert.match(source, /LoginForm/);
+    assert.doesNotMatch(source, /RegisterForm/);
 });
 
 test('createSourcePlan filters signup-only files', () => {
@@ -103,7 +121,7 @@ test('createSourcePlan filters signup-only files', () => {
     }
 
     const registry = loadRegistry(REGISTRY);
-    const moduleData = loadModule(registry, 'auth');
+    const moduleData = loadModule(registry, 'auth-advanced');
 
     const root = fs.mkdtempSync(
         path.join(os.tmpdir(), 'aibit-feature-src-')
@@ -149,26 +167,31 @@ test('createSourcePlan filters signup-only files', () => {
         {
             features: {
                 login: true,
-                signup: false
+                signup: false,
+                'invitation-registration': false,
+                'terms-consent': false,
+                'privacy-consent': false,
+                'marketing-consent': false,
+                'account-approval': false
             }
         }
     );
 
     assert.ok(
         allPlan.files.some(file =>
-            file.source.includes('Register.jsx')
+            file.source.includes('RegisterForm.jsx')
         )
     );
 
     assert.ok(
         !loginOnly.files.some(file =>
-            file.source.includes('Register.jsx')
+            file.source.includes('RegisterForm.jsx')
         )
     );
 
     assert.ok(
         loginOnly.files.some(file =>
-            file.source.includes('Login.jsx')
+            file.source.includes('LoginForm.jsx')
         )
     );
 

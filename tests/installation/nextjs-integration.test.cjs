@@ -3,7 +3,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
 const {
     execNpmSync
 } = require('../helpers/npm-exec.cjs');
@@ -18,6 +17,20 @@ const {
 } = require('../../packages/module-cli/src/project-config');
 
 const ROOT = path.resolve(__dirname, '..', '..');
+const ADVANCED_FRONTEND = path.join(
+    ROOT,
+    'packages',
+    'module-registry',
+    'registry',
+    'auth-advanced',
+    'frontend'
+);
+
+const ADVANCED_FEATURES = {
+    login: true,
+    'email-login': true,
+    signup: true
+};
 
 function write(file, contents) {
 
@@ -138,12 +151,15 @@ function createNextExpressFixture({
         '});\n'
     );
 
-    // Installable auth module stubs for import resolution during build tests.
     write(
-        path.join(client, 'src', 'modules', 'auth', 'index.js'),
-        "export function Login(){ return null; }\n" +
-        "export function Register(){ return null; }\n" +
-        "export function resolveAuthConfig(){ return {}; }\n"
+        path.join(client, 'src', 'modules', 'auth-advanced', 'index.js'),
+        "export function AuthProvider({ children }){ return children; }\n" +
+        "export function createNextNavigationAdapter(){ return {}; }\n" +
+        "export function LoginForm(){ return null; }\n" +
+        "export function RegisterForm(){ return null; }\n" +
+        "export function AuthLayout({ children }){ return children; }\n" +
+        "export function ProtectedRoute({ children }){ return children; }\n" +
+        "export function ProfileScreen(){ return null; }\n"
     );
 
     return {
@@ -154,6 +170,29 @@ function createNextExpressFixture({
         router
     };
 }
+
+test('applyApplicationIntegration throws for discontinued basic auth', () => {
+
+    const project = createNextExpressFixture({
+        router: 'app',
+        language: 'javascript',
+        backendPort: 4000
+    });
+
+    const detected = detectProjectPaths(project.root);
+
+    assert.throws(
+        () => applyApplicationIntegration('auth', detected, {
+            apply: true
+        }),
+        /no longer distributed/
+    );
+
+    fs.rmSync(project.root, {
+        recursive: true,
+        force: true
+    });
+});
 
 test('plans Next.js App Router authentication integration', () => {
 
@@ -168,12 +207,14 @@ test('plans Next.js App Router authentication integration', () => {
     assert.equal(detected.frontend.framework, 'nextjs');
 
     const plan = planApplicationIntegration(
-        'auth',
-        detected
+        'auth-advanced',
+        detected,
+        { features: ADVANCED_FEATURES }
     );
 
     assert.equal(plan.supported, true);
     assert.equal(plan.framework, 'nextjs');
+    assert.equal(plan.module, 'auth-advanced');
 
     fs.rmSync(project.root, {
         recursive: true,
@@ -192,9 +233,13 @@ test('applies Next.js App Router JS integration with rewrite and provider', () =
     const detected = detectProjectPaths(project.root);
 
     const result = applyApplicationIntegration(
-        'auth',
+        'auth-advanced',
         detected,
-        { apply: true }
+        {
+            apply: true,
+            features: ADVANCED_FEATURES,
+            installAdmin: false
+        }
     );
 
     assert.equal(result.complete, true, JSON.stringify({
@@ -213,8 +258,19 @@ test('applies Next.js App Router JS integration with rewrite and provider', () =
         'utf8'
     );
 
-    assert.match(layout, /AiBitClientProvider/);
+    assert.match(layout, /AuthAdvancedProvider/);
     assert.match(layout, /\{children\}/);
+
+    assert.ok(
+        fs.existsSync(
+            path.join(
+                project.frontendDir,
+                'src',
+                'components',
+                'AuthAdvancedProvider.jsx'
+            )
+        )
+    );
 
     assert.ok(
         fs.existsSync(
@@ -240,6 +296,20 @@ test('applies Next.js App Router JS integration with rewrite and provider', () =
         )
     );
 
+    const loginPage = fs.readFileSync(
+        path.join(
+            project.frontendDir,
+            'src',
+            'app',
+            'login',
+            'page.jsx'
+        ),
+        'utf8'
+    );
+
+    assert.match(loginPage, /modules\/auth-advanced/);
+    assert.match(loginPage, /LoginForm/);
+
     const configCandidates = [
         'next.config.mjs',
         'next.config.js',
@@ -253,7 +323,7 @@ test('applies Next.js App Router JS integration with rewrite and provider', () =
     assert.ok(configFile);
 
     const config = fs.readFileSync(configFile, 'utf8');
-    assert.match(config, /\/auth\/:path\*/);
+    assert.match(config, /\/api\/v1\/auth\/:path\*/);
     assert.match(config, /localhost:4000/);
 
     const server = fs.readFileSync(
@@ -261,31 +331,34 @@ test('applies Next.js App Router JS integration with rewrite and provider', () =
         'utf8'
     );
 
-    assert.match(server, /__aibitMountAuth/);
+    assert.match(server, /__aibitMountAuthAdvanced/);
     assert.match(server, /dynamic import|await import/);
     assert.match(
         server,
-        /import\(['"]\.\.\/modules\/auth\/index\.js['"]\)/
+        /import\(['"]\.\.\/modules\/auth-advanced\/index\.js['"]\)/
     );
-    assert.match(server, /signup:\s*true/);
+    assert.match(server, /'signup':\s*true/);
 
-    // Catch-all 404 must run after await __aibitMountAuth inside start.
     const startBody = server.match(
-        /async function __aibitStart\(\) \{([\s\S]*?)\n\}/
+        /async function __aibitAdvancedStart\(\) \{([\s\S]*?)\n\}/
     );
 
-    assert.ok(startBody, 'expected __aibitStart bootstrap');
-    assert.match(startBody[1], /await __aibitMountAuth/);
+    assert.ok(startBody, 'expected __aibitAdvancedStart bootstrap');
+    assert.match(startBody[1], /await __aibitMountAuthAdvanced/);
     assert.match(startBody[1], /status\(404\)/);
     assert.ok(
-        startBody[1].indexOf('await __aibitMountAuth') <
+        startBody[1].indexOf('await __aibitMountAuthAdvanced') <
         startBody[1].indexOf('status(404)')
     );
 
     const again = applyApplicationIntegration(
-        'auth',
+        'auth-advanced',
         detected,
-        { apply: true }
+        {
+            apply: true,
+            features: ADVANCED_FEATURES,
+            installAdmin: false
+        }
     );
 
     assert.equal(again.complete, true);
@@ -297,7 +370,7 @@ test('applies Next.js App Router JS integration with rewrite and provider', () =
     });
 });
 
-test('applies Next.js Pages Router TypeScript integration', () => {
+test('Next.js Pages Router is a blocker for auth-advanced', () => {
 
     const project = createNextExpressFixture({
         router: 'pages',
@@ -307,29 +380,38 @@ test('applies Next.js Pages Router TypeScript integration', () => {
 
     const detected = detectProjectPaths(project.root);
 
+    const plan = planApplicationIntegration(
+        'auth-advanced',
+        detected,
+        { features: ADVANCED_FEATURES }
+    );
+
+    assert.equal(plan.supported, false);
+    assert.ok(
+        plan.blockers.some(item =>
+            /App Router only|Pages Router is not supported/i.test(item)
+        ),
+        JSON.stringify(plan.blockers)
+    );
+
     const result = applyApplicationIntegration(
-        'auth',
+        'auth-advanced',
         detected,
         {
             apply: true,
-            features: { signup: false }
+            features: ADVANCED_FEATURES,
+            installAdmin: false
         }
     );
 
-    assert.equal(result.complete, true, JSON.stringify({
-        status: result.status,
-        blockers: result.blockers,
-        instructions: result.instructions
-    }));
-
+    assert.equal(result.complete, false);
+    assert.equal(result.applied, false);
+    assert.equal(result.status, 'blocked');
     assert.ok(
-        fs.existsSync(
-            path.join(
-                project.frontendDir,
-                'pages',
-                'login.tsx'
-            )
-        )
+        (result.blockers || []).some(item =>
+            /App Router only|Pages Router is not supported/i.test(item)
+        ),
+        JSON.stringify(result.blockers)
     );
 
     assert.equal(
@@ -337,7 +419,7 @@ test('applies Next.js Pages Router TypeScript integration', () => {
             path.join(
                 project.frontendDir,
                 'pages',
-                'register.tsx'
+                'login.tsx'
             )
         ),
         false
@@ -348,7 +430,7 @@ test('applies Next.js Pages Router TypeScript integration', () => {
         'utf8'
     );
 
-    assert.match(server, /signup:\s*false/);
+    assert.doesNotMatch(server, /createAuthModule/);
 
     fs.rmSync(project.root, {
         recursive: true,
@@ -373,9 +455,13 @@ test('preserves existing Next.js homepage content', () => {
     const before = fs.readFileSync(pageFile, 'utf8');
 
     applyApplicationIntegration(
-        'auth',
+        'auth-advanced',
         detectProjectPaths(project.root),
-        { apply: true }
+        {
+            apply: true,
+            features: ADVANCED_FEATURES,
+            installAdmin: false
+        }
     );
 
     const after = fs.readFileSync(pageFile, 'utf8');
@@ -404,14 +490,13 @@ test('Next.js generated login page builds with next build when deps available', 
         });
     });
 
-    // Use real auth components for a meaningful compile.
     fs.cpSync(
-        path.join(ROOT, 'registry', 'auth', 'frontend'),
+        ADVANCED_FRONTEND,
         path.join(
             project.frontendDir,
             'src',
             'modules',
-            'auth'
+            'auth-advanced'
         ),
         { recursive: true }
     );
@@ -428,13 +513,10 @@ test('Next.js generated login page builds with next build when deps available', 
                 next: '15.1.0',
                 react: '19.0.0',
                 'react-dom': '19.0.0',
-                axios: '^1.7.0',
-                '@aqsatahir650/practice-core-react':
-                    `file:${path.join(
-                        ROOT,
-                        'packages',
-                        'core-react'
-                    ).replace(/\\/g, '/')}`
+                'react-hook-form': '^7.56.1',
+                zod: '^3.24.2',
+                '@hookform/resolvers': '^5.0.1',
+                '@simplewebauthn/browser': '^13.1.0'
             }
         }, null, 2)
     );
@@ -442,12 +524,20 @@ test('Next.js generated login page builds with next build when deps available', 
     const detected = detectProjectPaths(project.root);
 
     const result = applyApplicationIntegration(
-        'auth',
+        'auth-advanced',
         detected,
-        { apply: true }
+        {
+            apply: true,
+            features: ADVANCED_FEATURES,
+            installAdmin: false
+        }
     );
 
-    assert.equal(result.complete, true);
+    assert.equal(result.complete, true, JSON.stringify({
+        status: result.status,
+        blockers: result.blockers,
+        instructions: result.instructions
+    }));
 
     execNpmSync(
         ['install', '--no-fund', '--no-audit'],

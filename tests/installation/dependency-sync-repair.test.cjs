@@ -40,10 +40,35 @@ const REGISTRY = path.join(
     'module-registry',
     'registry'
 );
+const MODULE_NAME = 'auth-advanced';
+const INSTALL_FEATURES = {
+    login: true,
+    signup: true,
+    'email-login': true
+};
+const MYSQL2_DECLARED = '^3.14.0';
+const MYSQL2_INSTALLED = '3.15.0';
 
 function write(file, contents) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, contents);
+}
+
+function stubPackage(root, name, version) {
+
+    const segments = name.startsWith('@')
+        ? name.split('/')
+        : [name];
+
+    write(
+        path.join(
+            root,
+            'node_modules',
+            ...segments,
+            'package.json'
+        ),
+        JSON.stringify({ name, version }, null, 2)
+    );
 }
 
 function createProject() {
@@ -69,9 +94,12 @@ function createProject() {
             private: true,
             dependencies: {
                 react: '19.0.0',
+                'react-dom': '19.0.0',
                 vite: '6.0.0',
-                axios: '1.21.1',
-                '@aqsatahir650/practice-core-react': '1.0.0'
+                '@hookform/resolvers': '^5.0.1',
+                '@simplewebauthn/browser': '^13.1.0',
+                'react-hook-form': '^7.56.1',
+                zod: '^3.24.2'
             }
         }, null, 2)
     );
@@ -84,42 +112,39 @@ function createProject() {
             type: 'commonjs',
             dependencies: {
                 express: '5.1.0',
-                mysql2: '3.11.0',
-                '@aqsatahir650/practice-core-node': '1.0.1'
+                mysql2: MYSQL2_INSTALLED,
+                '@simplewebauthn/server': '^13.1.1',
+                argon2: '^0.44.0',
+                'cookie-parser': '^1.4.7',
+                jose: '^6.0.10',
+                multer: '^2.0.0',
+                nodemailer: '^7.0.3',
+                otpauth: '^9.4.0',
+                qrcode: '^1.5.4',
+                zod: '^3.24.2'
             }
         }, null, 2)
     );
 
-    function stubPackage(root, name, version) {
-
-        const segments = name.startsWith('@')
-            ? name.split('/')
-            : [name];
-
-        write(
-            path.join(
-                root,
-                'node_modules',
-                ...segments,
-                'package.json'
-            ),
-            JSON.stringify({ name, version }, null, 2)
-        );
-    }
-
     // Simulate already-installed compatible packages.
-    stubPackage(
-        backend,
-        '@aqsatahir650/practice-core-node',
-        '1.0.1'
-    );
-    stubPackage(backend, 'mysql2', '3.11.0');
-    stubPackage(frontend, 'axios', '1.21.1');
-    stubPackage(
-        frontend,
-        '@aqsatahir650/practice-core-react',
-        '1.0.0'
-    );
+    stubPackage(frontend, 'react', '19.0.0');
+    stubPackage(frontend, 'react-dom', '19.0.0');
+    stubPackage(frontend, 'vite', '6.0.0');
+    stubPackage(frontend, '@hookform/resolvers', '5.0.1');
+    stubPackage(frontend, '@simplewebauthn/browser', '13.1.0');
+    stubPackage(frontend, 'react-hook-form', '7.56.1');
+    stubPackage(frontend, 'zod', '3.24.2');
+    stubPackage(backend, 'express', '5.1.0');
+    stubPackage(backend, 'mysql2', MYSQL2_INSTALLED);
+    stubPackage(backend, '@simplewebauthn/server', '13.1.1');
+    stubPackage(backend, 'argon2', '0.44.0');
+    stubPackage(backend, 'cookie-parser', '1.4.7');
+    stubPackage(backend, 'jose', '6.0.10');
+    stubPackage(backend, 'multer', '2.0.0');
+    stubPackage(backend, 'nodemailer', '7.0.3');
+    stubPackage(backend, 'otpauth', '9.4.0');
+    stubPackage(backend, 'qrcode', '1.5.4');
+    stubPackage(backend, 'zod', '3.24.2');
 
     write(
         path.join(frontend, 'src', 'main.jsx'),
@@ -150,40 +175,32 @@ function createProject() {
 }
 
 test(
-    'repair reconciles stale Core Node metadata without reinstalling',
+    'repair reconciles stale mysql2 metadata without reinstalling',
     async () => {
 
         const registry = loadRegistry(REGISTRY);
-        const moduleData = loadModule(registry, 'auth');
+        const moduleData = loadModule(registry, MODULE_NAME);
         const project = createProject();
 
         installSource(moduleData, project, {
-            features: {
-                login: true,
-                signup: true,
-                'remember-me': false
-            }
+            features: INSTALL_FEATURES
         });
 
-        applyApplicationIntegration('auth', project, {
+        applyApplicationIntegration(MODULE_NAME, project, {
             apply: true,
-            features: {
-                login: true,
-                signup: true,
-                'remember-me': false
-            }
+            features: INSTALL_FEATURES
         });
 
         const context = readInstallationRecord(
             project,
-            'auth'
+            MODULE_NAME
         );
 
-        // Simulate the real client drift: tracking still says 1.0.0
-        // while node_modules already has compatible 1.0.1.
+        // Simulate client drift: tracking still says 3.11.0
+        // while node_modules already has compatible 3.15.0.
         context.record.backend.dependencies = {
             ...context.record.backend.dependencies,
-            '@aqsatahir650/practice-core-node': '1.0.0'
+            mysql2: '3.11.0'
         };
 
         delete context.record.backend.resolvedDependencies;
@@ -203,10 +220,8 @@ test(
         );
 
         assert.equal(
-            lockBefore.modules.auth.backend.dependencies[
-                '@aqsatahir650/practice-core-node'
-            ],
-            '1.0.0'
+            lockBefore.modules[MODULE_NAME].backend.dependencies.mysql2,
+            '3.11.0'
         );
 
         const dryRun = await repairModuleDependencies(
@@ -218,9 +233,7 @@ test(
         assert.equal(dryRun.applied, false);
         assert.ok(
             dryRun.dependencyPlan.trackingDrift.some(
-                item =>
-                    item.name ===
-                    '@aqsatahir650/practice-core-node'
+                item => item.name === 'mysql2'
             ) ||
             dryRun.dependencyPlan.needsMetadataRefresh
         );
@@ -228,10 +241,7 @@ test(
         // Compatible installed version should be reused (no install list).
         assert.ok(
             !dryRun.dependencyPlan.backendPackages.some(
-                spec =>
-                    spec.startsWith(
-                        '@aqsatahir650/practice-core-node@'
-                    )
+                spec => spec.startsWith('mysql2@')
             )
         );
 
@@ -266,20 +276,16 @@ test(
 
         const after = readInstallationRecord(
             project,
-            'auth'
+            MODULE_NAME
         );
 
         assert.equal(
-            after.record.backend.dependencies[
-                '@aqsatahir650/practice-core-node'
-            ],
-            '1.0.1'
+            after.record.backend.dependencies.mysql2,
+            MYSQL2_DECLARED
         );
         assert.equal(
-            after.record.backend.resolvedDependencies[
-                '@aqsatahir650/practice-core-node'
-            ],
-            '1.0.1'
+            after.record.backend.resolvedDependencies.mysql2,
+            MYSQL2_INSTALLED
         );
 
         syncProjectLock(project);
@@ -292,10 +298,8 @@ test(
         );
 
         assert.equal(
-            lockAfter.modules.auth.backend.dependencies[
-                '@aqsatahir650/practice-core-node'
-            ],
-            '1.0.1'
+            lockAfter.modules[MODULE_NAME].backend.dependencies.mysql2,
+            MYSQL2_DECLARED
         );
 
         // Source customizations / baselines untouched: baseline still exists.
@@ -304,7 +308,7 @@ test(
                 path.join(
                     project.frontendDir,
                     'aibit-integration',
-                    'auth',
+                    MODULE_NAME,
                     'baseline'
                 )
             )
@@ -322,27 +326,23 @@ test(
     () => {
 
         const registry = loadRegistry(REGISTRY);
-        const moduleData = loadModule(registry, 'auth');
+        const moduleData = loadModule(registry, MODULE_NAME);
         const project = createProject();
 
         installSource(moduleData, project, {
-            features: {
-                login: true,
-                signup: true,
-                'remember-me': false
-            }
+            features: INSTALL_FEATURES
         });
 
         const context = readInstallationRecord(
             project,
-            'auth'
+            MODULE_NAME
         );
 
         // Pretend an older module version is installed so update planning runs.
-        context.record.version = '2.3.3';
+        context.record.version = '1.2.3';
         context.record.backend.dependencies = {
             ...context.record.backend.dependencies,
-            '@aqsatahir650/practice-core-node': '1.0.0'
+            mysql2: '3.11.0'
         };
 
         fs.writeFileSync(
@@ -352,25 +352,22 @@ test(
 
         const plan = planModuleUpdate(
             registry,
-            'auth',
+            MODULE_NAME,
             project
         );
 
         assert.equal(plan.current, false);
         assert.ok(plan.dependencyPlan);
         assert.equal(
-            plan.dependencyPlan.declared.backend[
-                '@aqsatahir650/practice-core-node'
-            ],
-            '1.0.1'
+            plan.dependencyPlan.declared.backend.mysql2,
+            MYSQL2_DECLARED
         );
         assert.ok(
             plan.dependencyPlan.changes.some(
                 item =>
-                    item.name ===
-                        '@aqsatahir650/practice-core-node' &&
-                    item.previousRange === '1.0.0' &&
-                    item.requiredRange === '1.0.1'
+                    item.name === 'mysql2' &&
+                    item.previousRange === '3.11.0' &&
+                    item.requiredRange === MYSQL2_DECLARED
             )
         );
 
@@ -389,12 +386,11 @@ test(
 
         const refreshed = refreshDependencyMetadata(
             {
-                module: 'auth',
+                module: MODULE_NAME,
                 backend: {
                     distribution: 'source',
                     dependencies: {
-                        '@aqsatahir650/practice-core-node':
-                            '1.0.0'
+                        mysql2: '3.11.0'
                     }
                 },
                 frontend: {
@@ -403,8 +399,7 @@ test(
             },
             {
                 backend: {
-                    '@aqsatahir650/practice-core-node':
-                        '1.0.1'
+                    mysql2: MYSQL2_DECLARED
                 },
                 frontend: {}
             },
@@ -412,16 +407,12 @@ test(
         );
 
         assert.equal(
-            refreshed.backend.dependencies[
-                '@aqsatahir650/practice-core-node'
-            ],
-            '1.0.1'
+            refreshed.backend.dependencies.mysql2,
+            MYSQL2_DECLARED
         );
         assert.equal(
-            refreshed.backend.resolvedDependencies[
-                '@aqsatahir650/practice-core-node'
-            ],
-            '1.0.1'
+            refreshed.backend.resolvedDependencies.mysql2,
+            MYSQL2_INSTALLED
         );
 
         fs.rmSync(project.root, {
@@ -436,7 +427,7 @@ test(
     () => {
 
         const registry = loadRegistry(REGISTRY);
-        const moduleData = loadModule(registry, 'auth');
+        const moduleData = loadModule(registry, MODULE_NAME);
         const project = createProject();
 
         const patched = {
@@ -458,11 +449,7 @@ test(
             patched,
             project,
             {
-                features: {
-                    login: true,
-                    signup: true,
-                    'remember-me': false
-                },
+                features: INSTALL_FEATURES,
                 checkAvailability: true
             }
         );

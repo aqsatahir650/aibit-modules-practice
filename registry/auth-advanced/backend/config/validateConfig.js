@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { createDefaultConfig } from './defaults.js';
 import { FEATURE_DEFINITIONS, validateFeatureConfiguration } from './features.js';
 import { isLocalCaptchaTestAllowed } from '../utils/captcha.js';
+import { resolveNavigationConfig } from '../utils/navigation.js';
 
 const TABLE_PREFIX_REGEX = /^[a-zA-Z0-9_]{0,20}$/;
 
@@ -364,6 +365,8 @@ export function resolveAndValidateConfig(userConfig = {}) {
     username: Boolean(config.features['username-login']),
     phone: Boolean(config.features['phone-login']),
   };
+
+  config.navigation = resolveNavigationConfig(config);
 
   return config;
 }

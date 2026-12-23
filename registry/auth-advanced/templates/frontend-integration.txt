@@ -13,7 +13,16 @@ export function Providers({ children }) {
         <AuthProvider
             config={{
                 apiBaseUrl: process.env.NEXT_PUBLIC_AUTH_API_URL,
-                theme: { brandName: 'My App' }
+                theme: { brandName: 'My App' },
+                // Optional client overrides. Server /config navigation is used when omitted.
+                // autoLoginAfterRegistration: false,
+                // routes: {
+                //   afterLogin: '/profile',
+                //   afterRegistration: '/login',
+                //   afterEmailVerification: '/login',
+                //   afterLogout: '/login',
+                //   afterPasswordReset: '/login'
+                // }
             }}
             navigationAdapter={createNextNavigationAdapter(router)}
         >

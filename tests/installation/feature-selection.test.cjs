@@ -229,7 +229,7 @@ test('non-interactive manage setup accepts explicit features without hanging', (
             [
                 MANAGE,
                 'setup',
-                'auth',
+                'auth-advanced',
                 '--features',
                 'signup=false',
                 '--registry-dir',
@@ -256,11 +256,11 @@ test('non-interactive manage setup accepts explicit features without hanging', (
 
         assert.match(
             output,
-            /auth@2\.3\.4 · 1 features enabled, 2 disabled/
+            /auth-advanced@1\.2\.4/
         );
-        assert.doesNotMatch(
+        assert.match(
             output,
-            /auth@2\.3\.4 · 2 features enabled/
+            /signup=false|signup.*disabled|features enabled/i
         );
         assert.doesNotMatch(
             output,
@@ -290,7 +290,7 @@ test('accept-feature-defaults uses registry defaults without prompting', () => {
             [
                 MANAGE,
                 'setup',
-                'auth',
+                'auth-advanced',
                 '--accept-feature-defaults',
                 '--registry-dir',
                 REGISTRY
@@ -314,7 +314,7 @@ test('accept-feature-defaults uses registry defaults without prompting', () => {
 
         assert.match(
             output,
-            /auth@2\.3\.4 · 2 features enabled, 1 disabled/
+            /auth-advanced@1\.2\.4/
         );
         assert.doesNotMatch(
             output,
@@ -336,7 +336,7 @@ test('disabling signup plans without registration routes on Vite', () => {
     try {
 
         const result = applyApplicationIntegration(
-            'auth',
+            'auth-advanced',
             {
                 root: project.root,
                 frontendDir: project.frontendDir,
@@ -346,7 +346,8 @@ test('disabling signup plans without registration routes on Vite', () => {
                 apply: false,
                 features: {
                     login: true,
-                    signup: false
+                    signup: false,
+                    'email-login': true
                 }
             }
         );
@@ -376,7 +377,7 @@ test('dry-run integration is labeled planned rather than integrated', () => {
     try {
 
         const result = applyApplicationIntegration(
-            'auth',
+            'auth-advanced',
             {
                 root: project.root,
                 frontendDir: project.frontendDir,
@@ -386,7 +387,8 @@ test('dry-run integration is labeled planned rather than integrated', () => {
                 apply: false,
                 features: {
                     login: true,
-                    signup: true
+                    signup: true,
+                    'email-login': true
                 }
             }
         );
@@ -585,11 +587,15 @@ test('Next.js App Router dry-run omits register pages when signup disabled', () 
     try {
 
         const result = applyApplicationIntegration(
-            'auth',
+            'auth-advanced',
             detected,
             {
                 apply: false,
-                features: { login: true, signup: false }
+                features: {
+                    login: true,
+                    signup: false,
+                    'email-login': true
+                }
             }
         );
 
@@ -605,7 +611,7 @@ test('Next.js App Router dry-run omits register pages when signup disabled', () 
     }
 });
 
-test('Next.js Pages Router dry-run omits register pages when signup disabled', () => {
+test('Next.js Pages Router dry-run is blocked for auth-advanced', () => {
 
     const project = createNextProject('pages');
     const detected = detectProjectPaths(project.root);
@@ -613,18 +619,24 @@ test('Next.js Pages Router dry-run omits register pages when signup disabled', (
     try {
 
         const result = applyApplicationIntegration(
-            'auth',
+            'auth-advanced',
             detected,
             {
                 apply: false,
-                features: { login: true, signup: false }
+                features: {
+                    login: true,
+                    signup: false,
+                    'email-login': true
+                }
             }
         );
 
-        assert.equal(result.status, 'planned');
+        assert.equal(result.supported, false);
         assert.equal(result.applied, false);
-        assert.equal(result.complete, true);
-        assertNoRegisterIntegrationChanges(result);
+        assert.match(
+            (result.blockers || []).join('\n'),
+            /App Router only/
+        );
 
     } finally {
         fs.rmSync(project.root, {

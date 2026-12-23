@@ -154,19 +154,19 @@ function createLocalRegistryFixture() {
     return root;
 }
 
-test('built and packed registry packages contain auth source', () => {
+test('built and packed registry packages contain auth-advanced source', () => {
 
     const builtAuth = path.join(
         ROOT,
         'packages',
         'module-registry',
         'registry',
-        'auth'
+        'auth-advanced'
     );
 
     assert.ok(
         fs.existsSync(builtAuth),
-        'built registry must contain auth/'
+        'built registry must contain auth-advanced/'
     );
 
     assert.ok(
@@ -179,6 +179,19 @@ test('built and packed registry packages contain auth source', () => {
         fs.existsSync(
             path.join(builtAuth, 'backend')
         )
+    );
+
+    assert.equal(
+        fs.existsSync(
+            path.join(
+                ROOT,
+                'packages',
+                'module-registry',
+                'registry',
+                'auth'
+            )
+        ),
+        false
     );
 });
 
@@ -264,7 +277,7 @@ test('withRegistry cleans retrieved archive registry only after async handler co
     await withRegistry(
         {
             archive,
-            version: '2.5.4'
+            version: '3.0.0'
         },
         async (registry, provider) => {
 
@@ -272,7 +285,7 @@ test('withRegistry cleans retrieved archive registry only after async handler co
 
             const authPath = path.join(
                 tempDirectory,
-                'auth'
+                'auth-advanced'
             );
 
             assert.ok(fs.existsSync(authPath));
@@ -288,12 +301,12 @@ test('withRegistry cleans retrieved archive registry only after async handler co
 
             const moduleData = loadModule(
                 registry,
-                'auth'
+                'auth-advanced'
             );
 
             assert.equal(
                 moduleData.manifest.name,
-                'auth'
+                'auth-advanced'
             );
 
             assert.ok(
