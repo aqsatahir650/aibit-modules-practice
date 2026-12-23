@@ -339,13 +339,39 @@ test(
                     { headers: { 'x-dev-email-token': DEV_TOKEN } }
                 );
                 assert.equal(otp.status, 200, JSON.stringify(otp.body));
+                const directResetCsrf = await withCsrf(api);
+                const directReset = await request(api, 'POST', '/reset-password', {
+                    jar: directResetCsrf.jar,
+                    headers: directResetCsrf.headers,
+                    body: {
+                        destination: email,
+                        otp: otp.body.data.otp,
+                        newPassword: 'CorrectHorse2!',
+                        confirmPassword: 'CorrectHorse2!'
+                    }
+                });
+                assert.notEqual(directReset.status, 200);
+
+                const verifyCsrf = await withCsrf(api);
+                const verified = await request(api, 'POST', '/forgot-password/verify', {
+                    jar: verifyCsrf.jar,
+                    headers: verifyCsrf.headers,
+                    body: {
+                        challengeId: forgot.body?.data?.challengeId,
+                        destination: email,
+                        otp: otp.body.data.otp
+                    }
+                });
+                assert.equal(verified.status, 200, JSON.stringify(verified.body));
+                assert.equal(verified.body?.data?.verified, true);
+                assert.ok(verified.body?.data?.resetAuthorization);
+
                 const resetCsrf = await withCsrf(api);
                 const reset = await request(api, 'POST', '/reset-password', {
                     jar: resetCsrf.jar,
                     headers: resetCsrf.headers,
                     body: {
-                        destination: email,
-                        otp: otp.body.data.otp,
+                        resetAuthorization: verified.body.data.resetAuthorization,
                         newPassword: 'CorrectHorse2!',
                         confirmPassword: 'CorrectHorse2!'
                     }
@@ -360,8 +386,7 @@ test(
                     jar: reuseCsrf.jar,
                     headers: reuseCsrf.headers,
                     body: {
-                        destination: email,
-                        otp: otp.body.data.otp,
+                        resetAuthorization: verified.body.data.resetAuthorization,
                         newPassword: 'CorrectHorse3!',
                         confirmPassword: 'CorrectHorse3!'
                     }

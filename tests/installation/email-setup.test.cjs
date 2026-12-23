@@ -27,6 +27,32 @@ test('detects features that require email delivery', () => {
     assert.ok(need.features.includes('forgot-password'));
 });
 
+test('reuses SMTP configuration that uses SMTP_FROM_EMAIL', () => {
+    const backendDir = tempBackend();
+
+    try {
+        fs.writeFileSync(
+            path.join(backendDir, '.env'),
+            'SMTP_HOST=smtp.example.com\nSMTP_FROM_EMAIL=auth@example.com\n'
+        );
+
+        const resolved = resolveEmailSetup({
+            features: { 'email-verification': true, 'email-otp': true },
+            backendDir
+        });
+
+        assert.equal(resolved.status, 'configured');
+        assert.equal(resolved.action, 'preserve');
+        assert.equal(resolved.provider, 'smtp');
+        assert.ok(hasValidSmtpConfig({
+            SMTP_HOST: 'smtp.example.com',
+            SMTP_FROM_EMAIL: 'auth@example.com'
+        }));
+    } finally {
+        fs.rmSync(backendDir, { recursive: true, force: true });
+    }
+});
+
 test('reuses valid existing SMTP configuration', () => {
     const backendDir = tempBackend();
 

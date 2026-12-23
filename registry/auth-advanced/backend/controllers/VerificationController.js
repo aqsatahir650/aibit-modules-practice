@@ -65,6 +65,13 @@ export class VerificationController {
       }
       const { challengeId, channel, purpose, destination, code } = parsed.data;
       assertOtpPurposeEnabled(this.config, purpose);
+      if (purpose === 'password_reset') {
+        throw new AuthError(
+          ERROR_CODES.VALIDATION_ERROR,
+          'Use the dedicated password reset verification endpoint.',
+          400,
+        );
+      }
       const verified = await this.otpService.verifyChallenge({
         challengeId,
         channel,

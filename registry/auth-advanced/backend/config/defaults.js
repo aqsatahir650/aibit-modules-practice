@@ -76,6 +76,7 @@ export function createDefaultConfig() {
 
     passwordReset: {
       ttlSeconds: 30 * 60,
+      authorizationTtlSeconds: 10 * 60,
     },
 
     verification: {
@@ -162,7 +163,7 @@ export function createDefaultConfig() {
       user: process.env.SMTP_USER || '',
       pass: process.env.SMTP_PASS || '',
       fromName: process.env.SMTP_FROM_NAME || 'Universal Auth',
-      fromAddress: process.env.SMTP_FROM_ADDRESS || '',
+      fromAddress: process.env.SMTP_FROM_ADDRESS || process.env.SMTP_FROM_EMAIL || '',
       endpointUrl: process.env.EMAIL_WEBHOOK_URL || '',
       apiKey: process.env.EMAIL_WEBHOOK_API_KEY || '',
       devAccess:

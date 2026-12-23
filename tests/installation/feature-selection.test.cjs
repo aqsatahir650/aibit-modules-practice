@@ -256,7 +256,7 @@ test('non-interactive manage setup accepts explicit features without hanging', (
 
         assert.match(
             output,
-            /auth-advanced@1\.2\.4/
+            /auth-advanced@1\.2\.5/
         );
         assert.match(
             output,
@@ -314,7 +314,7 @@ test('accept-feature-defaults uses registry defaults without prompting', () => {
 
         assert.match(
             output,
-            /auth-advanced@1\.2\.4/
+            /auth-advanced@1\.2\.5/
         );
         assert.doesNotMatch(
             output,

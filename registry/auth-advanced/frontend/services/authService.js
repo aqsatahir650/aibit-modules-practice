@@ -16,6 +16,8 @@ export function createAuthServices(http) {
     resendEmailVerification: (payload) => http.post('/verify-email/resend', payload),
 
     forgotPassword: (payload) => http.post('/forgot-password', payload),
+    resendForgotPassword: (payload) => http.post('/forgot-password/resend', payload),
+    verifyForgotPasswordOtp: (payload) => http.post('/forgot-password/verify', payload),
     resetPassword: (payload) => http.post('/reset-password', payload),
     changePassword: (payload) => http.post('/change-password', payload),
 

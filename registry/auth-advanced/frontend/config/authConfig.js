@@ -47,6 +47,7 @@ export const DEFAULT_LABELS = {
     forgotPasswordSubtitle: 'Enter your email address to receive an email verification code.',
     resetPasswordTitle: 'Set a new password',
     verifyEmailTitle: 'Verify your email address',
+    verifyResetEmailTitle: 'Verify Your Email',
     mfaTitle: 'Two-factor verification',
     mfaSubtitle: 'Enter the 6-digit code from your authenticator app or use a recovery code.',
     signInBtn: 'Sign in',

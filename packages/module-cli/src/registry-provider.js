@@ -13,7 +13,7 @@ const {
 const REGISTRY_PACKAGE =
     '@aqsatahir650/practice-module-registry';
 
-const REGISTRY_VERSION = '3.0.0';
+const REGISTRY_VERSION = '3.0.1';
 
 function runNpm(args, directory) {
 

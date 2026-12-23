@@ -60,7 +60,7 @@ export class AuthService {
           status: 'unconfigured',
           retryable: false,
           message:
-            'Email delivery is not configured. Set SMTP_HOST and SMTP_FROM_ADDRESS, or EMAIL_PROVIDER=test for local development.',
+            'Email delivery is not configured. Set SMTP_HOST and SMTP_FROM_ADDRESS or SMTP_FROM_EMAIL, or EMAIL_PROVIDER=test for local development.',
         },
       };
     }

@@ -120,16 +120,20 @@ export const changePasswordSchema = z.object({
   path: ['confirmPassword'],
 });
 
-export const resetPasswordSchema = z.object({
+export const verifyPasswordResetOtpSchema = z.object({
   challengeId: z.string().uuid().optional(),
   otp: z.string().trim().min(4, 'Verification code is required.').max(16),
   destination: z.string().trim().max(255).optional(),
+}).strict().refine((d) => Boolean(d.challengeId || d.destination), {
+  message: 'Email address or verification challenge ID is required.',
+  path: ['destination'],
+});
+
+export const resetPasswordSchema = z.object({
+  resetAuthorization: z.string().trim().min(16, 'Password reset authorization is required.').max(512),
   newPassword: z.string().min(8).max(512),
   confirmPassword: z.string().min(8).max(512),
 }).strict().refine((d) => d.newPassword === d.confirmPassword, {
   message: 'Passwords do not match.',
   path: ['confirmPassword'],
-}).refine((d) => Boolean(d.challengeId || d.destination), {
-  message: 'Email address or verification challenge ID is required.',
-  path: ['destination'],
 });

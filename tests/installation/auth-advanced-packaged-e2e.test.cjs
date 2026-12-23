@@ -18,11 +18,11 @@ const RELEASES = path.join(ROOT, 'releases');
 
 const CLI_TGZ = path.join(
     RELEASES,
-    'aqsatahir650-practice-module-cli-3.0.0.tgz'
+    'aqsatahir650-practice-module-cli-3.0.1.tgz'
 );
 const REGISTRY_TGZ = path.join(
     RELEASES,
-    'aqsatahir650-practice-module-registry-3.0.0.tgz'
+    'aqsatahir650-practice-module-registry-3.0.1.tgz'
 );
 
 const ADVANCED_FEATURES = Object.keys(
@@ -276,7 +276,7 @@ test(
 
         if (!haveArtifacts()) {
             t.skip(
-                'Release artifacts for CLI 3.0.0 / registry 3.0.0 are missing; run release:prepare first'
+                'Release artifacts for CLI 3.0.1 / registry 3.0.1 are missing; run release:prepare first'
             );
             return;
         }
@@ -305,7 +305,7 @@ test(
                     )
                 );
                 assert.equal(pkgJson.bin?.aibit, 'bin/manage.js');
-                assert.equal(pkgJson.version, '3.0.0');
+                assert.equal(pkgJson.version, '3.0.1');
 
                 const registryRoot = unpackRegistry(project.root);
                 const npmCli = resolveNpm();

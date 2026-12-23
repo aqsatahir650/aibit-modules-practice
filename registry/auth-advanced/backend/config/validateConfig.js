@@ -48,7 +48,7 @@ export function validateEnabledProviderRequirements(config) {
         provider: 'email',
         missingEnvVars: ['EMAIL_PROVIDER'],
         message: 'EMAIL_PROVIDER="test" is prohibited in production.',
-        guidance: 'Set EMAIL_PROVIDER="smtp" (with SMTP_HOST and SMTP_FROM_ADDRESS) or EMAIL_PROVIDER="webhook".',
+        guidance: 'Set EMAIL_PROVIDER="smtp" (with SMTP_HOST and SMTP_FROM_ADDRESS or SMTP_FROM_EMAIL) or EMAIL_PROVIDER="webhook".',
       });
     }
     if (config.captcha?.provider === 'test') {
@@ -95,7 +95,7 @@ export function validateEnabledProviderRequirements(config) {
           provider: 'email:smtp',
           missingEnvVars: missing,
           message: `SMTP email provider is missing required environment variables: ${missing.join(', ')}.`,
-          guidance: `Set SMTP_HOST and SMTP_FROM_ADDRESS in .env for real email delivery, or set EMAIL_PROVIDER="test" for local dev/automated tests (forbidden in production).`,
+          guidance: `Set SMTP_HOST and SMTP_FROM_ADDRESS or SMTP_FROM_EMAIL in .env for real email delivery, or set EMAIL_PROVIDER="test" for local dev/automated tests (forbidden in production).`,
         });
       }
     } else {

@@ -114,7 +114,7 @@ aibit setup auth-advanced --apply --accept-feature-defaults `
 --preview
 ```
 
-Default registry package version: `3.0.0`.
+Default registry package version: `3.0.1`.
 
 CAPTCHA-enabled auth-advanced installs prompt for Cloudflare Turnstile, Google
 reCAPTCHA, or the development-only test provider. Non-interactive installs can

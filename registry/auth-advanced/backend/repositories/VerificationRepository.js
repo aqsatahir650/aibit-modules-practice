@@ -104,14 +104,25 @@ export class VerificationRepository {
     );
   }
 
-  async createPasswordResetToken(conn, { userId, tokenHash, expiresAt, requestedIp }) {
+  async createPasswordResetToken(conn, { userId, challengeId, purpose = 'password_reset', tokenHash, expiresAt, requestedIp }) {
     const id = generateUuid();
     await conn.query(
-      `INSERT INTO \`${this.p}password_reset_tokens\` (id, user_id, token_hash, expires_at, requested_ip)
-       VALUES (?, ?, ?, ?, ?)`,
-      [id, userId, tokenHash, expiresAt, requestedIp || null],
+      `INSERT INTO \`${this.p}password_reset_tokens\`
+        (id, user_id, challenge_id, purpose, token_hash, expires_at, requested_ip)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [id, userId, challengeId || null, purpose, tokenHash, expiresAt, requestedIp || null],
     );
     return id;
+  }
+
+  async findPasswordResetTokenByHash(tokenHash, conn = this.pool) {
+    const [rows] = await conn.query(
+      `SELECT * FROM \`${this.p}password_reset_tokens\`
+       WHERE token_hash = ?
+       LIMIT 1`,
+      [tokenHash],
+    );
+    return rows[0] || null;
   }
 
   async consumePasswordResetTokenAtomic(conn, tokenHash) {
@@ -127,7 +138,7 @@ export class VerificationRepository {
     const [res] = await conn.query(
       `UPDATE \`${this.p}password_reset_tokens\`
        SET used_at = UTC_TIMESTAMP(6)
-       WHERE id = ? AND used_at IS NULL`,
+       WHERE id = ? AND used_at IS NULL AND invalidated_at IS NULL`,
       [record.id],
     );
     return res.affectedRows === 1 ? record : null;

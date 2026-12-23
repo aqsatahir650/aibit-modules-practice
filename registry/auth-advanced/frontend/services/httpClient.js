@@ -95,6 +95,8 @@ export function createHttpClient(apiBaseUrl) {
       !path.startsWith('/login') &&
       !path.startsWith('/refresh') &&
       !path.startsWith('/mfa/challenge') &&
+      !path.startsWith('/forgot-password') &&
+      !path.startsWith('/reset-password') &&
       (path !== '/me' || json?.error?.code === 'TOKEN_EXPIRED' || Boolean(getCookieValue('ua_csrf_token')));
 
     if (canTryRefresh) {

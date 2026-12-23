@@ -74,6 +74,8 @@ export function buildCustomerRouter({
 
   // Password management
   router.post('/forgot-password', rateLimiters.otp, csrfRequired, feat('forgot-password'), passwordCtrl.forgotPassword);
+  router.post('/forgot-password/resend', rateLimiters.otp, csrfRequired, feat('forgot-password'), passwordCtrl.forgotPassword);
+  router.post('/forgot-password/verify', rateLimiters.login, csrfRequired, feat('reset-password'), passwordCtrl.verifyPasswordResetOtp);
   router.post('/reset-password', rateLimiters.login, csrfRequired, feat('reset-password'), passwordCtrl.resetPassword);
   router.post('/change-password', csrfRequired, authRequired, feat('change-password'), passwordCtrl.changePassword);
 

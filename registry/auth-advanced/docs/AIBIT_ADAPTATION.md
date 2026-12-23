@@ -32,6 +32,7 @@ Full per-feature ownership (files, env, migrations, routes, credentials) lives i
 | `007_invitations_consents_audit.sql` | `invitations`, `user_consents`, `security_audit_logs` | `invitation-registration`, `terms-consent`, `privacy-consent`, `marketing-consent`, `security-audit-logs` |
 | `008_multi_tenancy.sql` | `organizations`, `organization_memberships`, `tenant_roles`, `tenant_role_assignments` | `multi-tenancy` |
 | `009_admin_settings.sql` | `auth_settings` | `admin-auth-settings` |
+| `010_password_reset_authorization.sql` | `password_reset_tokens.challenge_id`, `password_reset_tokens.purpose` | `forgot-password`, `reset-password` |
 
 **Do not rewrite previously applied migration files.** Add forward migrations if schema changes are required later.
 

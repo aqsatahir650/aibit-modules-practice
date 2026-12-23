@@ -72,10 +72,16 @@ function featuresRequireEmail(features = {}, manifest = null) {
     };
 }
 
+function smtpFromAddress(values = {}) {
+    return String(
+        values.SMTP_FROM_ADDRESS || values.SMTP_FROM_EMAIL || ''
+    ).trim();
+}
+
 function hasValidSmtpConfig(values = {}) {
     return Boolean(
         String(values.SMTP_HOST || '').trim() &&
-        String(values.SMTP_FROM_ADDRESS || '').trim()
+        smtpFromAddress(values)
     );
 }
 
@@ -83,7 +89,7 @@ function hasValidWebhookConfig(values = {}) {
     return Boolean(
         String(values.EMAIL_WEBHOOK_URL || '').trim() &&
         String(values.EMAIL_WEBHOOK_API_KEY || '').trim() &&
-        String(values.SMTP_FROM_ADDRESS || '').trim()
+        smtpFromAddress(values)
     );
 }
 
@@ -210,7 +216,7 @@ function resolveEmailSetup({
             values: {
                 EMAIL_PROVIDER: 'test',
                 SMTP_FROM_ADDRESS:
-                    values.SMTP_FROM_ADDRESS || 'auth@localhost.test'
+                    smtpFromAddress(values) || 'auth@localhost.test'
             },
             message:
                 'Configured development-only test email provider. ' +
@@ -228,7 +234,7 @@ function resolveEmailSetup({
             production,
             values: {},
             message:
-                'SMTP was selected but SMTP_HOST and SMTP_FROM_ADDRESS are missing.'
+                'SMTP was selected but SMTP_HOST and SMTP_FROM_ADDRESS or SMTP_FROM_EMAIL are missing.'
         };
     }
 
@@ -241,7 +247,7 @@ function resolveEmailSetup({
         values: {},
         message:
             `Email delivery is required for: ${need.features.join(', ')}. ` +
-            'Provide SMTP_HOST and SMTP_FROM_ADDRESS, or explicitly choose the ' +
+            'Provide SMTP_HOST and SMTP_FROM_ADDRESS or SMTP_FROM_EMAIL, or explicitly choose the ' +
             'development-only test email provider.'
     };
 }
@@ -455,6 +461,7 @@ module.exports = {
     EMAIL_FEATURE_HINTS,
     selectedEmailFeatures,
     featuresRequireEmail,
+    smtpFromAddress,
     hasValidSmtpConfig,
     hasValidWebhookConfig,
     isProductionEnv,

@@ -283,11 +283,16 @@ test('registration, login, recovery, verification, MFA, and logout flows match t
     assert.match(hooks, /features\?\.\['remember-me'\]/);
     assert.match(mfaForms, /resolveAuthenticatedDestination/);
     assert.match(social, /resolveAuthenticatedDestination/);
-    assert.match(passwordForms, /Verify code/);
+    assert.match(passwordForms, /Verify Code/);
+    assert.match(passwordForms, /Verify Your Email/);
+    assert.match(passwordForms, /verifyResetOtp/);
     assert.match(passwordForms, /afterPasswordReset/);
     assert.match(passwordForms, /active sessions have been signed out/);
     assert.doesNotMatch(passwordForms, /setAuthenticatedUser/);
+    assert.doesNotMatch(passwordForms, /setStep\('password'\)/);
+    assert.doesNotMatch(passwordForms, /Enter OTP code/);
     assert.match(passwordService, /verifyChallenge/);
+    assert.match(passwordService, /resetAuthorization/);
     assert.match(passwordService, /revokeAllUserSessions/);
     assert.match(passwordController, /clearAuthCookies/);
     assert.match(otpService, /consumed|consume/i);
@@ -304,7 +309,7 @@ test('registration, login, recovery, verification, MFA, and logout flows match t
 test('fresh Vite and Next.js installs receive navigation files and preserve selected features', async () => {
     const registry = loadRegistry(REGISTRY);
     const advanced = loadModule(registry, 'auth-advanced');
-    assert.equal(advanced.manifest.version, '1.2.4');
+    assert.equal(advanced.manifest.version, '1.2.5');
 
     for (const framework of ['vite', 'nextjs']) {
         const project = createProject({ framework });
@@ -363,7 +368,7 @@ test('fresh Vite and Next.js installs receive navigation files and preserve sele
             const record = JSON.parse(
                 read(path.join(project.frontendDir, 'aibit-integration', 'auth-advanced', 'installation.json'))
             );
-            assert.equal(record.version, '1.2.4');
+            assert.equal(record.version, '1.2.5');
             assert.equal(record.features.signup, true);
             assert.equal(record.features.captcha, false);
             assert.equal(record.features['google-login'], true);
@@ -439,7 +444,7 @@ test('module update installs navigation flows and preserves client customization
         assert.match(read(loginFile), /CLIENT_CUSTOM_MARKER/);
 
         const nextRecord = JSON.parse(read(recordFile));
-        assert.equal(nextRecord.version, '1.2.4');
+        assert.equal(nextRecord.version, '1.2.5');
         assert.equal(
             fs.existsSync(
                 path.join(project.frontendDir, 'src', 'modules', 'auth-advanced', 'utils', 'navigation.js')

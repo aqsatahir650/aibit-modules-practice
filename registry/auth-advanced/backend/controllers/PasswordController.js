@@ -1,4 +1,8 @@
-import { changePasswordSchema, resetPasswordSchema } from '../validation/schemas.js';
+import {
+  changePasswordSchema,
+  resetPasswordSchema,
+  verifyPasswordResetOtpSchema,
+} from '../validation/schemas.js';
 import { clearAuthCookies } from '../utils/cookies.js';
 import { AuthError, ERROR_CODES } from '../utils/errors.js';
 
@@ -15,6 +19,19 @@ export class PasswordController {
         { identifier: identifier || email || '', channel, method, captchaToken },
         req,
       );
+      res.json({ success: true, data: result });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  verifyPasswordResetOtp = async (req, res, next) => {
+    try {
+      const parsed = verifyPasswordResetOtpSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new AuthError(ERROR_CODES.VALIDATION_ERROR, parsed.error.issues[0]?.message || 'Invalid verification input.', 400);
+      }
+      const result = await this.passwordService.verifyPasswordResetOtp(parsed.data, req);
       res.json({ success: true, data: result });
     } catch (err) {
       next(err);

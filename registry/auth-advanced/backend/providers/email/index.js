@@ -18,7 +18,7 @@ export class SmtpEmailProvider extends EmailProvider {
     this.user = options.user || process.env.SMTP_USER || '';
     this.pass = options.pass || process.env.SMTP_PASS || '';
     this.fromName = options.fromName || process.env.SMTP_FROM_NAME || 'Universal Auth';
-    this.fromAddress = options.fromAddress || process.env.SMTP_FROM_ADDRESS || '';
+    this.fromAddress = options.fromAddress || process.env.SMTP_FROM_ADDRESS || process.env.SMTP_FROM_EMAIL || '';
     this.maxRetries = Number(options.maxRetries || 2);
     this.transporter = null;
   }
@@ -31,7 +31,7 @@ export class SmtpEmailProvider extends EmailProvider {
     if (!this.isConfigured()) {
       throw new AuthError(
         ERROR_CODES.PROVIDER_NOT_CONFIGURED,
-        'SMTP email provider is not configured (SMTP_HOST and SMTP_FROM_ADDRESS are required).',
+        'SMTP email provider is not configured (SMTP_HOST and SMTP_FROM_ADDRESS or SMTP_FROM_EMAIL are required).',
         503,
       );
     }
@@ -76,7 +76,7 @@ export class WebhookEmailProvider extends EmailProvider {
     this.endpointUrl = options.endpointUrl || process.env.EMAIL_WEBHOOK_URL || '';
     this.apiKey = options.apiKey || process.env.EMAIL_WEBHOOK_API_KEY || '';
     this.fromName = options.fromName || process.env.SMTP_FROM_NAME || 'Universal Auth';
-    this.fromAddress = options.fromAddress || process.env.SMTP_FROM_ADDRESS || '';
+    this.fromAddress = options.fromAddress || process.env.SMTP_FROM_ADDRESS || process.env.SMTP_FROM_EMAIL || '';
   }
 
   isConfigured() {

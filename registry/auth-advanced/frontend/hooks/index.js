@@ -285,6 +285,38 @@ export function usePasswordReset() {
     [services],
   );
 
+  const resendReset = useCallback(
+    async (payload) => {
+      setLoading(true);
+      setError(null);
+      try {
+        return await services.resendForgotPassword(payload);
+      } catch (err) {
+        setError(err?.message || 'Failed to resend verification code.');
+        throw err;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [services],
+  );
+
+  const verifyResetOtp = useCallback(
+    async (payload) => {
+      setLoading(true);
+      setError(null);
+      try {
+        return await services.verifyForgotPasswordOtp(payload);
+      } catch (err) {
+        setError(err?.message || 'Verification failed.');
+        throw err;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [services],
+  );
+
   const confirmReset = useCallback(
     async (payload) => {
       setLoading(true);
@@ -303,7 +335,7 @@ export function usePasswordReset() {
     [services, logout],
   );
 
-  return { requestReset, confirmReset, loading, error, setError };
+  return { requestReset, resendReset, verifyResetOtp, confirmReset, loading, error, setError };
 }
 
 export function useVerification() {

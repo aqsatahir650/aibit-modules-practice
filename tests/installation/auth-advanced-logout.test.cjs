@@ -332,7 +332,7 @@ test('module update installs logout UI and preserves client customizations', asy
         assert.match(read(loginFile), /CLIENT_CUSTOM_MARKER/);
 
         const nextRecord = JSON.parse(read(recordFile));
-        assert.equal(nextRecord.version, '1.2.4');
+        assert.equal(nextRecord.version, '1.2.5');
         assert.equal(
             fs.existsSync(
                 path.join(

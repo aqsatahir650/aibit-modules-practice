@@ -142,7 +142,7 @@ test('installs editable authentication files', t => {
 
     assert.equal(
         result.record.version,
-        '1.2.4'
+        '1.2.5'
     );
 });
 

@@ -298,10 +298,10 @@ Backend paths are relative to `server/modules/auth/`.
 | npm (server) | nodemailer |
 | npm (client) | react-hook-form, zod |
 | Env vars | `APP_URL` |
-| Config keys | `passwordReset.ttlSeconds` |
-| Migrations | `003_verification_and_resets.sql` |
+| Config keys | `passwordReset.ttlSeconds`, `passwordReset.authorizationTtlSeconds` |
+| Migrations | `003_verification_and_resets.sql`, `010_password_reset_authorization.sql` |
 | DB tables | `verification_challenges`, `password_reset_tokens` |
-| API routes | `/forgot-password` |
+| API routes | `/forgot-password`, `/forgot-password/resend`, `/forgot-password/verify` |
 | UI routes | `/forgot-password` |
 | Public exports | `ForgotPasswordForm`, `usePasswordReset` |
 | External credentials | **Yes** (email) |
@@ -326,9 +326,9 @@ Backend paths are relative to `server/modules/auth/`.
 | npm (client) | react-hook-form, zod |
 | Env vars | — |
 | Config keys | `passwordPolicy` |
-| Migrations | `003_verification_and_resets.sql` |
+| Migrations | `003_verification_and_resets.sql`, `010_password_reset_authorization.sql` |
 | DB tables | `verification_challenges`, `password_reset_tokens` |
-| API routes | `/reset-password` |
+| API routes | `/reset-password`, `/forgot-password/verify` |
 | UI routes | `/reset-password` |
 | Public exports | `ResetPasswordForm`, `usePasswordReset` |
 | External credentials | No |

@@ -102,6 +102,14 @@ export class OtpService {
       throw new AuthError(ERROR_CODES.OTP_INVALID, 'Invalid or obsolete verification challenge.', 400);
     }
 
+    if (destination) {
+      const expected = String(destination).trim().toLowerCase();
+      const actual = String(challenge.destination || '').trim().toLowerCase();
+      if (expected && actual && expected !== actual) {
+        throw new AuthError(ERROR_CODES.OTP_INVALID, 'Invalid or obsolete verification challenge.', 400);
+      }
+    }
+
     if (new Date(challenge.expires_at).getTime() <= Date.now()) {
       throw new AuthError(ERROR_CODES.OTP_EXPIRED, 'Verification code has expired.', 400);
     }

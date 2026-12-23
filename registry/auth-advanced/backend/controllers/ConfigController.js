@@ -60,6 +60,7 @@ export class ConfigController {
           length: this.config.otp.length,
           ttlSeconds: this.config.otp.ttlSeconds,
           resendCooldownSeconds: this.config.otp.resendCooldownSeconds,
+          maxAttempts: this.config.otp.maxAttempts,
         },
         verification: this.config.verification,
         navigation: this.config.navigation || resolveNavigationConfig(this.config),

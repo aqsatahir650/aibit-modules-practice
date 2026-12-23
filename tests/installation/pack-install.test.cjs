@@ -137,7 +137,7 @@ test('packs required packages and installs auth-advanced from packed registry', 
         assert.ok(
             archives.some(name =>
                 name.includes(
-                    'practice-module-registry-3.0.0'
+                    'practice-module-registry-3.0.1'
                 )
             )
         );
@@ -145,7 +145,7 @@ test('packs required packages and installs auth-advanced from packed registry', 
         assert.ok(
             archives.some(name =>
                 name.includes(
-                    'practice-module-cli-3.0.0'
+                    'practice-module-cli-3.0.1'
                 )
             )
         );
@@ -154,14 +154,14 @@ test('packs required packages and installs auth-advanced from packed registry', 
             releases,
             archives.find(name =>
                 name.includes(
-                    'practice-module-registry-3.0.0'
+                    'practice-module-registry-3.0.1'
                 )
             )
         );
 
         const provider = retrieveRegistry({
             archive: registryArchive,
-            version: '3.0.0'
+            version: '3.0.1'
         });
 
         try {
@@ -170,7 +170,7 @@ test('packs required packages and installs auth-advanced from packed registry', 
                 provider.directory
             );
 
-            assert.equal(registry.version, '3.0.0');
+            assert.equal(registry.version, '3.0.1');
 
             const moduleData = loadAuthAdvanced(registry);
 
@@ -181,7 +181,7 @@ test('packs required packages and installs auth-advanced from packed registry', 
 
             assert.equal(
                 moduleData.manifest.version,
-                '1.2.4'
+                '1.2.5'
             );
 
             const result = installSource(
@@ -221,7 +221,7 @@ test('packs required packages and installs auth-advanced from packed registry', 
 
             assert.equal(
                 result.record.version,
-                '1.2.4'
+                '1.2.5'
             );
 
         } finally {
