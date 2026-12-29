@@ -21,6 +21,18 @@ const PACKAGES = [
     {
         directory: 'packages/module-cli',
         name: '@aqsatahir650/practice-module-cli'
+    },
+    {
+        directory: 'packages/salon-web',
+        name: '@aqsatahir650/practice-salon-web'
+    },
+    {
+        directory: 'packages/salon-admin',
+        name: '@aqsatahir650/practice-salon-admin'
+    },
+    {
+        directory: 'packages/salon-server',
+        name: '@aqsatahir650/practice-salon-server'
     }
 ];
 

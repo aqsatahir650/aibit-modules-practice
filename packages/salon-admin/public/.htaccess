@@ -1,0 +1,26 @@
+# Apache / cPanel security rules
+# Blocks direct access to sensitive project files.
+
+# Deny access to package.json and other config files
+<FilesMatch "^(package\.json|package-lock\.json|tsconfig\.json|\.env.*|\.gitignore|next\.config\.js)$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# Clickjacking protection
+Header always set X-Frame-Options "DENY"
+
+# Prevent MIME-type sniffing
+Header always set X-Content-Type-Options "nosniff"
+
+# Referrer policy
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+# Disable directory listing
+Options -Indexes
+
+
+
+
+
+

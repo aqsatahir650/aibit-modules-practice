@@ -27,6 +27,18 @@ const PACKAGES = [
         dependsOn: [
             '@aqsatahir650/practice-module-registry'
         ]
+    },
+    {
+        directory: 'packages/salon-web',
+        name: '@aqsatahir650/practice-salon-web'
+    },
+    {
+        directory: 'packages/salon-admin',
+        name: '@aqsatahir650/practice-salon-admin'
+    },
+    {
+        directory: 'packages/salon-server',
+        name: '@aqsatahir650/practice-salon-server'
     }
 ];
 
@@ -262,16 +274,21 @@ function inspectPublished(name, version) {
                 versions = [...versions, version];
             }
         } else if (!versionsResult.ok && versions.length === 0) {
-            return {
-                status: 'registry-unknown',
-                versions: [],
-                versionPublished: null,
-                error:
-                    versionsResult.stderr ||
-                    probe.stderr ||
-                    versionsResult.stdout ||
-                    'npm view failed'
-            };
+            const lookupError = [
+                versionsResult.stderr,
+                probe.stderr,
+                versionsResult.stdout
+            ].filter(Boolean).join('\n');
+            const missingPackage = /\bE404\b/.test(lookupError);
+
+            if (!missingPackage) {
+                return {
+                    status: 'registry-unknown',
+                    versions: [],
+                    versionPublished: null,
+                    error: lookupError || 'npm view failed'
+                };
+            }
         }
     }
 

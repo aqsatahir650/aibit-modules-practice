@@ -263,6 +263,32 @@ function classifyBackend(directory, pkg = null) {
     return null;
 }
 
+function classifyFastifyBackend(directory, pkg = null) {
+
+    const packageJson = pkg || readPackage(directory);
+
+    if (!packageJson) {
+        return null;
+    }
+
+    if (!hasDependency(packageJson, 'fastify')) {
+        return null;
+    }
+
+    return {
+        kind: 'backend',
+        framework: 'fastify',
+        supported: true,
+        language: detectLanguage(directory),
+        moduleSystem:
+            packageJson.type === 'module'
+                ? 'esm'
+                : 'cjs',
+        directory,
+        reasons: ['fastify']
+    };
+}
+
 function listCandidateDirectories(root) {
 
     const relativeCandidates = [
@@ -491,6 +517,7 @@ module.exports = {
     detectNextRouter,
     classifyFrontend,
     classifyBackend,
+    classifyFastifyBackend,
     listCandidateDirectories,
     scanProjectStructure,
     describeDetectionError

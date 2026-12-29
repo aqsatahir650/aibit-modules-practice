@@ -88,7 +88,10 @@ Usage:
   aibit doctor
   aibit installed
   aibit init
-  aibit setup <module> [module...] [--apply] [--preview]
+  aibit setup <module|solution> [module...] [--apply] [--preview]
+      [--targets web,admin,server]
+      [--web-directory <path>] [--admin-directory <path>]
+      [--server-directory <path>] [--backend-url <url>]
       [--features <spec>] [--accept-feature-defaults]
       [--approve-deps] [--approve-deps=<plan-id>]
       [--replace-invalid-secrets] [--verbose]
@@ -108,6 +111,12 @@ Usage:
   aibit migrate <module> [--apply] [--table-prefix <prefix>]
   aibit feature enable <module> <feature> [--apply]
   aibit feature disable <module> <feature> [--apply]
+  aibit setup salon [--apply] [--targets web,admin,server]
+  aibit feature enable salon <feature> [--apply]
+  aibit feature disable salon <feature> [--apply]
+  aibit migrate salon [--apply]
+  aibit update salon [--apply]
+  aibit repair salon [--apply]
 
 Feature selection:
 
@@ -183,7 +192,13 @@ function parseArguments(args) {
         installAdmin: false,
         adminDirectory: null,
         emailProvider: null,
-        captchaProvider: null
+        captchaProvider: null,
+        skipInstall: false,
+        targets: null,
+        webDirectory: null,
+        serverDirectory: null,
+        backendUrl: null,
+        mysqlDatabase: null
     };
 
     const positional = [];
@@ -306,6 +321,49 @@ function parseArguments(args) {
 
             options.captchaProvider = String(provider);
 
+        } else if (
+            value === '--targets' ||
+            value.startsWith('--targets=') ||
+            value === '--web-directory' ||
+            value.startsWith('--web-directory=') ||
+            value === '--server-directory' ||
+            value.startsWith('--server-directory=') ||
+            value === '--backend-url' ||
+            value.startsWith('--backend-url=') ||
+            value === '--mysql-database' ||
+            value.startsWith('--mysql-database=')
+        ) {
+
+            const flag = value.split('=')[0];
+            let raw = null;
+
+            if (value.startsWith(`${flag}=`)) {
+                raw = value.slice(flag.length + 1);
+            } else {
+                raw = args[++i];
+            }
+
+            if (!raw || String(raw).startsWith('--')) {
+                throw new Error(`Missing value for ${flag}`);
+            }
+
+            if (flag === '--targets') {
+                options.targets = String(raw)
+                    .split(',')
+                    .map(item => item.trim())
+                    .filter(Boolean);
+            } else if (flag === '--web-directory') {
+                options.webDirectory = raw;
+            } else if (flag === '--server-directory') {
+                options.serverDirectory = raw;
+            } else if (flag === '--backend-url') {
+                options.backendUrl = raw;
+            } else if (flag === '--mysql-database') {
+                options.mysqlDatabase = raw;
+            }
+
+        } else if (value === '--skip-install') {
+            options.skipInstall = true;
         } else if (value === '--accept-feature-defaults') {
             options.acceptFeatureDefaults = true;
             options.featuresExplicit = true;
@@ -466,12 +524,17 @@ function parseArguments(args) {
     const moduleNames = positional.slice(1);
 
     if (options.featureSpecs.length) {
-
-        options.featureSelections = mergeFeatureSelections(
-            ...options.featureSpecs.map(spec =>
-                parseFeaturesOption(spec, moduleNames)
-            )
+        options.featureSpec = options.featureSpecs.join(',');
+        const dottedSolutionFeature = options.featureSpecs.some(spec =>
+            String(spec).split(',').some(part => part.includes('.'))
         );
+        if (!dottedSolutionFeature) {
+            options.featureSelections = mergeFeatureSelections(
+                ...options.featureSpecs.map(spec =>
+                    parseFeaturesOption(spec, moduleNames)
+                )
+            );
+        }
     }
 
     return {
@@ -1337,9 +1400,67 @@ async function runInteractive(options) {
         return;
     }
 
-    const project = await resolveProjectForCli(options);
+    let project = null;
+
+    try {
+        project = await resolveProjectForCli(options);
+    } catch (error) {
+        project = {
+            root: fs.realpathSync(process.cwd()),
+            frontendDir: null,
+            backendDir: null
+        };
+        console.log(
+            '\nNo reusable-module project was detected. ' +
+            'Complete business solutions can still be installed into this directory.'
+        );
+    }
 
     await withRegistry(options, async (registry) => {
+
+        const {
+            listSolutions
+        } = require('../src/source-registry');
+        const solutions = listSolutions(registry);
+
+        if (solutions.length) {
+            const { select } = await import('@inquirer/prompts');
+            const kind = await select({
+                message: 'Install a reusable module or a complete business solution?',
+                choices: [
+                    { name: 'Reusable modules', value: 'module' },
+                    { name: 'Complete business solutions', value: 'solution' }
+                ]
+            });
+
+            if (kind === 'solution') {
+                const solutionName = await select({
+                    message: 'Select a complete business solution:',
+                    choices: solutions.map(item => ({
+                        name: `${item.title} (${item.name}@${item.version})`,
+                        value: item.name
+                    }))
+                });
+
+                const {
+                    handleSolutionCommand
+                } = require('../src/solution-cli');
+
+                await handleSolutionCommand(
+                    'setup',
+                    [solutionName],
+                    { ...options, apply: true },
+                    registry
+                );
+                return;
+            }
+        }
+
+        if (!project.frontendDir || !project.backendDir) {
+            throw new Error(
+                'Reusable modules require a detected frontend and backend project.'
+            );
+        }
 
         const installed = listInstalledModules(
             project
@@ -1419,6 +1540,37 @@ async function main() {
         throw new Error(
             `Unknown command: ${command}`
         );
+    }
+
+    const solutionAwareCommand = [
+        'setup',
+        'update',
+        'repair',
+        'migrate',
+        'feature',
+        'list'
+    ].includes(command);
+
+    if (solutionAwareCommand) {
+
+        const {
+            handleSolutionCommand
+        } = require('../src/solution-cli');
+
+        let handled = false;
+
+        await withRegistry(options, async registry => {
+            handled = await handleSolutionCommand(
+                command,
+                moduleNames,
+                options,
+                registry
+            );
+        });
+
+        if (handled) {
+            return;
+        }
     }
 
     if (command === 'feature') {
@@ -1808,7 +1960,10 @@ async function main() {
     if (command === 'list') {
 
         await withRegistry(options, registry => {
-            console.table(listModules(registry));
+            const {
+                printCatalog
+            } = require('../src/solution-cli');
+            printCatalog(registry);
         });
 
         return;

@@ -19,10 +19,12 @@
     "test:auth-advanced-e2e": "node --test --test-concurrency=1 tests/installation/auth-advanced-packaged-e2e.test.cjs",
     "test:auth-advanced-runtime": "node --test --test-concurrency=1 tests/installation/auth-advanced-packaged-runtime.test.cjs",
     "test:security": "node --test packages/core-node/tests/security.test.js",
-    "test:all": "npm run test:hybrid && npm run test:security",
+    "test:all": "npm run test:hybrid && npm run test:salon && npm run test:security",
     "release:status": "node scripts/release-status.cjs",
     "release:validate-pin": "node scripts/validate-cli-registry-pin.cjs",
     "release:prepare": "node scripts/prepare-release.cjs",
-    "module:import": "node scripts/import-module.cjs"
+    "module:import": "node scripts/import-module.cjs",
+    "salon:import": "node scripts/import-salon.cjs",
+    "test:salon": "npm run registry:build && node --test --test-concurrency=1 tests/installation/salon-solution.test.cjs"
   }
 }

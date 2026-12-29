@@ -164,6 +164,13 @@ function loadRegistry(registryDirectory) {
         'Invalid registry module list'
     );
 
+    if (registry.solutions != null) {
+        assert(
+            Array.isArray(registry.solutions),
+            'Invalid registry solution list'
+        );
+    }
+
     const seen = new Set();
 
     for (const entry of registry.modules) {
@@ -198,10 +205,50 @@ function loadRegistry(registryDirectory) {
         );
     }
 
+    const solutionSeen = new Set();
+
+    for (const entry of registry.solutions || []) {
+
+        assert(
+            /^[a-z][a-z0-9-]*$/.test(entry.name),
+            'Invalid solution identifier'
+        );
+
+        assert(
+            !solutionSeen.has(entry.name),
+            `Duplicate solution: ${entry.name}`
+        );
+
+        solutionSeen.add(entry.name);
+
+        assert(
+            !seen.has(entry.name),
+            `Solution identifier collides with a module: ${entry.name}`
+        );
+
+        assert(
+            entry.manifest ===
+                `${entry.name}/solution.json`,
+            `Invalid solution manifest path: ${entry.name}`
+        );
+
+        assert(
+            entry.inventory ===
+                `${entry.name}/files.json`,
+            `Invalid solution inventory path: ${entry.name}`
+        );
+
+        assert(
+            ['preview', 'ready'].includes(entry.status),
+            `Unsupported solution status: ${entry.status}`
+        );
+    }
+
     return {
         directory: registryDir,
         version: registry.version,
-        modules: registry.modules
+        modules: registry.modules,
+        solutions: registry.solutions || []
     };
 }
 
@@ -211,7 +258,19 @@ function listModules(registry) {
         name: entry.name,
         title: entry.title,
         version: entry.version,
-        status: entry.status
+        status: entry.status,
+        kind: 'module'
+    }));
+}
+
+function listSolutions(registry) {
+
+    return (registry.solutions || []).map(entry => ({
+        name: entry.name,
+        title: entry.title,
+        version: entry.version,
+        status: entry.status,
+        kind: entry.kind || 'complete-business-solution'
     }));
 }
 
@@ -352,10 +411,131 @@ function loadModule(
     };
 }
 
+function loadSolution(
+    registry,
+    solutionName,
+    { allowPreview = false } = {}
+) {
+
+    const entry = (registry.solutions || []).find(
+        item => item.name === solutionName
+    );
+
+    assert(
+        entry,
+        `Solution not available: ${solutionName}`
+    );
+
+    assert(
+        entry.status === 'ready' ||
+        (allowPreview && entry.status === 'preview'),
+        `Solution ${solutionName} is not ready for installation`
+    );
+
+    const solutionDir = resolveSafePath(
+        registry.directory,
+        solutionName
+    );
+
+    const manifest = readJson(
+        resolveSafePath(
+            registry.directory,
+            entry.manifest
+        )
+    );
+
+    const inventory = readJson(
+        resolveSafePath(
+            registry.directory,
+            entry.inventory
+        )
+    );
+
+    assert(
+        manifest.name === solutionName &&
+        inventory.solution === solutionName,
+        'Solution identity mismatch'
+    );
+
+    assert(
+        manifest.version === entry.version &&
+        inventory.version === entry.version,
+        'Solution version mismatch'
+    );
+
+    assert(
+        inventory.algorithm === 'sha256',
+        'Unsupported checksum algorithm'
+    );
+
+    assert(
+        Array.isArray(inventory.files) &&
+        inventory.files.length > 0,
+        'Invalid solution inventory'
+    );
+
+    const verifiedFiles = [];
+    const seen = new Set();
+
+    for (const file of inventory.files) {
+
+        const normalized = file.path.toLowerCase();
+
+        assert(
+            !seen.has(normalized),
+            `Duplicate file path: ${file.path}`
+        );
+
+        seen.add(normalized);
+
+        const filePath = resolveSafePath(
+            solutionDir,
+            file.path
+        );
+
+        const stat = fs.lstatSync(filePath);
+
+        assert(stat.isFile(), `Expected a regular file: ${file.path}`);
+        assert(stat.size === file.size, `File size mismatch: ${file.path}`);
+        assert(
+            hashFile(filePath) === file.sha256,
+            `Checksum mismatch: ${file.path}`
+        );
+
+        verifiedFiles.push(file.path);
+    }
+
+    const actualFiles = listFiles(solutionDir)
+        .filter(file => file !== 'files.json');
+
+    assert(
+        JSON.stringify(actualFiles) ===
+        JSON.stringify(verifiedFiles.sort()),
+        'Registry contains missing or untracked solution files'
+    );
+
+    const catalog = readJson(
+        resolveSafePath(
+            registry.directory,
+            `${solutionName}/${manifest.featureCatalog}`
+        )
+    );
+
+    return {
+        directory: solutionDir,
+        registryVersion: registry.version,
+        manifest,
+        inventory,
+        catalog
+    };
+}
+
 module.exports = {
     loadRegistry,
     listModules,
+    listSolutions,
     loadModule,
+    loadSolution,
     hashFile,
     resolveSafePath
 };

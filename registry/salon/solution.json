@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "name": "salon",
+  "title": "Salon Business Solution",
+  "description": "Independently functional salon management solution covering the customer website, admin panel, and Fastify API.",
+  "kind": "complete-business-solution",
+  "version": "1.0.0",
+  "distribution": "source",
+  "selectiveInstallation": "runtime-only",
+  "featureCatalog": "feature-catalog.json",
+  "featureOwnership": "feature-ownership.json",
+  "applicationTargets": [
+    {
+      "id": "web",
+      "name": "Customer website",
+      "package": "@aqsatahir650/practice-salon-web",
+      "packageVersion": "1.0.0",
+      "source": "apps/web",
+      "framework": "vite",
+      "runtime": "Node.js >= 18",
+      "destination": "apps/salon-web",
+      "startup": "npm run dev",
+      "build": "npm run build"
+    },
+    {
+      "id": "admin",
+      "name": "Admin panel",
+      "package": "@aqsatahir650/practice-salon-admin",
+      "packageVersion": "1.0.0",
+      "source": "apps/admin",
+      "framework": "nextjs",
+      "runtime": "Node.js >= 18",
+      "destination": "apps/salon-admin",
+      "startup": "npm run dev",
+      "build": "npm run build"
+    },
+    {
+      "id": "server",
+      "name": "Salon API",
+      "package": "@aqsatahir650/practice-salon-server",
+      "packageVersion": "1.0.0",
+      "source": "apps/server",
+      "framework": "fastify",
+      "runtime": "Node.js >= 20",
+      "destination": "apps/salon-server",
+      "startup": "npm run dev",
+      "build": "npm run build"
+    }
+  ],
+  "supportedInstallationCombinations": [
+    { "targets": ["web", "admin", "server"], "valid": true },
+    { "targets": ["web", "server"], "valid": true },
+    { "targets": ["admin", "server"], "valid": true },
+    { "targets": ["server"], "valid": true },
+    { "targets": ["web"], "valid": false, "reason": "Requires a compatible salon backend." },
+    { "targets": ["admin"], "valid": false, "reason": "Requires a compatible salon backend." },
+    { "targets": ["web", "admin"], "valid": false, "reason": "Requires a compatible salon backend." }
+  ],
+  "requiredFeatures": [
+    "salon.runtime",
+    "salon.auth.customer",
+    "salon.auth.admin",
+    "salon.branch.core",
+    "salon.catalog",
+    "salon.professionals",
+    "salon.booking",
+    "salon.payments.cash",
+    "salon.policies"
+  ],
+  "optionalFeatures": [
+    "salon.multibranch",
+    "salon.cart",
+    "salon.packages",
+    "salon.payments.online",
+    "salon.payments.deposits",
+    "salon.pos",
+    "salon.reviews",
+    "salon.favorites",
+    "salon.notifications",
+    "salon.reminders",
+    "salon.campaigns",
+    "salon.coupons",
+    "salon.reports",
+    "salon.insights",
+    "salon.theme",
+    "salon.support",
+    "salon.oauth.google",
+    "salon.website.content",
+    "salon.demo"
+  ],
+  "unavailableFeatures": [
+    "salon.inventory",
+    "salon.recipes",
+    "salon.holidays",
+    "salon.commissions",
+    "salon.memberships",
+    "salon.oauth.facebook",
+    "salon.coupons.admin"
+  ],
+  "authoritativeConfigEndpoint": "GET /api/v1/solution/config",
+  "featureMutationEndpoint": "PUT /api/v1/solution/features",
+  "generatedSecrets": ["JWT_ACCESS_SECRET", "JWT_REFRESH_SECRET"],
+  "externalProviders": ["smtp", "stripe", "google"],
+  "database": {
+    "engine": "mysql",
+    "migrationsDirectory": "database/migrations",
+    "migrateCommand": "npm run db:migrate",
+    "bootstrapCommand": "npm run db:bootstrap",
+    "automatic": false,
+    "doNotUseDumps": true,
+    "doNotUseDemoSeedsForClientInit": true
+  },
+  "compatibility": {
+    "authAdvanced": "incompatible-without-explicit-validation",
+    "universalBooking": "independent-do-not-replace"
+  },
+  "mandatoryModuleDependencies": [],
+  "installationUrlConfiguration": {
+    "web": ["VITE_API_URL"],
+    "admin": ["NEXT_PUBLIC_API_URL"],
+    "server": ["PUBLIC_BASE_URL", "CUSTOMER_WEB_URL", "ADMIN_WEB_URL", "CORS_ORIGINS"]
+  },
+  "providerLimitations": {
+    "stripe": "Online card payments and deposits stay unavailable until STRIPE_SECRET_KEY is configured.",
+    "smtp": "Auth and reminder email stay on console delivery until SMTP is configured.",
+    "google": "Google OAuth stays unavailable until GOOGLE_CLIENT_IDS and the website client ID are configured."
+  }
+}

@@ -21,6 +21,15 @@ after registration / email verification / logout / password reset go to
 - Build: `npm run registry:build`
 - Pin check: `npm run release:validate-pin`
 
+## Salon complete business solution
+
+- Canonical application source: `packages/salon-web/`, `packages/salon-admin/`, `packages/salon-server/`
+- Registry metadata: `registry/salon/`
+- Import allowlisted source: `node scripts/import-salon.cjs`
+- Focused tests: `npm run test:salon`
+- Do not modify `E:\Documents\glamappoint-latest`
+- Do not add inventory or service recipe functionality
+
 ## Booking and future modules
 
 - Booking source packages: `packages/booking-node/`, `packages/booking-react/`

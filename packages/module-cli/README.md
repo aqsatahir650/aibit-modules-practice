@@ -30,6 +30,16 @@ aibit setup auth-advanced
 # Apply a single-module install
 aibit setup auth-advanced --apply
 
+# Preview or install the salon complete business solution
+aibit setup salon
+aibit setup salon --apply --accept-feature-defaults
+aibit setup salon --apply --targets web,server --features "salon.reviews=false"
+aibit migrate salon
+aibit migrate salon --apply
+aibit feature disable salon reviews --apply
+aibit update salon --apply
+aibit repair salon --apply
+
 # Apply multiple modules in one planned batch
 aibit setup auth-advanced booking --apply
 
@@ -114,7 +124,7 @@ aibit setup auth-advanced --apply --accept-feature-defaults `
 --preview
 ```
 
-Default registry package version: `3.0.2`.
+Default registry package version: `3.1.0`.
 
 CAPTCHA-enabled auth-advanced installs prompt for Cloudflare Turnstile, Google
 reCAPTCHA, or the development-only test provider. Non-interactive installs can

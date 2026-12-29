@@ -1,0 +1,225 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --foreground-rgb: 0, 0, 0;
+  --background-start-rgb: 214, 219, 220;
+  --background-end-rgb: 255, 255, 255;
+  /* GlamAppoint admin palette */
+  --admin-navy: #22282E;
+  --admin-navy-soft: #2C343C;
+  --admin-blue: #3E9C8C;
+  --admin-blue-strong: #2F7A6E;
+  --admin-blue-soft: #E7F4F2;
+  --admin-canvas: #F4F8F7;
+  --admin-surface: #ffffff;
+  --admin-border: #D5E4E1;
+  --admin-muted: #64748b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --foreground-rgb: 255, 255, 255;
+    --background-start-rgb: 0, 0, 0;
+    --background-end-rgb: 0, 0, 0;
+  }
+}
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 0 0% 3.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 3.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 3.9%;
+    --primary: 0 0% 9%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 0 0% 96.1%;
+    --secondary-foreground: 0 0% 9%;
+    --muted: 0 0% 96.1%;
+    --muted-foreground: 0 0% 45.1%;
+    --accent: 0 0% 96.1%;
+    --accent-foreground: 0 0% 9%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 0 0% 89.8%;
+    --input: 0 0% 89.8%;
+    --ring: 0 0% 3.9%;
+    --chart-1: 12 76% 61%;
+    --chart-2: 173 58% 39%;
+    --chart-3: 197 37% 24%;
+    --chart-4: 43 74% 66%;
+    --chart-5: 27 87% 67%;
+    --radius: 0.5rem;
+  }
+  .dark {
+    --background: 0 0% 3.9%;
+    --foreground: 0 0% 98%;
+    --card: 0 0% 3.9%;
+    --card-foreground: 0 0% 98%;
+    --popover: 0 0% 3.9%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 0 0% 98%;
+    --primary-foreground: 0 0% 9%;
+    --secondary: 0 0% 14.9%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 0 0% 14.9%;
+    --muted-foreground: 0 0% 63.9%;
+    --accent: 0 0% 14.9%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 0 0% 14.9%;
+    --input: 0 0% 14.9%;
+    --ring: 0 0% 83.1%;
+    --chart-1: 220 70% 50%;
+    --chart-2: 160 60% 45%;
+    --chart-3: 30 80% 55%;
+    --chart-4: 280 65% 60%;
+    --chart-5: 340 75% 55%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  /* Reserve scrollbar space so tall/short dashboard pages don't shift layout on navigate */
+  html {
+    scrollbar-gutter: stable;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  /*
+   * react-remove-scroll (Radix modal menus/dialogs) hides the scrollbar AND adds
+   * margin/padding-right equal to the bar width. With scrollbar-gutter:stable that
+   * gap is already reserved, so the extra compensation shifts the whole layout
+   * (appointments table jump on Payment/Status dropdown open). Neutralize it.
+   */
+  body[data-scroll-locked] {
+    margin-right: 0 !important;
+    padding-right: 0 !important;
+  }
+  .with-scroll-bars-hidden {
+    padding-right: 0 !important;
+  }
+}
+
+@layer utilities {
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Slim charcoal/teal scrollbar for overflow surfaces (admin sidebar nav) */
+  .sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--admin-blue) 55%, #64748b)
+      color-mix(in srgb, var(--admin-navy-soft) 80%, transparent);
+  }
+  .sidebar-scroll::-webkit-scrollbar {
+    width: 5px;
+  }
+  .sidebar-scroll::-webkit-scrollbar-track {
+    background: transparent;
+    margin-block: 4px;
+  }
+  .sidebar-scroll::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--admin-blue) 50%, #64748b);
+    border-radius: 9999px;
+  }
+  .sidebar-scroll::-webkit-scrollbar-thumb:hover {
+    background: var(--admin-blue);
+  }
+
+  /* Home dashboard: fill viewport by default; scroll when a KPI details panel expands */
+  .dashboard-home-shell {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .dashboard-home-grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    gap: 0.45rem;
+    /* hero, actions, KPIs, charts, bottom */
+    grid-template-rows: auto auto auto minmax(0, 1.1fr) minmax(0, 0.9fr);
+  }
+
+  .appointment-trend-chart,
+  .appointment-trend-chart .recharts-wrapper,
+  .appointment-trend-chart .recharts-surface {
+    overflow: visible;
+  }
+
+  .appointment-trend-chart .recharts-tooltip-wrapper {
+    z-index: 80 !important;
+  }
+
+  .dashboard-home-shell--expanded {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .dashboard-home-shell--expanded .dashboard-home-grid {
+    flex: none;
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+    grid-template-rows: auto auto auto auto auto;
+  }
+
+  .dashboard-home-shell--expanded .dashboard-home-metrics {
+    overflow: visible;
+  }
+
+  @media (max-width: 1023px) {
+    .dashboard-home-grid {
+      gap: 0.4rem;
+      grid-template-rows: auto auto auto minmax(130px, 1fr) minmax(150px, 1fr);
+      overflow: hidden;
+    }
+
+    .dashboard-home-shell--expanded .dashboard-home-grid {
+      overflow: visible;
+      grid-template-rows: auto auto auto auto auto;
+    }
+  }
+
+  @media (max-width: 639px) {
+    .dashboard-home-grid {
+      gap: 0.35rem;
+      grid-template-rows: auto auto auto minmax(110px, 0.9fr) minmax(130px, 1fr);
+    }
+  }
+}
+
+/* Demo banner — in document flow; fixed sidebar/mobile chrome offset via CSS variable */
+:root {
+  --demo-banner-height: 0px;
+}
+
+body.demo-mode-active .demo-sidebar {
+  top: var(--demo-banner-height);
+  bottom: auto;
+  height: calc(100vh - var(--demo-banner-height));
+}
+
+body.demo-mode-active .demo-mobile-header {
+  top: var(--demo-banner-height);
+}
+
+body.demo-mode-active .demo-sticky-below-banner {
+  top: var(--demo-banner-height);
+}

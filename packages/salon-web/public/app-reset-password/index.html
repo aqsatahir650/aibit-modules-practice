@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Opening TimeLessTrends...</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      background: #fafafa;
+      color: #374151;
+      text-align: center;
+      padding: 24px;
+    }
+    p { max-width: 320px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <p id="msg">Opening TimeLessTrends app...</p>
+  <script>
+    (function () {
+      var APP_SCHEME = 'com.freshaapp://reset-password';
+      var hash = window.location.hash ? window.location.hash.substring(1) : '';
+      var search = window.location.search ? window.location.search.substring(1) : '';
+      var params = new URLSearchParams(hash || search);
+
+      var accessToken = params.get('access_token');
+      var refreshToken = params.get('refresh_token');
+      var type = params.get('type') || 'recovery';
+      var code = params.get('code');
+      var tokenHash = params.get('token_hash');
+
+      var target = APP_SCHEME;
+      if (accessToken && refreshToken) {
+        target +=
+          '?access_token=' + encodeURIComponent(accessToken) +
+          '&refresh_token=' + encodeURIComponent(refreshToken) +
+          '&type=' + encodeURIComponent(type);
+      } else if (tokenHash) {
+        target +=
+          '?token_hash=' + encodeURIComponent(tokenHash) +
+          '&type=' + encodeURIComponent(type);
+      } else if (code) {
+        target += '?code=' + encodeURIComponent(code) + '&type=recovery';
+      } else if (search) {
+        target += '?' + search;
+      } else if (hash) {
+        target += '?' + hash;
+      }
+
+      window.location.replace(target);
+
+      setTimeout(function () {
+        document.getElementById('msg').textContent =
+          'If the app did not open, go back to your email and choose "Open in TimeLessTrends".';
+      }, 2500);
+    })();
+  </script>
+</body>
+</html>

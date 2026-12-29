@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "timeless-admin-demo-overlay",
+  "title": "Admin Try Demo ephemeral overlay",
+  "description": "Runtime shape stored in sessionStorage key tts_demo_store while Try Demo is active. Cleared on exit. Never written to MySQL.",
+  "type": "object",
+  "required": ["version", "mutations"],
+  "properties": {
+    "version": { "const": 1 },
+    "updatedAt": { "type": ["string", "null"] },
+    "mutations": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["type", "table", "row"],
+            "properties": {
+              "type": { "const": "insert" },
+              "table": { "type": "string" },
+              "row": { "type": "object" }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["type", "table", "filters", "patch"],
+            "properties": {
+              "type": { "const": "update" },
+              "table": { "type": "string" },
+              "filters": { "type": "object" },
+              "patch": { "type": "object" }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["type", "table", "filters"],
+            "properties": {
+              "type": { "const": "delete" },
+              "table": { "type": "string" },
+              "filters": { "type": "object" }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["type", "table", "row"],
+            "properties": {
+              "type": { "const": "upsert" },
+              "table": { "type": "string" },
+              "row": { "type": "object" },
+              "onConflict": { "type": "string" }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

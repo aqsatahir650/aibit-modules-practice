@@ -90,7 +90,10 @@ function validateFileTree(directory) {
                 'dist',
                 '.npmrc'
             ].includes(entry.name) &&
-            !entry.name.startsWith('.env'),
+            !(
+                entry.name.startsWith('.env') &&
+                entry.name !== '.env.example'
+            ),
             `Excluded file or directory: ${fullPath}`
         );
 
@@ -305,6 +308,184 @@ function validateModule(entry) {
     };
 }
 
+function resolveSolutionPackageDir(manifest, target, solutionDir) {
+    const bundled = path.join(solutionDir, 'apps', target.id);
+    if (fs.existsSync(path.join(bundled, 'package.json'))) {
+        return bundled;
+    }
+
+    if (target.packageDirectory) {
+        return resolveInside(ROOT, target.packageDirectory);
+    }
+
+    const prefix = '@aqsatahir650/practice-';
+    if (
+        typeof target.package === 'string' &&
+        target.package.startsWith(prefix)
+    ) {
+        return path.join(
+            ROOT,
+            'packages',
+            target.package.slice(prefix.length)
+        );
+    }
+
+    throw new Error(
+        `Cannot resolve package source for ${manifest.name}:${target.id}`
+    );
+}
+
+function validateSolution(entry) {
+    assert(
+        /^[a-z][a-z0-9-]*$/.test(entry.name),
+        `Invalid solution identifier: ${entry.name}`
+    );
+
+    const manifestPath = resolveInside(
+        REGISTRY_DIR,
+        entry.manifest
+    );
+
+    assert(
+        entry.manifest === `${entry.name}/solution.json`,
+        `Unexpected solution manifest location: ${entry.manifest}`
+    );
+
+    const solutionDir = path.dirname(manifestPath);
+    validateFileTree(solutionDir);
+
+    const manifest = readJson(manifestPath);
+
+    assert(
+        manifest.schemaVersion === 1,
+        `Unsupported solution schema: ${entry.name}`
+    );
+    assert(
+        manifest.name === entry.name,
+        `Solution name mismatch: ${entry.name}`
+    );
+    assert(
+        manifest.kind === 'complete-business-solution',
+        `${entry.name} must be a complete business solution`
+    );
+    assert(
+        /^\d+\.\d+\.\d+$/.test(manifest.version),
+        `Invalid solution version: ${entry.name}`
+    );
+    assert(
+        manifest.selectiveInstallation === 'runtime-only',
+        `${entry.name} must use runtime-only feature selection`
+    );
+    assert(
+        Array.isArray(manifest.applicationTargets) &&
+        manifest.applicationTargets.length > 0,
+        `${entry.name} must declare application targets`
+    );
+    assert(
+        Array.isArray(manifest.mandatoryModuleDependencies) &&
+        manifest.mandatoryModuleDependencies.length === 0,
+        `${entry.name} must remain independently functional`
+    );
+
+    const catalog = readJson(
+        resolveInside(solutionDir, manifest.featureCatalog)
+    );
+    const ownership = readJson(
+        resolveInside(solutionDir, manifest.featureOwnership)
+    );
+
+    assert(
+        Array.isArray(catalog.features) && catalog.features.length > 0,
+        `${entry.name} must declare catalog features`
+    );
+    if (entry.name === 'salon') {
+        assert(
+            catalog.features.length === 28,
+            `${entry.name} must declare 28 catalog features`
+        );
+        assert(
+            catalog.features.filter(item => item.required).length === 9,
+            `${entry.name} must declare 9 required features`
+        );
+        assert(
+            catalog.features.filter(item => !item.required).length === 19,
+            `${entry.name} must declare 19 optional features`
+        );
+    }
+    assert(
+        ownership.physicalExclusionPolicy,
+        `${entry.name} feature ownership is incomplete`
+    );
+
+    const targetIds = new Set();
+    for (const target of manifest.applicationTargets) {
+        assert(
+            target && typeof target.id === 'string' && target.id.length > 0,
+            `${entry.name} target id is required`
+        );
+        assert(
+            !targetIds.has(target.id),
+            `Duplicate ${entry.name} target: ${target.id}`
+        );
+        targetIds.add(target.id);
+        const packageDir = resolveSolutionPackageDir(
+            manifest,
+            target,
+            solutionDir
+        );
+        const packageJson = readJson(path.join(packageDir, 'package.json'));
+        if (target.package) {
+            assert(
+                packageJson.name === target.package,
+                `Package name mismatch for ${target.id}`
+            );
+        }
+        if (target.packageVersion) {
+            assert(
+                packageJson.version === target.packageVersion,
+                `Package version mismatch for ${target.id}`
+            );
+        }
+        const fileCount = validateFileTree(packageDir);
+        assert(fileCount > 0, `Empty ${entry.name} package: ${target.id}`);
+        assert(
+            fs.existsSync(path.join(packageDir, '.env.example')),
+            `Missing .env.example in ${target.id}`
+        );
+        assert(
+            !fs.existsSync(path.join(packageDir, '.env')),
+            `Real environment file leaked into ${target.id}`
+        );
+        console.log(`  ${target.id} files: ${fileCount}`);
+    }
+
+    if (entry.name === 'salon') {
+        const serverTarget = manifest.applicationTargets.find(
+            item => item.id === 'server'
+        );
+        const serverDir = resolveSolutionPackageDir(
+            manifest,
+            serverTarget,
+            solutionDir
+        );
+        assert(
+            fs.existsSync(path.join(serverDir, 'scripts', 'bootstrap.ts')),
+            'Salon server bootstrap script is missing'
+        );
+        const migrations = fs.readdirSync(
+            path.join(serverDir, 'database', 'migrations')
+        ).filter(name => name.endsWith('.ts'));
+        assert(migrations.length > 0, 'Salon migrations are missing');
+    }
+
+    return {
+        entry,
+        manifest,
+        solutionDir,
+        catalog
+    };
+}
+
 function validateRegistry() {
     const registry = readJson(
         path.join(REGISTRY_DIR, 'registry.json')
@@ -320,7 +501,15 @@ function validateRegistry() {
         'Registry modules must be an array'
     );
 
+    if (registry.solutions != null) {
+        assert(
+            Array.isArray(registry.solutions),
+            'Registry solutions must be an array'
+        );
+    }
+
     const validatedModules = [];
+    const validatedSolutions = [];
     const seen = new Set();
 
     for (const entry of registry.modules) {
@@ -365,9 +554,36 @@ function validateRegistry() {
         'No distributable modules found'
     );
 
+    const solutionSeen = new Set();
+    for (const entry of registry.solutions || []) {
+        assert(
+            !solutionSeen.has(entry.name),
+            `Duplicate solution: ${entry.name}`
+        );
+        solutionSeen.add(entry.name);
+        assert(
+            !seen.has(entry.name),
+            `Solution identifier collides with a module: ${entry.name}`
+        );
+
+        if (!['preview', 'ready'].includes(entry.status)) {
+            console.log(
+                `Skipping ${entry.name}: ${entry.status}`
+            );
+            continue;
+        }
+
+        const result = validateSolution(entry);
+        validatedSolutions.push(result);
+        console.log(
+            `Validated solution ${entry.name}@${result.manifest.version}`
+        );
+    }
+
     return {
         registry,
-        modules: validatedModules
+        modules: validatedModules,
+        solutions: validatedSolutions
     };
 }
 
@@ -389,5 +605,6 @@ if (require.main === module) {
 module.exports = {
     readJson,
     resolveInside,
-    validateRegistry
+    validateRegistry,
+    resolveSolutionPackageDir
 };

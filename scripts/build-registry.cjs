@@ -4,7 +4,8 @@ const crypto = require('node:crypto');
 
 const {
     validateRegistry,
-    readJson
+    readJson,
+    resolveSolutionPackageDir
 } = require('./validate-registry.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -33,6 +34,41 @@ function hashFile(filePath) {
         .createHash('sha256')
         .update(fs.readFileSync(filePath))
         .digest('hex');
+}
+
+const PACK_UNSAFE_NAMES = {
+    '.gitignore': '_gitignore',
+    '.npmignore': '_npmignore'
+};
+
+function renamePackUnsafeFiles(directory) {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+        const fullPath = path.join(directory, entry.name);
+        if (entry.isDirectory()) {
+            renamePackUnsafeFiles(fullPath);
+            continue;
+        }
+        const safeName = PACK_UNSAFE_NAMES[entry.name];
+        if (safeName) {
+            fs.renameSync(fullPath, path.join(directory, safeName));
+        }
+    }
+}
+
+function removePackUnsafeFiles(directory) {
+    if (!fs.existsSync(directory)) {
+        return;
+    }
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+        const fullPath = path.join(directory, entry.name);
+        if (entry.isDirectory()) {
+            removePackUnsafeFiles(fullPath);
+            continue;
+        }
+        if (PACK_UNSAFE_NAMES[entry.name]) {
+            fs.rmSync(fullPath, { force: true });
+        }
+    }
 }
 
 function createFileInventory(directory) {
@@ -90,7 +126,7 @@ function createFileInventory(directory) {
 }
 
 function buildRegistry() {
-    const { registry, modules } = validateRegistry();
+    const { registry, modules, solutions = [] } = validateRegistry();
 
     const packageJson = readJson(
         path.join(PACKAGE_DIR, 'package.json')
@@ -163,11 +199,79 @@ function buildRegistry() {
             );
         }
 
+        const outputSolutions = [];
+
+        for (const solutionData of solutions) {
+            const {
+                entry,
+                manifest,
+                solutionDir
+            } = solutionData;
+
+            const destination = path.join(
+                preparedDir,
+                manifest.name
+            );
+
+            fs.cpSync(solutionDir, destination, {
+                recursive: true,
+                force: false,
+                errorOnExist: true
+            });
+
+            const appsDir = path.join(destination, 'apps');
+            fs.mkdirSync(appsDir, { recursive: true });
+
+            for (const target of manifest.applicationTargets) {
+                fs.cpSync(
+                    resolveSolutionPackageDir(
+                        manifest,
+                        target,
+                        solutionDir
+                    ),
+                    path.join(appsDir, target.id),
+                    {
+                        recursive: true,
+                        force: false,
+                        errorOnExist: true
+                    }
+                );
+            }
+
+            renamePackUnsafeFiles(destination);
+
+            const inventory = createFileInventory(
+                destination
+            );
+
+            writeJson(
+                path.join(destination, 'files.json'),
+                {
+                    solution: manifest.name,
+                    version: manifest.version,
+                    algorithm: 'sha256',
+                    files: inventory
+                }
+            );
+
+            outputSolutions.push({
+                ...entry,
+                version: manifest.version,
+                inventory: `${manifest.name}/files.json`
+            });
+
+            console.log(
+                `Prepared solution ${manifest.name}: ` +
+                `${inventory.length} files`
+            );
+        }
+
         writeJson(
             path.join(preparedDir, 'registry.json'),
             {
                 ...registry,
-                modules: outputModules
+                modules: outputModules,
+                solutions: outputSolutions
             }
         );
 
@@ -180,6 +284,8 @@ function buildRegistry() {
             recursive: true,
             force: true
         });
+
+        removePackUnsafeFiles(OUTPUT_DIR);
 
         fs.rmSync(preparedDir, {
             recursive: true,

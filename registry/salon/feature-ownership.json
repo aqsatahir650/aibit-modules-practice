@@ -1,0 +1,220 @@
+{
+  "solutionId": "salon",
+  "physicalExclusionPolicy": "All current salon features share application shells, auth, and catalog source. Runtime deactivation is the supported disable path. Physical file exclusion is not advertised until a feature-specific build is verified.",
+  "features": {
+    "salon.runtime": {
+      "web": [],
+      "admin": [],
+      "server": [
+        "timelessbackend.aibit.services/src/server.ts",
+        "timelessbackend.aibit.services/src/app.ts",
+        "timelessbackend.aibit.services/src/config/env.ts",
+        "timelessbackend.aibit.services/src/config/load-env.ts",
+        "timelessbackend.aibit.services/src/container.ts",
+        "timelessbackend.aibit.services/src/storage/local-storage.ts"
+      ],
+      "migrations": ["timelessbackend.aibit.services/database/migrations/20260912000000_init_schema.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.auth.customer": {
+      "web": [
+        "glamappoint.com/src/contexts/AuthContext.jsx",
+        "glamappoint.com/src/components/AuthModal.jsx"
+      ],
+      "admin": [],
+      "server": [
+        "timelessbackend.aibit.services/src/modules/auth/auth.controller.ts",
+        "timelessbackend.aibit.services/src/modules/auth/auth.service.ts"
+      ],
+      "routes": ["/login", "/verify-email", "/reset-password"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.auth.admin": {
+      "web": [],
+      "admin": [
+        "salonadmin.aibit.services/app/login/page.tsx",
+        "salonadmin.aibit.services/lib/auth-context.tsx"
+      ],
+      "server": [
+        "timelessbackend.aibit.services/src/middleware/authenticate.ts",
+        "timelessbackend.aibit.services/src/middleware/authorize.ts"
+      ],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.branch.core": {
+      "web": ["glamappoint.com/src/contexts/SalonContext.jsx"],
+      "admin": ["salonadmin.aibit.services/lib/salon-context.tsx", "salonadmin.aibit.services/app/dashboard/salon/profile/page.tsx"],
+      "server": ["timelessbackend.aibit.services/src/modules/catalog/catalog.service.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.catalog": {
+      "web": ["glamappoint.com/src/components/Services.jsx", "glamappoint.com/src/pages/HomePage.jsx"],
+      "admin": ["salonadmin.aibit.services/app/dashboard/services/page.tsx"],
+      "server": ["timelessbackend.aibit.services/src/modules/catalog/catalog.service.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.professionals": {
+      "web": ["glamappoint.com/src/components/Team.jsx"],
+      "admin": ["salonadmin.aibit.services/app/dashboard/professionals/page.tsx"],
+      "server": ["timelessbackend.aibit.services/src/modules/catalog/catalog.service.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.booking": {
+      "web": [
+        "glamappoint.com/src/components/ServiceBookingModal/index.jsx",
+        "glamappoint.com/src/components/Dashboard.jsx"
+      ],
+      "admin": ["salonadmin.aibit.services/app/dashboard/appointments/page.tsx"],
+      "server": ["timelessbackend.aibit.services/src/modules/appointments/appointment.service.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.payments.cash": {
+      "web": [],
+      "admin": ["salonadmin.aibit.services/app/dashboard/payments/page.tsx"],
+      "server": ["timelessbackend.aibit.services/src/modules/payments/payment.service.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.policies": {
+      "web": ["glamappoint.com/src/components/Dashboard.jsx"],
+      "admin": ["salonadmin.aibit.services/app/dashboard/settings/page.tsx"],
+      "server": ["timelessbackend.aibit.services/src/modules/platform/platform.service.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.multibranch": {
+      "web": ["glamappoint.com/src/components/SalonBranchDropdown.jsx", "glamappoint.com/src/components/SelectBranchGate.jsx"],
+      "admin": ["salonadmin.aibit.services/app/dashboard/branches/page.tsx", "salonadmin.aibit.services/components/sidebar/BranchSwitcher.tsx"],
+      "server": ["timelessbackend.aibit.services/src/routes.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.cart": {
+      "web": ["glamappoint.com/src/services/cartService.js", "glamappoint.com/src/components/booking/PersistentCartModal.jsx"],
+      "admin": [],
+      "server": ["timelessbackend.aibit.services/src/routes.ts"],
+      "migrations": ["timelessbackend.aibit.services/database/migrations/20261108180000_booking_carts.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.packages": {
+      "web": ["glamappoint.com/src/components/OffersPage.jsx", "glamappoint.com/src/components/Hero.jsx"],
+      "admin": ["salonadmin.aibit.services/app/dashboard/offers/page.tsx"],
+      "server": ["timelessbackend.aibit.services/src/routes.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.payments.online": {
+      "web": ["glamappoint.com/src/components/PaymentModal.jsx"],
+      "admin": ["salonadmin.aibit.services/app/dashboard/payments/page.tsx"],
+      "server": ["timelessbackend.aibit.services/src/modules/payments/payment.service.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.payments.deposits": {
+      "web": ["glamappoint.com/src/components/PaymentModal.jsx"],
+      "admin": [],
+      "server": ["timelessbackend.aibit.services/src/modules/payments/payment.service.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.pos": {
+      "web": [],
+      "admin": ["salonadmin.aibit.services/app/dashboard/pos/page.tsx"],
+      "server": ["timelessbackend.aibit.services/src/routes.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.reviews": {
+      "web": ["glamappoint.com/src/components/Reviews.jsx"],
+      "admin": ["salonadmin.aibit.services/app/dashboard/professionals/page.tsx"],
+      "server": ["timelessbackend.aibit.services/src/modules/platform/platform.service.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.favorites": {
+      "web": ["glamappoint.com/src/components/Navigation.jsx"],
+      "admin": [],
+      "server": ["timelessbackend.aibit.services/src/modules/platform/platform.service.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.notifications": {
+      "web": ["glamappoint.com/src/components/Navigation.jsx"],
+      "admin": ["salonadmin.aibit.services/components/notifications/NotificationBell.tsx"],
+      "server": ["timelessbackend.aibit.services/src/modules/notifications/notification.service.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.reminders": {
+      "web": [],
+      "admin": [],
+      "server": [
+        "timelessbackend.aibit.services/src/jobs/reminder.job.ts",
+        "timelessbackend.aibit.services/src/jobs/outstanding-dues-reminder.job.ts",
+        "timelessbackend.aibit.services/src/jobs/appointment-status-reminder.job.ts"
+      ],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.campaigns": {
+      "web": [],
+      "admin": ["salonadmin.aibit.services/app/dashboard/insights/page.tsx"],
+      "server": ["timelessbackend.aibit.services/src/modules/campaigns/campaign.service.ts", "timelessbackend.aibit.services/src/jobs/campaign-send.job.ts"],
+      "migrations": ["timelessbackend.aibit.services/database/migrations/20261109133000_insight_campaigns.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.coupons": {
+      "web": ["glamappoint.com/src/components/ServiceBookingModal/index.jsx"],
+      "admin": [],
+      "server": ["timelessbackend.aibit.services/src/common/pricing.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.reports": {
+      "web": [],
+      "admin": ["salonadmin.aibit.services/app/dashboard/reports/page.tsx"],
+      "server": ["timelessbackend.aibit.services/src/modules/platform/admin-analytics.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.insights": {
+      "web": [],
+      "admin": ["salonadmin.aibit.services/app/dashboard/insights/page.tsx"],
+      "server": ["timelessbackend.aibit.services/src/modules/platform/admin-analytics.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.theme": {
+      "web": ["glamappoint.com/src/index.css"],
+      "admin": ["salonadmin.aibit.services/app/dashboard/theme/page.tsx", "salonadmin.aibit.services/lib/brand-theme.ts"],
+      "server": ["timelessbackend.aibit.services/src/modules/platform/brand-theme.ts"],
+      "migrations": ["timelessbackend.aibit.services/database/migrations/20261006140000_create_global_app_theme.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.support": {
+      "web": ["glamappoint.com/src/components/Dashboard.jsx"],
+      "admin": ["salonadmin.aibit.services/app/dashboard/support/page.tsx"],
+      "server": ["timelessbackend.aibit.services/src/modules/platform/platform.service.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.oauth.google": {
+      "web": ["glamappoint.com/src/components/AuthModal.jsx"],
+      "admin": [],
+      "server": ["timelessbackend.aibit.services/src/modules/auth/oauth.service.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.website.content": {
+      "web": ["glamappoint.com/src/components/About.jsx", "glamappoint.com/src/components/Footer.jsx"],
+      "admin": ["salonadmin.aibit.services/app/dashboard/salon/profile/page.tsx"],
+      "server": ["timelessbackend.aibit.services/src/modules/catalog/catalog.service.ts"],
+      "physicalExclusion": "runtime-only"
+    },
+    "salon.demo": {
+      "web": ["glamappoint.com/src/utils/demoMode.js"],
+      "admin": ["salonadmin.aibit.services/lib/demo/demoMode.ts"],
+      "server": ["timelessbackend.aibit.services/src/config/env.ts"],
+      "physicalExclusion": "runtime-only"
+    }
+  },
+  "sharedSource": [
+    "glamappoint.com/src/App.jsx",
+    "glamappoint.com/src/main.jsx",
+    "glamappoint.com/src/contexts/SolutionConfigContext.jsx",
+    "glamappoint.com/src/config/apiUrl.js",
+    "glamappoint.com/index.html",
+    "salonadmin.aibit.services/app/layout.tsx",
+    "salonadmin.aibit.services/lib/solution-config.tsx",
+    "salonadmin.aibit.services/lib/api-url.ts",
+    "salonadmin.aibit.services/components/sidebar.tsx",
+    "timelessbackend.aibit.services/src/routes.ts",
+    "timelessbackend.aibit.services/src/modules/solution/solution.service.ts",
+    "timelessbackend.aibit.services/src/middleware/feature-guard.ts",
+    "timelessbackend.aibit.services/src/config/feature-catalog.ts"
+  ]
+}
