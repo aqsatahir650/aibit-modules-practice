@@ -109,6 +109,7 @@ Usage:
   aibit repair <module> [--apply] [--verbose]
   aibit rollback <module> [--apply]
   aibit migrate <module> [--apply] [--table-prefix <prefix>]
+  aibit feature list <product-id>
   aibit feature enable <module> <feature> [--apply]
   aibit feature disable <module> <feature> [--apply]
   aibit setup salon [--apply] [--targets web,admin,server]
@@ -1542,6 +1543,25 @@ async function main() {
         );
     }
 
+    if (command === 'feature' && moduleNames[0] === 'list') {
+        if (!moduleNames[1] || moduleNames.length !== 2) {
+            throw new Error(
+                'Usage: aibit feature list <product-id>'
+            );
+        }
+        await withRegistry(options, async registry => {
+            const {
+                handleFeatureList
+            } = require('../src/feature-list');
+            await handleFeatureList(
+                registry,
+                moduleNames[1],
+                options
+            );
+        });
+        return;
+    }
+
     const solutionAwareCommand = [
         'setup',
         'update',
@@ -1593,7 +1613,8 @@ async function main() {
             !featureId
         ) {
             throw new Error(
-                'Usage: aibit feature enable|disable <module> <feature> [--apply]\n' +
+                'Usage: aibit feature list <product-id>\n' +
+                '       aibit feature enable|disable <module> <feature> [--apply]\n' +
                 formatNpxCommand(
                     cliVersion,
                     [

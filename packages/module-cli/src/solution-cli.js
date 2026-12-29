@@ -36,6 +36,9 @@ function isSolutionCommand(command, names, registry) {
         return true;
     }
     if (command === 'feature') {
+        if (names[0] === 'list') {
+            return solutions.includes(names[1]);
+        }
         return solutions.includes(names[1]);
     }
     return names.some(name => solutions.includes(name));
@@ -57,6 +60,9 @@ function projectRootFromCwd() {
 
 function resolveRequestedSolution(command, moduleNames, registry) {
     const solutions = registeredSolutionNames(registry);
+    if (command === 'feature' && moduleNames[0] === 'list' && solutions.includes(moduleNames[1])) {
+        return moduleNames[1];
+    }
     if (command === 'feature' && solutions.includes(moduleNames[1])) {
         return moduleNames[1];
     }
@@ -239,10 +245,6 @@ async function handleSolutionFeature(registry, solutionName, action, featureId, 
         console.log('Dry run only. Re-run with --apply.');
         return;
     }
-    previous.features = next;
-    previous.updatedAt = new Date().toISOString();
-    writeInstalledSolution(projectRoot, previous);
-    writeAuthoritativeFeatureFile(previous);
     const backend = backendTarget(solutionData);
     const serverDir = backend
         ? previous.destinations?.[backend.id]
@@ -251,12 +253,20 @@ async function handleSolutionFeature(registry, solutionName, action, featureId, 
         const db = await applyFeatureConfigToDatabase(
             serverDir,
             next,
-            `${solutionName}_platform`
+            `${solutionName}_platform`,
+            solutionData.catalog
         );
+        if (db.blocked) {
+            throw new Error(db.reason);
+        }
         if (!db.applied) {
             console.log(`Backend feature configuration pending: ${db.reason}`);
         }
     }
+    previous.features = next;
+    previous.updatedAt = new Date().toISOString();
+    writeInstalledSolution(projectRoot, previous);
+    writeAuthoritativeFeatureFile(previous);
     console.log(`\n${action === 'enable' ? 'Enabled' : 'Disabled'} ${featureId} on ${solutionName}.`);
 }
 
@@ -309,7 +319,8 @@ async function handleSolutionMigrate(registry, solutionName, options) {
     const db = await applyFeatureConfigToDatabase(
         serverDir,
         previous.features,
-        `${solutionName}_platform`
+        `${solutionName}_platform`,
+        solutionData.catalog
     );
     if (!db.applied) {
         throw new Error(db.reason);
@@ -355,7 +366,15 @@ async function handleSolutionCommand(command, moduleNames, options, registry) {
         await handleSolutionMigrate(registry, solutionName, options);
         return true;
     }
+    if (command === 'feature' && moduleNames[0] === 'list') {
+        return false;
+    }
     if (command === 'feature' && moduleNames[1] === solutionName) {
+        if (moduleNames[0] !== 'enable' && moduleNames[0] !== 'disable') {
+            throw new Error(
+                'Usage: aibit feature list <product-id> | enable|disable <product-id> <feature> [--apply]'
+            );
+        }
         await handleSolutionFeature(
             registry,
             solutionName,

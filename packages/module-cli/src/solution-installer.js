@@ -404,7 +404,22 @@ function writeAuthoritativeFeatureFile(record) {
     );
 }
 
-async function applyFeatureConfigToDatabase(serverDir, features, databaseName = null) {
+function branchModeFeature(catalog) {
+    const features = catalog?.features || [];
+    return features.find(feature => /\.multibranch$/.test(feature.id))
+        || features.find(feature =>
+            (feature.configuration || []).includes('branchMode') &&
+            !feature.required
+        )
+        || null;
+}
+
+async function applyFeatureConfigToDatabase(
+    serverDir,
+    features,
+    databaseName = null,
+    catalog = null
+) {
     const env = require('./environment').parseEnv(
         fs.existsSync(path.join(serverDir, '.env'))
             ? fs.readFileSync(path.join(serverDir, '.env'), 'utf8')
@@ -432,6 +447,26 @@ async function applyFeatureConfigToDatabase(serverDir, features, databaseName = 
         if (!tables.length) {
             return { applied: false, reason: 'solution_settings is not migrated yet' };
         }
+
+        const branchFeature = branchModeFeature(catalog);
+        if (branchFeature && features[branchFeature.id] === false) {
+            const [salonTables] = await connection.query(
+                "SHOW TABLES LIKE 'salons'"
+            );
+            if (salonTables.length) {
+                const [countRows] = await connection.query(
+                    'SELECT COUNT(*) AS c FROM salons WHERE deleted_at IS NULL AND is_active = 1'
+                );
+                if (Number(countRows[0]?.c || 0) > 1) {
+                    return {
+                        applied: false,
+                        blocked: true,
+                        reason: 'Single-branch mode cannot be enabled while more than one active salon exists.'
+                    };
+                }
+            }
+        }
+
         const [rows] = await connection.query(
             'SELECT setting_key FROM solution_settings WHERE setting_key = ?',
             ['features']
@@ -446,6 +481,28 @@ async function applyFeatureConfigToDatabase(serverDir, features, databaseName = 
                 'INSERT INTO solution_settings (setting_key, setting_value) VALUES (?, ?)',
                 ['features', JSON.stringify(features)]
             );
+        }
+
+        if (branchFeature && typeof features[branchFeature.id] === 'boolean') {
+            const [businessRows] = await connection.query(
+                'SELECT setting_value FROM solution_settings WHERE setting_key = ?',
+                ['business']
+            );
+            const business = businessRows.length
+                ? JSON.parse(businessRows[0].setting_value || '{}')
+                : {};
+            business.branchMode = features[branchFeature.id] ? 'multi' : 'single';
+            if (businessRows.length) {
+                await connection.query(
+                    'UPDATE solution_settings SET setting_value = ? WHERE setting_key = ?',
+                    [JSON.stringify(business), 'business']
+                );
+            } else {
+                await connection.query(
+                    'INSERT INTO solution_settings (setting_key, setting_value) VALUES (?, ?)',
+                    ['business', JSON.stringify(business)]
+                );
+            }
         }
         return { applied: true };
     } finally {
@@ -519,6 +576,7 @@ module.exports = {
     applySolutionInstall,
     writeAuthoritativeFeatureFile,
     applyFeatureConfigToDatabase,
+    branchModeFeature,
     runServerScript,
     ensureSolutionDatabase,
     ensureSalonDatabase: ensureSolutionDatabase,

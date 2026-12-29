@@ -25,6 +25,6 @@
     "release:prepare": "node scripts/prepare-release.cjs",
     "module:import": "node scripts/import-module.cjs",
     "salon:import": "node scripts/import-salon.cjs",
-    "test:salon": "npm run registry:build && node --test --test-concurrency=1 tests/installation/salon-solution.test.cjs"
+    "test:salon": "npm run registry:build && node --test --test-concurrency=1 tests/installation/salon-solution.test.cjs tests/installation/feature-list.test.cjs tests/installation/salon-multibranch.test.cjs"
   }
 }

@@ -175,7 +175,7 @@ export class SolutionService {
       (await this.db("salons").whereNull("deleted_at").orderBy("created_at", "asc").first());
     const features = await this.getFeatureStates();
     const branchMode =
-      overrides.branchMode === "single" || features["salon.multibranch"]?.enabled === false ? "single" : "multi";
+      features["salon.multibranch"]?.enabled === false ? "single" : "multi";
     const businessName = String(overrides.businessName || hq?.name || "Salon");
     setRuntimeBrandName(businessName);
     const business: PublicBusinessConfig = {
@@ -201,7 +201,7 @@ export class SolutionService {
     };
     return {
       solutionId: "salon",
-      version: "1.0.0",
+      version: "1.0.1",
       business,
       features,
       catalog: FEATURE_CATALOG.map(({ environment, ...feature }) => feature),
