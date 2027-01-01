@@ -237,6 +237,16 @@ function planMultiModuleInstallation(
         frontendDir: projectPaths.frontendDir,
         backendDir: projectPaths.backendDir
     });
+    project.skipBackend = Boolean(projectPaths.skipBackend);
+
+    if (
+        project.skipBackend &&
+        uniqueNames.some(name => name !== 'universal-booking')
+    ) {
+        throw new Error(
+            'Frontend-only installation with --backend-url is supported for universal-booking. Other modules still require a local Express backend.'
+        );
+    }
 
     const installed = new Set(
         installedModules.map(item => item.module)

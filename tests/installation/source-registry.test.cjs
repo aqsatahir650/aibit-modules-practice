@@ -60,7 +60,7 @@ test('discovers ready modules dynamically', () => {
 
     assert.deepEqual(
         modules.map(module => module.name).sort(),
-        ['auth-advanced']
+        ['auth-advanced', 'universal-booking']
     );
 });
 

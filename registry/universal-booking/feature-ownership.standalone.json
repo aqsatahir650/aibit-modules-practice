@@ -1,0 +1,2461 @@
+{
+    "schemaVersion": "1.1",
+    "moduleName": "universal-booking",
+    "moduleVersion": "1.0.0",
+    "generatedFrom": "module.manifest.json",
+    "installationModes": {
+        "shared-core": "Mandatory foundation required for every installation.",
+        "physical-exclusion": "Independently owned files can be physically omitted without breaking imports, exports, or startup; optionalLoaders.js and router presence checks handle absence cleanly.",
+        "runtime-only": "Tightly coupled to shared core engines, repositories, or host barrel exports; files stay installed while runtime feature flags and HTTP 403 middleware enforce disabled state."
+    },
+    "sharedCore": {
+        "backendFiles": [
+            "server/src/modules/booking/index.js",
+            "server/src/modules/booking/optionalLoaders.js",
+            "server/src/modules/booking/config/defaultSettings.js",
+            "server/src/modules/booking/config/errorCodes.js",
+            "server/src/modules/booking/config/features.js",
+            "server/src/modules/booking/config/presets.js",
+            "server/src/modules/booking/config/adminNavigation.js",
+            "server/src/modules/booking/config/industryCatalogs.js",
+            "server/src/modules/booking/config/statusMachine.js",
+            "server/src/modules/booking/config/offeringConfig.js",
+            "server/src/modules/booking/middleware/authMiddleware.js",
+            "server/src/modules/booking/middleware/csrf.js",
+            "server/src/modules/booking/middleware/errorHandler.js",
+            "server/src/modules/booking/middleware/featureGuard.js",
+            "server/src/modules/booking/middleware/rateLimit.js",
+            "server/src/modules/booking/providers/paymentInterface.js",
+            "server/src/modules/booking/providers/notificationInterface.js",
+            "server/src/modules/booking/providers/inventoryInterface.js",
+            "server/src/modules/booking/repositories/mysqlClient.js",
+            "server/src/modules/booking/repositories/coreRepository.js",
+            "server/src/modules/booking/repositories/branchRepository.js",
+            "server/src/modules/booking/repositories/catalogRepository.js",
+            "server/src/modules/booking/repositories/staffRepository.js",
+            "server/src/modules/booking/repositories/resourceRepository.js",
+            "server/src/modules/booking/repositories/bookingRepository.js",
+            "server/src/modules/booking/repositories/optionalFeatureRepositories.js",
+            "server/src/modules/booking/repositories/advancedRepositories.js",
+            "server/src/modules/booking/repositories/index.js",
+            "server/src/modules/booking/services/availabilityService.js",
+            "server/src/modules/booking/services/pricingService.js",
+            "server/src/modules/booking/services/bookingService.js",
+            "server/src/modules/booking/services/cartService.js",
+            "server/src/modules/booking/services/operationsService.js",
+            "server/src/modules/booking/services/eligibilityService.js",
+            "server/src/modules/booking/services/readinessService.js",
+            "server/src/modules/booking/services/branchConfigService.js",
+            "server/src/modules/booking/controllers/publicController.js",
+            "server/src/modules/booking/controllers/bookingController.js",
+            "server/src/modules/booking/controllers/featureControllers.js",
+            "server/src/modules/booking/routes/createBookingRouter.js",
+            "server/src/modules/booking/utils/tablePrefix.js",
+            "server/src/modules/booking/utils/timezone.js",
+            "server/src/modules/booking/utils/currency.js",
+            "server/src/modules/booking/utils/tokens.js",
+            "server/src/modules/booking/utils/ics.js",
+            "server/src/modules/booking/utils/serviceCode.js",
+            "server/src/modules/booking/utils/themeTokens.js",
+            "server/src/modules/booking/utils/featureResolver.js",
+            "server/src/modules/booking/validation/schemas.js"
+        ],
+        "scripts": [
+            "scripts/migrate.js",
+            "scripts/seed.js",
+            "scripts/seedPresetCatalog.js"
+        ],
+        "frontendFiles": [
+            "client/src/modules/booking/index.js",
+            "client/src/modules/booking/adapters/RouterAdapterContext.jsx",
+            "client/src/modules/booking/adapters/nextAdapter.jsx",
+            "client/src/modules/booking/adapters/viteAdapter.jsx",
+            "client/src/modules/booking/adapters/envAdapter.js",
+            "client/src/modules/booking/adapters/authAdapter.js",
+            "client/src/modules/booking/fixtures/demoAuthFixture.js",
+            "client/src/modules/booking/components/DemoRoleToolbar.jsx",
+            "client/src/modules/booking/context/BookingProvider.jsx",
+            "client/src/modules/booking/services/bookingApiClient.js",
+            "client/src/modules/booking/utils/formatters.js",
+            "client/src/modules/booking/utils/sharedBookingDedupe.js",
+            "client/src/modules/booking/validation/customerFormValidator.js",
+            "client/src/modules/booking/components/BookingWizard.jsx",
+            "client/src/modules/booking/components/CustomerBookingsPortal.jsx",
+            "client/src/modules/booking/components/ServiceProviderModals.jsx",
+            "client/src/modules/booking/components/DraftCartDrawer.jsx",
+            "client/src/modules/booking/components/CartItemEditorModal.jsx",
+            "client/src/modules/booking/components/AvailabilityCalendar.jsx",
+            "client/src/modules/booking/components/ui/ConfirmDialog.jsx",
+            "client/src/modules/booking/components/ui/PageHeader.jsx",
+            "client/src/modules/booking/components/ui/OverlayPortal.jsx",
+            "client/src/modules/booking/components/ui/Modal.jsx",
+            "client/src/modules/booking/components/ui/Drawer.jsx",
+            "client/src/modules/booking/components/ui/BranchBadge.jsx",
+            "client/src/modules/booking/components/ui/MediaFrame.jsx",
+            "client/src/modules/booking/components/ui/ActionMenu.jsx",
+            "client/src/modules/booking/components/ui/ImagePickerField.jsx",
+            "client/src/modules/booking/styles/tokens.module.css",
+            "client/src/modules/booking/styles/common.module.css",
+            "client/src/modules/booking/styles/wizard.module.css",
+            "client/src/modules/booking/styles/portal.module.css",
+            "client/src/modules/booking/styles/demoRoleToolbar.module.css"
+        ],
+        "migrations": [
+            "migrations/001_shared_core.sql",
+            "migrations/002_multi_branch.sql",
+            "migrations/003_service_management.sql",
+            "migrations/006_appointment_booking.sql",
+            "migrations/015_universal_extensions.sql",
+            "migrations/016_preset_catalog_scoping.sql",
+            "migrations/017_taxes_fees_and_catalog_ux.sql",
+            "migrations/018_hq_ledger_dues_cart_and_visits.sql",
+            "migrations/019_policy_fields_reviews_favorites_and_events.sql",
+            "migrations/020_staff_eligibility_themes_presets_and_recipes.sql",
+            "migrations/021_branch_config_overrides.sql"
+        ],
+        "environmentVariables": {
+            "required": [
+                "MYSQL_HOST",
+                "MYSQL_PORT",
+                "MYSQL_USER",
+                "MYSQL_PASSWORD",
+                "MYSQL_DATABASE"
+            ],
+            "optional": [
+                "BOOKING_TABLE_PREFIX",
+                "BOOKING_API_PREFIX",
+                "NEXT_PUBLIC_BOOKING_API_URL",
+                "VITE_BOOKING_API_URL"
+            ]
+        }
+    },
+    "presetDefaultFeatures": {
+        "salon-spa": {
+            "overnight-reservations": false,
+            "online-consultations": false,
+            "group-bookings": false,
+            "event-ticketing": false,
+            "on-demand-booking": false,
+            "approval-bookings": false
+        },
+        "hospital-clinic": {
+            "overnight-reservations": false,
+            "group-bookings": false,
+            "event-ticketing": false,
+            "on-demand-booking": false,
+            "customer-favorites": false,
+            "booking-reviews": false
+        },
+        "dental-clinic": {
+            "overnight-reservations": false,
+            "group-bookings": false,
+            "event-ticketing": false,
+            "on-demand-booking": false
+        },
+        "consultation-professional": {
+            "overnight-reservations": false,
+            "group-bookings": false,
+            "event-ticketing": false,
+            "walk-in-booking": false,
+            "on-demand-booking": false
+        },
+        "gym-fitness": {
+            "overnight-reservations": false,
+            "on-demand-booking": false,
+            "approval-bookings": false
+        },
+        "hotel-accommodation": {
+            "staff-scheduling": false,
+            "staff-portal": false,
+            "recurring-bookings": false,
+            "group-bookings": false,
+            "event-ticketing": false,
+            "online-consultations": false,
+            "on-demand-booking": false,
+            "package-booking": false
+        },
+        "car-wash-detailing": {
+            "overnight-reservations": false,
+            "group-bookings": false,
+            "event-ticketing": false,
+            "online-consultations": false
+        },
+        "auto-workshop": {
+            "group-bookings": false,
+            "event-ticketing": false,
+            "online-consultations": false,
+            "on-demand-booking": false
+        },
+        "car-vehicle-rental": {
+            "staff-scheduling": false,
+            "staff-portal": false,
+            "group-bookings": false,
+            "event-ticketing": false,
+            "online-consultations": false,
+            "recurring-bookings": false,
+            "package-booking": false,
+            "on-demand-booking": false
+        },
+        "equipment-rental": {
+            "staff-scheduling": false,
+            "staff-portal": false,
+            "online-consultations": false,
+            "event-ticketing": false,
+            "on-demand-booking": false
+        },
+        "restaurant-reservations": {
+            "staff-scheduling": false,
+            "staff-portal": false,
+            "overnight-reservations": false,
+            "online-consultations": false,
+            "recurring-bookings": false,
+            "package-booking": false,
+            "event-ticketing": false,
+            "on-demand-booking": false
+        },
+        "meeting-rooms-coworking": {
+            "staff-scheduling": false,
+            "staff-portal": false,
+            "overnight-reservations": false,
+            "online-consultations": false,
+            "event-ticketing": false,
+            "on-demand-booking": false
+        },
+        "sports-facilities": {
+            "overnight-reservations": false,
+            "online-consultations": false,
+            "on-demand-booking": false
+        },
+        "events-workshops": {
+            "staff-scheduling": false,
+            "staff-portal": false,
+            "overnight-reservations": false,
+            "recurring-bookings": false,
+            "on-demand-booking": false
+        },
+        "home-services": {
+            "overnight-reservations": false,
+            "group-bookings": false,
+            "event-ticketing": false,
+            "walk-in-booking": false
+        },
+        "educational-appointments": {
+            "overnight-reservations": false,
+            "on-demand-booking": false,
+            "event-ticketing": false
+        }
+    },
+    "features": [
+        {
+            "id": "appointment-booking",
+            "name": "Core Appointment Booking",
+            "category": "required",
+            "required": true,
+            "defaultEnabled": true,
+            "installationMode": "shared-core",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "service-management"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [
+                "client/src/modules/booking/components/BookingWizard.jsx",
+                "client/src/modules/booking/components/DraftCartDrawer.jsx",
+                "client/src/modules/booking/components/CartItemEditorModal.jsx"
+            ],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [
+                "server/src/modules/booking/services/bookingService.js",
+                "server/src/modules/booking/controllers/bookingController.js",
+                "server/src/modules/booking/repositories/bookingRepository.js"
+            ],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": [
+                    "BOOKING_GUEST_TOKEN_SECRET",
+                    "BOOKING_DEFAULT_TIMEZONE",
+                    "BOOKING_DEFAULT_CURRENCY",
+                    "BOOKING_RATE_LIMIT_WINDOW_MS",
+                    "BOOKING_RATE_LIMIT_MAX",
+                    "BOOKING_ALLOWED_ORIGINS"
+                ]
+            },
+            "migrations": [
+                "migrations/001_shared_core.sql",
+                "migrations/006_appointment_booking.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}settings",
+                "{{PREFIX}}policies",
+                "{{PREFIX}}custom_field_definitions",
+                "{{PREFIX}}audit_logs",
+                "{{PREFIX}}schema_migrations",
+                "{{PREFIX}}bookings",
+                "{{PREFIX}}booking_items",
+                "{{PREFIX}}booking_item_resources",
+                "{{PREFIX}}booking_holds",
+                "{{PREFIX}}booking_status_history",
+                "{{PREFIX}}idempotency_keys",
+                "{{PREFIX}}guest_verification_tokens"
+            ],
+            "routes": [
+                "GET /config",
+                "GET /availability/slots",
+                "GET /availability/diagnose",
+                "GET /cart",
+                "POST /cart/items",
+                "PATCH /cart/items/:itemId",
+                "DELETE /cart/items/:itemId",
+                "DELETE /cart",
+                "POST /cart/merge",
+                "POST /cart/revalidate",
+                "POST /pricing/quote",
+                "POST /holds",
+                "DELETE /holds/:holdToken",
+                "POST /bookings",
+                "GET /bookings/:id",
+                "GET /bookings/:id/invoice",
+                "GET /memberships",
+                "GET /memberships/my"
+            ],
+            "permissions": [
+                "booking:read_own",
+                "booking:write_own"
+            ],
+            "externalProviders": []
+        },
+        {
+            "id": "service-management",
+            "name": "Catalog, Categories & Add-ons",
+            "category": "required",
+            "required": true,
+            "defaultEnabled": true,
+            "installationMode": "shared-core",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [],
+            "conflicts": [],
+            "customerFrontendFiles": [
+                "client/src/modules/booking/components/ServiceProviderModals.jsx"
+            ],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [
+                "server/src/modules/booking/repositories/catalogRepository.js",
+                "server/src/modules/booking/utils/serviceCode.js"
+            ],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [
+                "migrations/003_service_management.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}service_categories",
+                "{{PREFIX}}services",
+                "{{PREFIX}}service_addons",
+                "{{PREFIX}}service_branch_availability"
+            ],
+            "routes": [
+                "GET /catalog",
+                "GET /admin/catalog",
+                "POST /admin/categories",
+                "POST /admin/services",
+                "DELETE /admin/services/:id"
+            ],
+            "permissions": [
+                "booking:admin"
+            ],
+            "externalProviders": []
+        },
+        {
+            "id": "multi-branch",
+            "name": "Multi-Location & Operating Hours",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [
+                    "server/src/modules/booking/repositories/branchRepository.js"
+                ],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [
+                "migrations/002_multi_branch.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}branches",
+                "{{PREFIX}}branch_operating_hours",
+                "{{PREFIX}}branch_holidays"
+            ],
+            "routes": [
+                "GET /branches",
+                "GET /admin/branches",
+                "POST /admin/branches",
+                "POST /admin/holidays",
+                "DELETE /admin/holidays/:id"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "staff-scheduling",
+            "name": "Staff Shifts, Breaks & Time Off",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "car-wash-detailing",
+                "auto-workshop",
+                "sports-facilities",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [
+                    "server/src/modules/booking/repositories/staffRepository.js",
+                    "server/src/modules/booking/services/eligibilityService.js"
+                ],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [
+                "migrations/004_staff_scheduling.sql",
+                "migrations/020_staff_eligibility_themes_presets_and_recipes.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}staff_profiles",
+                "{{PREFIX}}staff_branches",
+                "{{PREFIX}}staff_services",
+                "{{PREFIX}}staff_category_specializations",
+                "{{PREFIX}}staff_service_exclusions",
+                "{{PREFIX}}staff_shifts",
+                "{{PREFIX}}staff_breaks",
+                "{{PREFIX}}staff_time_off"
+            ],
+            "routes": [
+                "GET /staff",
+                "GET /admin/staff",
+                "POST /admin/staff",
+                "GET /admin/staff/:id/effective-services",
+                "GET /admin/staff/:id/impact",
+                "POST /admin/staff/:id/time-off"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "resource-management",
+            "name": "Rooms, Suites & Equipment Capacity",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [
+                    "server/src/modules/booking/repositories/resourceRepository.js"
+                ],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [
+                "migrations/005_resource_management.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}resources",
+                "{{PREFIX}}service_resources",
+                "{{PREFIX}}availability_blocks"
+            ],
+            "routes": [
+                "GET /resources",
+                "GET /admin/resources",
+                "POST /admin/resources",
+                "POST /admin/blocks",
+                "DELETE /admin/blocks/:id"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "multi-service-booking",
+            "name": "Sequential & Multi-Service Bookings",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking",
+                "service-management"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [],
+            "tables": [],
+            "routes": [],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "guest-booking",
+            "name": "Guest Checkout & Token Verification",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": [
+                    "BOOKING_GUEST_TOKEN_SECRET"
+                ]
+            },
+            "migrations": [],
+            "tables": [],
+            "routes": [
+                "POST /bookings/guest-verify"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "recurring-bookings",
+            "name": "Recurring Appointment Series",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "physical-exclusion",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "car-wash-detailing",
+                "auto-workshop",
+                "equipment-rental",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [
+                "server/src/modules/booking/services/recurringService.js"
+            ],
+            "sharedDependencies": {
+                "backendFiles": [
+                    "server/src/modules/booking/repositories/optionalFeatureRepositories.js"
+                ],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [
+                "migrations/007_recurring_bookings.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}recurrence_rules",
+                "{{PREFIX}}recurrence_occurrences"
+            ],
+            "routes": [
+                "POST /recurring",
+                "GET /recurring/my",
+                "POST /recurring/:ruleId/cancel"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "group-bookings",
+            "name": "Group Classes & Session Capacity",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "physical-exclusion",
+            "supportedPresets": [
+                "gym-fitness",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [
+                "server/src/modules/booking/services/groupService.js"
+            ],
+            "sharedDependencies": {
+                "backendFiles": [
+                    "server/src/modules/booking/repositories/optionalFeatureRepositories.js"
+                ],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [
+                "migrations/009_group_bookings.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}group_sessions",
+                "{{PREFIX}}group_participants"
+            ],
+            "routes": [
+                "GET /groups/sessions",
+                "POST /admin/groups/sessions",
+                "GET /admin/groups/sessions/:sessionId/participants",
+                "POST /admin/groups/sessions/:sessionId/participants/:participantId/attendance"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "package-booking",
+            "name": "Packages & Credit Ledger",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "physical-exclusion",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "car-wash-detailing",
+                "auto-workshop",
+                "equipment-rental",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [
+                "server/src/modules/booking/services/packageService.js"
+            ],
+            "sharedDependencies": {
+                "backendFiles": [
+                    "server/src/modules/booking/repositories/optionalFeatureRepositories.js"
+                ],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [
+                "migrations/008_package_booking.sql",
+                "migrations/020_staff_eligibility_themes_presets_and_recipes.sql",
+                "migrations/022_package_booking_extensions.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}packages",
+                "{{PREFIX}}package_services",
+                "{{PREFIX}}package_items",
+                "{{PREFIX}}customer_packages",
+                "{{PREFIX}}package_credit_ledger"
+            ],
+            "routes": [
+                "GET /packages",
+                "GET /packages/my",
+                "POST /packages/purchase",
+                "GET /admin/packages",
+                "POST /admin/packages"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "overnight-reservations",
+            "name": "Overnight & Multi-Day Date-Range Stays",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "hotel-accommodation",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental"
+            ],
+            "prerequisites": [
+                "appointment-booking",
+                "resource-management"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [],
+            "tables": [],
+            "routes": [
+                "GET /availability/overnight"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "online-consultations",
+            "name": "Online & Hybrid Meeting Link Sessions",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [],
+            "tables": [],
+            "routes": [],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "walk-in-booking",
+            "name": "Front-Desk & Walk-In Creation",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking",
+                "booking-admin"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [],
+            "tables": [],
+            "routes": [
+                "POST /admin/bookings"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "waiting-list",
+            "name": "Waiting List & Claim Expiration",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "physical-exclusion",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [
+                "server/src/modules/booking/services/waitlistService.js"
+            ],
+            "sharedDependencies": {
+                "backendFiles": [
+                    "server/src/modules/booking/repositories/optionalFeatureRepositories.js"
+                ],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [
+                "migrations/010_waiting_list.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}waitlist_entries"
+            ],
+            "routes": [
+                "POST /waitlist",
+                "GET /waitlist/my",
+                "POST /waitlist/:id/claim",
+                "GET /admin/waitlist",
+                "POST /admin/waitlist/notify"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "booking-rescheduling",
+            "name": "Atomic Self-Service Rescheduling",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [],
+            "tables": [],
+            "routes": [
+                "POST /bookings/:id/reschedule"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "booking-cancellation",
+            "name": "Policy-Aware Cancellation & Credit Restoration",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [],
+            "tables": [],
+            "routes": [
+                "GET /bookings/:id/cancel-preview",
+                "POST /bookings/:id/cancel"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "booking-discounts",
+            "name": "Coupons & Dynamic Pricing Rules",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [
+                    "server/src/modules/booking/services/pricingService.js",
+                    "server/src/modules/booking/repositories/optionalFeatureRepositories.js"
+                ],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [
+                "migrations/011_booking_discounts.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}coupons",
+                "{{PREFIX}}pricing_rules"
+            ],
+            "routes": [
+                "GET /admin/coupons",
+                "POST /admin/coupons",
+                "GET /admin/pricing-rules",
+                "POST /admin/pricing-rules",
+                "DELETE /admin/pricing-rules/:id"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "payment-integration",
+            "name": "Optional Payment Provider & Webhook Interface",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "physical-exclusion",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [
+                "server/src/modules/booking/providers/stripePaymentAdapter.js",
+                "server/src/modules/booking/providers/testPaymentAdapter.js"
+            ],
+            "sharedDependencies": {
+                "backendFiles": [
+                    "server/src/modules/booking/providers/paymentInterface.js"
+                ],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": [
+                    "stripe"
+                ]
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": [
+                    "PAYMENT_PROVIDER",
+                    "STRIPE_SECRET_KEY",
+                    "STRIPE_WEBHOOK_SECRET"
+                ]
+            },
+            "migrations": [
+                "migrations/012_payment_integration.sql",
+                "migrations/019_policy_fields_reviews_favorites_and_events.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}payment_transactions",
+                "{{PREFIX}}payment_webhook_events"
+            ],
+            "routes": [
+                "POST /payments/callback"
+            ],
+            "permissions": [],
+            "externalProviders": [
+                "stripe"
+            ]
+        },
+        {
+            "id": "booking-reminders",
+            "name": "Notification Outbox & Reminder Worker",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "physical-exclusion",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [
+                "server/src/modules/booking/providers/smtpNotificationAdapter.js",
+                "server/src/modules/booking/providers/testNotificationAdapter.js",
+                "server/src/modules/booking/services/notificationOutboxService.js",
+                "server/src/modules/booking/jobs/reminderWorker.js",
+                "scripts/worker.js"
+            ],
+            "sharedDependencies": {
+                "backendFiles": [
+                    "server/src/modules/booking/providers/notificationInterface.js"
+                ],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": [
+                    "nodemailer"
+                ]
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": [
+                    "NOTIFICATION_EMAIL_PROVIDER",
+                    "BOOKING_WORKER_BATCH_SIZE",
+                    "BOOKING_WORKER_INTERVAL_MS",
+                    "BOOKING_SMTP_HOST",
+                    "BOOKING_SMTP_PORT",
+                    "SMTP_SECURE",
+                    "BOOKING_SMTP_USER",
+                    "BOOKING_SMTP_PASS",
+                    "BOOKING_SMTP_FROM"
+                ]
+            },
+            "migrations": [
+                "migrations/013_booking_reminders.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}notification_templates",
+                "{{PREFIX}}notification_outbox"
+            ],
+            "routes": [
+                "POST /admin/notification-templates"
+            ],
+            "permissions": [],
+            "externalProviders": [
+                "smtp"
+            ]
+        },
+        {
+            "id": "google-calendar",
+            "name": "Optional Google Calendar One-Way Push Sync",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "physical-exclusion",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [
+                "server/src/modules/booking/providers/googleCalendarAdapter.js",
+                "server/src/modules/booking/services/calendarSyncService.js"
+            ],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": [
+                    "GOOGLE_CLIENT_ID",
+                    "GOOGLE_CLIENT_SECRET",
+                    "GOOGLE_REFRESH_TOKEN"
+                ]
+            },
+            "migrations": [
+                "migrations/014_google_calendar.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}calendar_connections",
+                "{{PREFIX}}calendar_event_mappings"
+            ],
+            "routes": [
+                "GET /calendar/status",
+                "POST /calendar/connections",
+                "DELETE /calendar/connections/:id",
+                "POST /calendar/sync/:bookingId"
+            ],
+            "permissions": [],
+            "externalProviders": [
+                "google-calendar"
+            ]
+        },
+        {
+            "id": "customer-booking-history",
+            "name": "Customer Self-Service Bookings Portal",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [
+                "client/src/modules/booking/components/CustomerBookingsPortal.jsx",
+                "client/src/modules/booking/styles/portal.module.css"
+            ],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [],
+            "tables": [],
+            "routes": [
+                "GET /bookings/my"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "staff-portal",
+            "name": "Staff Schedule, Status & Time-Off Portal",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "physical-exclusion",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "car-wash-detailing",
+                "auto-workshop",
+                "sports-facilities",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking",
+                "staff-scheduling"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [
+                "client/src/modules/booking-staff/index.js",
+                "client/src/modules/booking-staff/components/StaffPortal.jsx",
+                "client/src/modules/booking-staff/services/staffApiClient.js",
+                "client/src/modules/booking-staff/styles/staff.module.css"
+            ],
+            "backendFiles": [
+                "server/src/modules/booking/controllers/staffPortalController.js"
+            ],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [],
+            "tables": [],
+            "routes": [
+                "GET /staff-portal/schedule",
+                "POST /staff-portal/bookings/:bookingId/status",
+                "POST /staff-portal/bookings/:bookingId/items/:itemId/status",
+                "POST /staff-portal/bookings/:bookingId/items/:itemId/notes",
+                "POST /staff-portal/time-off"
+            ],
+            "permissions": [
+                "booking:staff"
+            ],
+            "externalProviders": []
+        },
+        {
+            "id": "booking-admin",
+            "name": "Administrative Calendar, Catalog & Policy Console",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "physical-exclusion",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking",
+                "service-management"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [
+                "client/src/modules/booking-admin/index.js",
+                "client/src/modules/booking-admin/components/AdminPanel.jsx",
+                "client/src/modules/booking-admin/components/AdminDashboard.jsx",
+                "client/src/modules/booking-admin/components/DashboardFilterBar.jsx",
+                "client/src/modules/booking-admin/components/DashboardActionCenter.jsx",
+                "client/src/modules/booking-admin/components/DashboardDrilldownDrawer.jsx",
+                "client/src/modules/booking-admin/components/AdminCalendar.jsx",
+                "client/src/modules/booking-admin/components/AdminBookings.jsx",
+                "client/src/modules/booking-admin/components/AdminCatalogManager.jsx",
+                "client/src/modules/booking-admin/components/AdminCustomers.jsx",
+                "client/src/modules/booking-admin/components/AdminTaxFeeSettings.jsx",
+                "client/src/modules/booking-admin/components/AdminPoliciesManager.jsx",
+                "client/src/modules/booking-admin/components/AdminRbacManager.jsx",
+                "client/src/modules/booking-admin/components/AdminDuesManager.jsx",
+                "client/src/modules/booking-admin/components/AdminPosWorkspace.jsx",
+                "client/src/modules/booking-admin/components/FrontDeskModals.jsx",
+                "client/src/modules/booking-admin/components/AdminLedgerAndMemberships.jsx",
+                "client/src/modules/booking-admin/components/AdminPricingAndReviews.jsx",
+                "client/src/modules/booking-admin/components/AdminReadinessPanel.jsx",
+                "client/src/modules/booking-admin/components/AdminStaffManager.jsx",
+                "client/src/modules/booking-admin/components/AdminPresetBuilder.jsx",
+                "client/src/modules/booking-admin/components/AdminThemeCustomizer.jsx",
+                "client/src/modules/booking-admin/components/AdminPackagesManager.jsx",
+                "client/src/modules/booking-admin/services/adminApiClient.js",
+                "client/src/modules/booking-admin/styles/admin.module.css"
+            ],
+            "staffPortalFiles": [],
+            "backendFiles": [
+                "server/src/modules/booking/controllers/adminController.js"
+            ],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [],
+            "tables": [],
+            "routes": [
+                "GET /admin/bookings",
+                "POST /admin/bookings",
+                "POST /admin/bookings/:id/status",
+                "POST /admin/bookings/:id/items/:itemId/status",
+                "POST /admin/bookings/:id/items/:itemId/refund",
+                "POST /admin/bookings/:id/change-preview",
+                "POST /admin/bookings/:id/change",
+                "GET /admin/bookings/:id/history",
+                "POST /admin/bookings/:id/payments",
+                "GET /admin/bookings/:id/cancel-preview",
+                "GET /admin/dues",
+                "POST /admin/dues/:bookingId/waive",
+                "GET /admin/ledger",
+                "GET /admin/waivers",
+                "GET /admin/memberships",
+                "POST /admin/memberships",
+                "GET /admin/memberships/customers",
+                "POST /admin/memberships/customers",
+                "GET /admin/rbac",
+                "POST /admin/rbac",
+                "DELETE /admin/rbac/:roleKey",
+                "GET /admin/services/:id/impact",
+                "DELETE /admin/branches/:id",
+                "GET /admin/customers",
+                "DELETE /admin/categories/:id",
+                "GET /admin/settings",
+                "POST /admin/settings",
+                "POST /admin/settings/reset",
+                "POST /admin/policies",
+                "DELETE /admin/policies/:id",
+                "POST /admin/custom-fields",
+                "GET /admin/readiness",
+                "GET /admin/themes",
+                "POST /admin/themes",
+                "POST /admin/themes/:id/rollback",
+                "POST /admin/themes/reset"
+            ],
+            "permissions": [
+                "booking:admin"
+            ],
+            "externalProviders": []
+        },
+        {
+            "id": "booking-reports",
+            "name": "Booking Utilization Metrics & CSV Export",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "physical-exclusion",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "booking-admin"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [
+                "server/src/modules/booking/services/reportService.js",
+                "server/src/modules/booking/services/dashboardService.js",
+                "server/src/modules/booking/utils/csv.js"
+            ],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [],
+            "tables": [],
+            "routes": [
+                "GET /admin/dashboard/overview",
+                "GET /admin/dashboard/drilldown",
+                "GET /admin/reports",
+                "GET /admin/reports/export"
+            ],
+            "permissions": [
+                "booking:admin"
+            ],
+            "externalProviders": []
+        },
+        {
+            "id": "industry-presets",
+            "name": "Configurable Industry & Custom Presets",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking",
+                "service-management"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [
+                    "server/src/modules/booking/config/presets.js",
+                    "server/src/modules/booking/config/adminNavigation.js",
+                    "server/src/modules/booking/config/industryCatalogs.js",
+                    "server/src/modules/booking/services/readinessService.js",
+                    "scripts/seedPresetCatalog.js"
+                ],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [
+                "migrations/015_universal_extensions.sql",
+                "migrations/016_preset_catalog_scoping.sql",
+                "migrations/020_staff_eligibility_themes_presets_and_recipes.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}business_presets",
+                "{{PREFIX}}service_variants",
+                "{{PREFIX}}themes",
+                "{{PREFIX}}theme_versions"
+            ],
+            "routes": [
+                "GET /presets",
+                "POST /admin/presets",
+                "DELETE /admin/presets/:presetKey",
+                "GET /admin/presets/:presetKey/export",
+                "POST /admin/presets/apply"
+            ],
+            "permissions": [
+                "booking:admin"
+            ],
+            "externalProviders": []
+        },
+        {
+            "id": "approval-bookings",
+            "name": "Approval-Based Booking Requests",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [
+                "migrations/015_universal_extensions.sql"
+            ],
+            "tables": [],
+            "routes": [
+                "POST /admin/bookings/:id/approve",
+                "POST /admin/bookings/:id/reject"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "on-demand-booking",
+            "name": "On-Demand & Mobile Service Requests",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "car-wash-detailing",
+                "home-services"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [
+                "migrations/015_universal_extensions.sql"
+            ],
+            "tables": [],
+            "routes": [],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "event-ticketing",
+            "name": "Event & Ticket Reservations",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "gym-fitness",
+                "sports-facilities",
+                "events-workshops"
+            ],
+            "prerequisites": [
+                "appointment-booking",
+                "group-bookings"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [],
+            "tables": [],
+            "routes": [],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "in-app-notifications",
+            "name": "In-App Notification Center",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [
+                "migrations/015_universal_extensions.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}in_app_notifications"
+            ],
+            "routes": [
+                "GET /notifications/my",
+                "POST /notifications/:id/read"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "calendar-export",
+            "name": "RFC 5545 .ics Calendar Export",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [
+                    "server/src/modules/booking/utils/ics.js"
+                ],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [],
+            "tables": [],
+            "routes": [
+                "GET /bookings/:id/ics",
+                "GET /admin/calendar/export.ics"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "customer-favorites",
+            "name": "Customer Favorites & Saved Providers",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "salon-spa",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [
+                    "server/src/modules/booking/repositories/advancedRepositories.js"
+                ],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [
+                "migrations/019_policy_fields_reviews_favorites_and_events.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}customer_favorites"
+            ],
+            "routes": [
+                "GET /favorites/my",
+                "POST /favorites",
+                "DELETE /favorites/:targetType/:targetId"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "booking-reviews",
+            "name": "Verified Completed-Booking Reviews & Moderation",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "salon-spa",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [
+                    "server/src/modules/booking/repositories/advancedRepositories.js"
+                ],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [
+                "migrations/019_policy_fields_reviews_favorites_and_events.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}booking_reviews"
+            ],
+            "routes": [
+                "GET /reviews",
+                "GET /reviews/my",
+                "POST /reviews",
+                "GET /admin/reviews",
+                "POST /admin/reviews/:id/moderate"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "realtime-updates",
+            "name": "Authorized SSE Realtime Updates",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "physical-exclusion",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [
+                "server/src/modules/booking/services/realtimeEventBus.js"
+            ],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [],
+            "tables": [],
+            "routes": [
+                "GET /events/stream"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "integration-events",
+            "name": "Durable Integration Event Outbox",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "physical-exclusion",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [
+                "server/src/modules/booking/services/integrationEventService.js"
+            ],
+            "sharedDependencies": {
+                "backendFiles": [],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [
+                "migrations/019_policy_fields_reviews_favorites_and_events.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}integration_events"
+            ],
+            "routes": [
+                "GET /admin/integration-events"
+            ],
+            "permissions": [],
+            "externalProviders": []
+        },
+        {
+            "id": "inventory-integration",
+            "name": "Optional External Inventory Adapter Contract",
+            "category": "optional",
+            "required": false,
+            "defaultEnabled": true,
+            "installationMode": "runtime-only",
+            "supportedPresets": [
+                "salon-spa",
+                "hospital-clinic",
+                "dental-clinic",
+                "consultation-professional",
+                "gym-fitness",
+                "hotel-accommodation",
+                "car-wash-detailing",
+                "auto-workshop",
+                "car-vehicle-rental",
+                "equipment-rental",
+                "restaurant-reservations",
+                "meeting-rooms-coworking",
+                "sports-facilities",
+                "events-workshops",
+                "home-services",
+                "educational-appointments"
+            ],
+            "prerequisites": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "customerFrontendFiles": [],
+            "adminFrontendFiles": [],
+            "staffPortalFiles": [],
+            "backendFiles": [],
+            "sharedDependencies": {
+                "backendFiles": [
+                    "server/src/modules/booking/providers/inventoryInterface.js"
+                ],
+                "frontendFiles": []
+            },
+            "npmDependencies": {
+                "backend": [],
+                "frontend": [],
+                "optional": []
+            },
+            "environmentVariables": {
+                "required": [],
+                "optional": []
+            },
+            "migrations": [
+                "migrations/020_staff_eligibility_themes_presets_and_recipes.sql"
+            ],
+            "tables": [
+                "{{PREFIX}}booking_item_material_refs"
+            ],
+            "routes": [
+                "GET /admin/inventory/status",
+                "GET /admin/services/:id/recipe",
+                "POST /admin/bookings/:id/items/:itemId/complete-with-materials"
+            ],
+            "permissions": [
+                "booking:admin"
+            ],
+            "externalProviders": [
+                "external-inventory-adapter"
+            ]
+        }
+    ]
+}

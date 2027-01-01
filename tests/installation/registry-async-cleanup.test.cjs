@@ -277,7 +277,7 @@ test('withRegistry cleans retrieved archive registry only after async handler co
     await withRegistry(
         {
             archive,
-            version: '3.1.1'
+            version: '3.2.0'
         },
         async (registry, provider) => {
 

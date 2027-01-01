@@ -30,11 +30,22 @@ after registration / email verification / logout / password reset go to
 - Do not modify `E:\Documents\glamappoint-latest`
 - Do not add inventory or service recipe functionality
 
-## Booking and future modules
+## Universal Booking
+
+- Canonical source: `registry/universal-booking/`
+- Manifest: `registry/universal-booking/module.json`
+- Feature ownership: `registry/universal-booking/feature-ownership.json`
+- Import: `node scripts/import-universal-booking.cjs --apply`
+- Focused tests: `npm run test:universal-booking`
+- Keep the original standalone project at
+  `E:\Documents\aibit-universal-booking` unchanged.
+
+## Legacy booking placeholder
 
 - Booking source packages: `packages/booking-node/`, `packages/booking-react/`
 - Booking registry placeholder: `registry/booking/`
 - Booking CLI templates: `packages/module-cli/templates/booking/`
+- Do not treat the development `booking` placeholder as `universal-booking`.
 - Keep shared infrastructure reusable for Payments, Notifications, and
   Staff Management.
 

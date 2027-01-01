@@ -18,9 +18,12 @@ const path = require('node:path');
 // Must match auth-advanced runtime validateConfig TABLE_PREFIX_REGEX.
 const TABLE_PREFIX_PATTERN = /^[A-Za-z0-9_]{0,20}$/;
 
-function isValidTablePrefix(value) {
+function isValidTablePrefix(value, pattern = TABLE_PREFIX_PATTERN) {
+    const regex = pattern instanceof RegExp
+        ? pattern
+        : new RegExp(pattern);
     return typeof value === 'string' &&
-        TABLE_PREFIX_PATTERN.test(value);
+        regex.test(value);
 }
 
 function getTablePrefixConfig(manifest) {
@@ -36,7 +39,8 @@ function getTablePrefixConfig(manifest) {
         default: typeof config.default === 'string'
             ? config.default
             : '',
-        placeholder: config.placeholder || '{{PREFIX}}'
+        placeholder: config.placeholder || '{{PREFIX}}',
+        pattern: config.pattern || TABLE_PREFIX_PATTERN
     };
 }
 
@@ -66,7 +70,11 @@ function readRecordedTablePrefix(record) {
 
     const value = record?.migrations?.tablePrefix;
 
-    return isValidTablePrefix(value) ? value : null;
+    // Auth prefixes are at most 20 characters; Universal Booking
+    // prefixes may be 25 and must start with a letter.
+    return isValidTablePrefix(value, /^[A-Za-z0-9_]{0,25}$/)
+        ? value
+        : null;
 }
 
 /**
@@ -125,27 +133,28 @@ function resolveEffectiveTablePrefix({
     env = process.env
 } = {}) {
 
-    if (explicit != null && isValidTablePrefix(String(explicit))) {
+    const config = getTablePrefixConfig(manifest) || {
+        envVar: 'AUTH_TABLE_PREFIX',
+        default: 'auth_',
+        pattern: TABLE_PREFIX_PATTERN
+    };
+
+    if (explicit != null && isValidTablePrefix(String(explicit), config.pattern)) {
         return { value: String(explicit), source: 'cli' };
     }
 
     const recorded =
         recordedPrefix != null
-            ? (isValidTablePrefix(recordedPrefix) ? recordedPrefix : null)
+            ? (isValidTablePrefix(recordedPrefix, config.pattern) ? recordedPrefix : null)
             : readRecordedTablePrefix(record);
 
     if (recorded != null) {
         return { value: recorded, source: 'installation' };
     }
 
-    const config = getTablePrefixConfig(manifest) || {
-        envVar: 'AUTH_TABLE_PREFIX',
-        default: 'auth_'
-    };
-
     const fromProcess = env?.[config.envVar];
 
-    if (isValidTablePrefix(fromProcess)) {
+    if (isValidTablePrefix(fromProcess, config.pattern)) {
         return { value: fromProcess, source: 'environment' };
     }
 
@@ -154,7 +163,7 @@ function resolveEffectiveTablePrefix({
         config.envVar
     );
 
-    if (isValidTablePrefix(fromEnvFile)) {
+    if (isValidTablePrefix(fromEnvFile, config.pattern)) {
         return { value: fromEnvFile, source: 'env-file' };
     }
 

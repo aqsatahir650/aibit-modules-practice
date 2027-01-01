@@ -137,7 +137,7 @@ test('packs required packages and installs auth-advanced from packed registry', 
         assert.ok(
             archives.some(name =>
                 name.includes(
-                    'practice-module-registry-3.1.1'
+                    'practice-module-registry-3.2.0'
                 )
             )
         );
@@ -145,7 +145,7 @@ test('packs required packages and installs auth-advanced from packed registry', 
         assert.ok(
             archives.some(name =>
                 name.includes(
-                    'practice-module-cli-3.1.1'
+                    'practice-module-cli-3.2.0'
                 )
             )
         );
@@ -154,14 +154,14 @@ test('packs required packages and installs auth-advanced from packed registry', 
             releases,
             archives.find(name =>
                 name.includes(
-                    'practice-module-registry-3.1.1'
+                    'practice-module-registry-3.2.0'
                 )
             )
         );
 
         const provider = retrieveRegistry({
             archive: registryArchive,
-            version: '3.1.1'
+            version: '3.2.0'
         });
 
         try {
@@ -170,7 +170,7 @@ test('packs required packages and installs auth-advanced from packed registry', 
                 provider.directory
             );
 
-            assert.equal(registry.version, '3.1.1');
+            assert.equal(registry.version, '3.2.0');
 
             const moduleData = loadAuthAdvanced(registry);
 

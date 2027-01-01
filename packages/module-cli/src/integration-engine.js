@@ -22,6 +22,16 @@ const expressAuth = require('./adapters/express-auth');
 
 const expressAuthAdvanced = require('./adapters/express-auth-advanced');
 
+const expressUniversalBooking = require('./adapters/express-universal-booking');
+
+const {
+    applyViteUniversalBookingIntegration
+} = require('./adapters/vite-universal-booking');
+
+const {
+    applyNextUniversalBookingIntegration
+} = require('./adapters/nextjs-universal-booking');
+
 const viteAuthRouting = require('./adapters/vite-auth-routing');
 
 const {
@@ -55,6 +65,26 @@ const INTEGRATION_MANIFEST = {
                     mountCall: 'createAuthModule'
                 },
                 routePrefix: '/api/v1/auth'
+            }
+        },
+        'universal-booking': {
+            frontend: {
+                adapters: [
+                    'vite-react',
+                    'nextjs-app'
+                ],
+                markers: {
+                    moduleImport: 'modules/universal-booking',
+                    provider: 'UniversalBookingApp'
+                }
+            },
+            backend: {
+                adapter: 'express-mysql',
+                markers: {
+                    mountImport: './modules/universal-booking/index.js',
+                    mountCall: 'createBookingModule'
+                },
+                routePrefix: '/api/v1/booking'
             }
         }
     }
@@ -1218,7 +1248,10 @@ function planApplicationIntegration(
         );
     }
 
-    if (backend.ambiguous || !backend.serverFile) {
+    if (
+        !(project.skipBackend || project.backendUrl) &&
+        (backend.ambiguous || !backend.serverFile)
+    ) {
         blockers.push(
             'Ambiguous or missing backend server entry. Provide precise integration manually.'
         );
@@ -1926,6 +1959,115 @@ function applyAuthAdvancedIntegration(
     };
 }
 
+function applyUniversalBookingIntegration(
+    plan,
+    project,
+    {
+        apply = false,
+        features = null,
+        preset = null,
+        backendUrl = null
+    } = {}
+) {
+    const frontendDir =
+        project.frontendDir ||
+        project.frontend?.directory;
+    const backendDir =
+        project.backendDir ||
+        project.backend?.directory;
+    const skipBackend = Boolean(
+        project.skipBackend || backendUrl && !plan.backend?.serverFile
+    );
+
+    let serverResult = {
+        changed: false,
+        complete: true,
+        conflicts: [],
+        notes: skipBackend
+            ? ['Frontend-only installation: mount a compatible Universal Booking API separately.']
+            : []
+    };
+
+    if (!skipBackend && plan.backend?.serverFile) {
+        const recorded = readRawInstallationRecord(
+            project,
+            'universal-booking'
+        );
+        const resolvedFeatures = {
+            ...(recorded?.features || {}),
+            ...(features || {})
+        };
+        const tablePrefix = resolveEffectiveTablePrefix({
+            record: recorded,
+            backendDir,
+            manifest: {
+                migrations: {
+                    tablePrefix: {
+                        envVar: 'BOOKING_TABLE_PREFIX',
+                        default: 'booking_',
+                        pattern: '^[A-Za-z][A-Za-z0-9_]{0,24}$'
+                    }
+                }
+            }
+        }).value;
+        const serverSource = readTextFile(plan.backend.serverFile);
+        serverResult = expressUniversalBooking.ensureBackendMount(
+            serverSource,
+            {
+                backendDir,
+                entryFile: plan.backend.serverFile,
+                features: resolvedFeatures,
+                presetKey: preset || recorded?.preset || null,
+                tablePrefix
+            }
+        );
+        if (serverResult.changed && apply) {
+            writeUpdatedFile(
+                plan.backend.serverFile,
+                serverSource,
+                serverResult.source
+            );
+        }
+    }
+
+    let frontendResult;
+    if (plan.framework === 'vite-react') {
+        frontendResult = applyViteUniversalBookingIntegration(
+            frontendDir,
+            {
+                language: plan.frontend.language,
+                features,
+                backendUrl
+            },
+            { apply }
+        );
+    } else {
+        frontendResult = applyNextUniversalBookingIntegration(
+            frontendDir,
+            {
+                features,
+                backendUrl
+            },
+            { apply }
+        );
+    }
+
+    return {
+        ...plan,
+        applied: apply,
+        complete: Boolean(frontendResult?.complete !== false && serverResult.complete !== false),
+        status: apply ? 'integrated' : 'planned',
+        changes: [
+            ...(frontendResult?.files || []),
+            ...(serverResult.changed && plan.backend?.serverFile
+                ? [plan.backend.serverFile]
+                : [])
+        ],
+        notes: serverResult.notes || [],
+        blockers: serverResult.conflicts || []
+    };
+}
+
 function applyApplicationIntegration(
     moduleName,
     project,
@@ -1933,7 +2075,9 @@ function applyApplicationIntegration(
         apply = false,
         features = null,
         installAdmin = null,
-        appUrl = null
+        appUrl = null,
+        preset = null,
+        backendUrl = null
     } = {}
 ) {
 
@@ -1957,6 +2101,14 @@ function applyApplicationIntegration(
             plan,
             project,
             { apply, features, installAdmin, appUrl }
+        );
+    }
+
+    if (moduleName === 'universal-booking') {
+        return applyUniversalBookingIntegration(
+            plan,
+            project,
+            { apply, features, preset, backendUrl }
         );
     }
 

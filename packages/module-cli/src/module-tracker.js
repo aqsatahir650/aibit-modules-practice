@@ -19,7 +19,8 @@ function writeInstallationRecord(
     {
         features = null,
         installAdmin = false,
-        adminDestination = null
+        adminDestination = null,
+        preset = null
     } = {}
 ) {
 
@@ -208,6 +209,8 @@ function writeInstallationRecord(
         backend,
 
         features: features || null,
+
+        ...(preset ? { preset } : {}),
 
         // Modules with prefixed tables (auth-advanced) persist the
         // prefix used at install time so migrate and the backend

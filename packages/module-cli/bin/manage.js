@@ -34,7 +34,8 @@ const {
     applyModuleUpdate,
     planRollback,
     applyRollback,
-    readInstallationRecord
+    readInstallationRecord,
+    restoreMissingManagedFiles
 } = require('../src/module-update');
 
 const {
@@ -60,16 +61,21 @@ const {
     promptOptionalFeatures
 } = require('../src/interactive-workflow');
 
-const {
-    resolveFeatures,
-    parseFeaturesOption,
-    mergeFeatureSelections,
-    defaultFeatureSelections
-} = require('../src/feature-resolver');
+    const {
+        resolveFeatures,
+        parseFeaturesOption,
+        mergeFeatureSelections,
+        defaultFeatureSelections
+    } = require('../src/feature-resolver');
 
-const {
-    detectProject
-} = require('../src/compatibility');
+    const {
+        resolvePresetKey,
+        mergePresetSelections
+    } = require('../src/booking-presets');
+
+    const {
+        detectProject
+    } = require('../src/compatibility');
 
 const {
     collectEarlyIncompatibilityBlockers,
@@ -93,6 +99,7 @@ Usage:
       [--web-directory <path>] [--admin-directory <path>]
       [--server-directory <path>] [--backend-url <url>]
       [--features <spec>] [--accept-feature-defaults]
+      [--preset <key>]
       [--approve-deps] [--approve-deps=<plan-id>]
       [--replace-invalid-secrets] [--verbose]
       [--install-admin] [--admin-directory <path>]
@@ -199,7 +206,8 @@ function parseArguments(args) {
         webDirectory: null,
         serverDirectory: null,
         backendUrl: null,
-        mysqlDatabase: null
+        mysqlDatabase: null,
+        preset: null
     };
 
     const positional = [];
@@ -332,7 +340,9 @@ function parseArguments(args) {
             value === '--backend-url' ||
             value.startsWith('--backend-url=') ||
             value === '--mysql-database' ||
-            value.startsWith('--mysql-database=')
+            value.startsWith('--mysql-database=') ||
+            value === '--preset' ||
+            value.startsWith('--preset=')
         ) {
 
             const flag = value.split('=')[0];
@@ -361,6 +371,8 @@ function parseArguments(args) {
                 options.backendUrl = raw;
             } else if (flag === '--mysql-database') {
                 options.mysqlDatabase = raw;
+            } else if (flag === '--preset') {
+                options.preset = raw;
             }
 
         } else if (value === '--skip-install') {
@@ -590,9 +602,21 @@ async function resolveSetupFeatureSelections(
             const provided =
                 options.featureSelections?.[name] || {};
 
+            const presetKey = moduleData.manifest.presets
+                ? resolvePresetKey(
+                    moduleData.manifest,
+                    options.preset,
+                    { required: true }
+                )
+                : null;
+
             selections[name] = resolveFeatures(
                 moduleData.manifest.features,
-                provided
+                mergePresetSelections(
+                    moduleData.manifest,
+                    provided,
+                    presetKey
+                )
             ).features;
         }
 
@@ -624,9 +648,22 @@ async function resolveSetupFeatureSelections(
             { allowPreview }
         );
 
-        selections[name] = defaultFeatureSelections(
-            moduleData.manifest.features
-        );
+        const presetKey = moduleData.manifest.presets
+            ? resolvePresetKey(
+                moduleData.manifest,
+                options.preset,
+                { required: true }
+            )
+            : null;
+
+        selections[name] = resolveFeatures(
+            moduleData.manifest.features,
+            mergePresetSelections(
+                moduleData.manifest,
+                {},
+                presetKey
+            )
+        ).features;
     }
 
     return selections;
@@ -1196,7 +1233,10 @@ async function applyBatchedSetup(
                 installAdmin: options.installAdmin,
                 adminDirectory: options.adminDirectory,
                 emailProvider: options.emailProvider,
-                captchaProvider: options.captchaProvider
+                captchaProvider: options.captchaProvider,
+                preset: options.preset,
+                targets: options.targets,
+                backendUrl: options.backendUrl
             }
         );
 
@@ -1322,7 +1362,9 @@ async function applyBatchedSetup(
 async function resolveProjectForCli(options = {}) {
 
     try {
-        return detectProjectPaths();
+        return detectProjectPaths(process.cwd(), {
+            allowMissingBackend: Boolean(options.backendUrl)
+        });
     } catch (error) {
 
         if (
@@ -1541,6 +1583,13 @@ async function main() {
         throw new Error(
             `Unknown command: ${command}`
         );
+    }
+
+    for (const name of moduleNames) {
+        const discontinued = discontinuedModuleMessage(name);
+        if (discontinued) {
+            throw new Error(discontinued);
+        }
     }
 
     if (command === 'feature' && moduleNames[0] === 'list') {
@@ -3120,7 +3169,37 @@ async function main() {
                 return;
             }
 
+            const sourceRepair = restoreMissingManagedFiles(
+                moduleData,
+                project,
+                { apply: true }
+            );
+
+            const installed = readInstallationRecord(
+                project,
+                moduleName
+            );
+
+            repairModuleIntegration(
+                moduleName,
+                project,
+                {
+                    apply: true,
+                    features: installed.record.features,
+                    featureDefinitions:
+                        moduleData.manifest.features,
+                    manifest: moduleData.manifest,
+                    moduleData
+                }
+            );
+
             syncProjectLock(project);
+
+            if (sourceRepair.restored) {
+                console.log(
+                    `\nRestored ${sourceRepair.restored} missing managed file(s).`
+                );
+            }
 
             console.log(
                 result.status === 'already-synchronized'

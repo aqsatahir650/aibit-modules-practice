@@ -298,9 +298,24 @@ test('installed Fastify salon server migrates, bootstraps, and starts', async (t
     const migrated = runCli(project, ['migrate', 'salon', '--apply']);
     assert.equal(migrated.status, 0, migrated.stderr || migrated.stdout);
 
-    const env = fs.readFileSync(path.join(serverDir, '.env'), 'utf8');
+    const envFile = path.join(serverDir, '.env');
+    let env = fs.readFileSync(envFile, 'utf8');
     const portMatch = env.match(/^PORT=(\d+)/m);
-    const port = Number(portMatch ? portMatch[1] : 4000);
+    let port = Number(portMatch ? portMatch[1] : 4000);
+    const portBusy = await new Promise((resolve) => {
+        const req = http.get(`http://127.0.0.1:${port}/health`, res => {
+            res.resume();
+            resolve(true);
+        });
+        req.on('error', () => resolve(false));
+    });
+    if (portBusy) {
+        port = 41000 + Math.floor(Math.random() * 1000);
+        env = /^PORT=/m.test(env)
+            ? env.replace(/^PORT=.*$/m, `PORT=${port}`)
+            : `${env.trim()}\nPORT=${port}\n`;
+        fs.writeFileSync(envFile, env);
+    }
     const tsxCli = require.resolve('tsx/cli', { paths: [serverDir] });
     const child = spawn(
         process.execPath,

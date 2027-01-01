@@ -569,6 +569,24 @@ function buildBarrelTransform(
     }
 
     if (
+        manifest?.name === 'universal-booking' &&
+        sourcePath === `${manifest.frontend?.source || 'frontend'}/index.js`
+    ) {
+        const lines = ["export * from './booking/index.js';"];
+        if (selectedFeatures['booking-admin'] !== false) {
+            lines.push(
+                "export { AdminPanel, AdminCalendar, AdminBookings, createAdminApiClient } from './booking-admin/index.js';"
+            );
+        }
+        if (selectedFeatures['staff-portal'] === true) {
+            lines.push(
+                "export { StaffPortal, createStaffApiClient } from './booking-staff/index.js';"
+            );
+        }
+        return `${lines.join('\n')}\n`;
+    }
+
+    if (
         sourcePath === `${manifest?.frontend?.source}/index.js` &&
         (
             selectedFeatures.signup === false ||

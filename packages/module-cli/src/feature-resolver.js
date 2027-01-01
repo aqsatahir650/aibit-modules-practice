@@ -31,6 +31,7 @@ function normalizeFeatureDefinitions(rawFeatures) {
                         ),
                         dependencies:
                             feature.dependencies ||
+                            feature.prerequisites ||
                             feature.requires ||
                             [],
                         conflicts:
@@ -82,6 +83,7 @@ function normalizeFeatureDefinitions(rawFeatures) {
                     ),
                     dependencies:
                         definition.dependencies ||
+                        definition.prerequisites ||
                         definition.requires ||
                         [],
                     conflicts:

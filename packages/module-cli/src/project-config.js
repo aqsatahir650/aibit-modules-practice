@@ -126,7 +126,8 @@ function buildConfig(root, frontend, backend, extras = {}) {
 function detectProjectPaths(
     currentDirectory = process.cwd(),
     {
-        allowAmbiguous = false
+        allowAmbiguous = false,
+        allowMissingBackend = false
     } = {}
 ) {
 
@@ -219,6 +220,16 @@ function detectProjectPaths(
 
     const detection = scanProjectStructure(root);
 
+    if (
+        allowMissingBackend &&
+        detection.frontends.length === 1 &&
+        detection.backends.length === 0
+    ) {
+        detection.unique = true;
+        detection.ambiguous = false;
+        detection.skipBackend = true;
+    }
+
     if (!detection.unique) {
 
         const error = new Error(
@@ -247,7 +258,20 @@ function detectProjectPaths(
     }
 
     const frontend = detection.frontends[0];
-    const backend = detection.backends[0];
+    const backend = detection.backends[0] || (
+        detection.skipBackend
+            ? {
+                directory: frontend.directory,
+                framework: 'external',
+                language: frontend.language,
+                relative: frontend.relative
+            }
+            : null
+    );
+
+    if (!backend) {
+        throw new Error(describeDetectionError(detection));
+    }
 
     if (
         frontend.framework === 'nextjs' &&
@@ -280,6 +304,7 @@ function detectProjectPaths(
         backend,
         config,
         existingConfig: false,
+        skipBackend: Boolean(detection.skipBackend),
         detection
     };
 }

@@ -264,7 +264,7 @@ function collectEnvironmentRequirements(
             required: false,
             secret: false,
             generate: false,
-            default: isValidTablePrefix(fromProcess)
+            default: isValidTablePrefix(fromProcess, prefixConfig.pattern)
                 ? fromProcess
                 : prefixConfig.default
         };

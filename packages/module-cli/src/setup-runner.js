@@ -312,14 +312,33 @@ function planSingleModuleSetup(
     {
         features = null,
         installAdmin = false,
-        adminDirectory = null
+        adminDirectory = null,
+        preset = null,
+        targets = null,
+        backendUrl = null
     } = {}
 ) {
 
     const project = detectProject({
         frontendDir: projectPaths.frontendDir,
-        backendDir: projectPaths.backendDir
+        backendDir: projectPaths.backendDir || projectPaths.frontendDir
     });
+    project.skipBackend = Boolean(projectPaths.skipBackend);
+
+    if (
+        project.skipBackend &&
+        moduleData.manifest.name !== 'universal-booking'
+    ) {
+        throw new Error(
+            'Frontend-only installation with --backend-url is supported for universal-booking. Other modules still require a local Express backend.'
+        );
+    }
+
+    if (project.skipBackend && !backendUrl) {
+        throw new Error(
+            'Frontend-only Universal Booking installation requires --backend-url for a compatible booking API.'
+        );
+    }
 
     const resolved = resolveFeatures(
         moduleData.manifest.features,
@@ -368,19 +387,25 @@ function planSingleModuleSetup(
                 installAdmin,
                 adminDirectory,
                 frontendCount:
-                    projectPaths.detection?.frontends?.length || 1
+                    projectPaths.detection?.frontends?.length || 1,
+                preset,
+                targets: project.skipBackend
+                    ? ['web']
+                    : targets
             }
         );
 
-    const environmentPlan = planEnvironment(
-        moduleData.manifest,
-        {
-            backend: {
-                directory: projectPaths.backendDir
-            }
-        },
-        { features: resolved.features }
-    );
+    const environmentPlan = project.skipBackend
+        ? { variables: [], blockers: [] }
+        : planEnvironment(
+            moduleData.manifest,
+            {
+                backend: {
+                    directory: projectPaths.backendDir
+                }
+            },
+            { features: resolved.features }
+        );
 
     const integrationPlan =
         applyApplicationIntegration(
@@ -389,7 +414,9 @@ function planSingleModuleSetup(
             {
                 apply: false,
                 features: resolved.features,
-                installAdmin: Boolean(sourcePlan.adminIncluded)
+                installAdmin: Boolean(sourcePlan.adminIncluded),
+                preset,
+                backendUrl
             }
         );
 
@@ -405,7 +432,10 @@ function planSingleModuleSetup(
         moduleConflicts,
         constraintErrors,
         installAdmin,
-        adminDirectory
+        adminDirectory,
+        preset,
+        targets,
+        backendUrl
     };
 }
 
@@ -426,14 +456,17 @@ async function applySingleModuleSetup(
         adminDirectory = null,
         appUrl = null,
         emailProvider = null,
-        captchaProvider = null
+        captchaProvider = null,
+        preset = null,
+        targets = null,
+        backendUrl = null
     } = {}
 ) {
 
     const planned = planSingleModuleSetup(
         moduleData,
         projectPaths,
-        { features, installAdmin, adminDirectory }
+        { features, installAdmin, adminDirectory, preset, targets, backendUrl }
     );
 
     if (
@@ -483,13 +516,14 @@ async function applySingleModuleSetup(
         frontendDir: projectPaths.frontendDir,
         backendDir: projectPaths.backendDir
     });
+    updatedProject.skipBackend = Boolean(projectPaths.skipBackend);
 
     // Prepare environment before source so a later source failure
     // does not block automatic SESSION_SECRET generation, and a
     // successful install always has a loadable backend secret.
     let environment = null;
 
-    if (!skipEnvironment) {
+    if (!skipEnvironment && !projectPaths.skipBackend) {
 
         const envTarget = {
             backend: {
@@ -691,7 +725,11 @@ async function applySingleModuleSetup(
             installAdmin,
             adminDirectory,
             frontendCount:
-                projectPaths.detection?.frontends?.length || 1
+                projectPaths.detection?.frontends?.length || 1,
+            preset: planned.preset || preset,
+            targets: updatedProject.skipBackend
+                ? ['web']
+                : (planned.targets || targets)
         }
     );
 
@@ -702,6 +740,26 @@ async function applySingleModuleSetup(
         moduleData.manifest.features,
         moduleData.manifest
     );
+
+    if (moduleData.manifest.presets && (planned.preset || preset)) {
+        const presetKey = planned.preset || preset;
+        const configPath = path.join(
+            projectPaths.frontendDir,
+            'booking.config.json'
+        );
+        const presetConfig =
+            moduleData.manifest.presets.catalog?.[presetKey] || {};
+        fs.writeFileSync(
+            configPath,
+            JSON.stringify({
+                preset: presetKey,
+                features: planned.features,
+                terminology: presetConfig.terminology || null,
+                bookingModels: presetConfig.bookingModels || null,
+                backendUrl: planned.backendUrl || backendUrl || null
+            }, null, 2) + '\n'
+        );
+    }
 
     let integration = null;
 
@@ -715,7 +773,9 @@ async function applySingleModuleSetup(
                 features: planned.features,
                 installAdmin: Boolean(
                     sourceResult.plan?.adminIncluded
-                )
+                ),
+                preset: planned.preset || preset,
+                backendUrl: planned.backendUrl || backendUrl
             }
         );
     }

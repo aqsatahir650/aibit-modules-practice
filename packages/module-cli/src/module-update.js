@@ -118,6 +118,64 @@ function resolveInstalledPath(context, file) {
     return destination;
 }
 
+function restoreMissingManagedFiles(
+    moduleData,
+    project,
+    { apply = false } = {}
+) {
+
+    const context = readInstallationRecord(
+        project,
+        moduleData.manifest.name
+    );
+
+    const missing = [];
+
+    for (const file of context.record.files || []) {
+
+        if (
+            file.owner === 'backend' &&
+            !(project.backendDir || project.backend?.directory)
+        ) {
+            continue;
+        }
+
+        const destination = resolveInstalledPath(
+            context,
+            file
+        );
+
+        if (fs.existsSync(destination)) {
+            continue;
+        }
+
+        missing.push({
+            source: file.source,
+            destination: file.destination,
+            owner: file.owner || 'frontend'
+        });
+
+        if (!apply) {
+            continue;
+        }
+
+        const source = resolveSafePath(
+            moduleData.directory,
+            file.source
+        );
+
+        fs.mkdirSync(path.dirname(destination), {
+            recursive: true
+        });
+        fs.copyFileSync(source, destination);
+    }
+
+    return {
+        missing,
+        restored: apply ? missing.length : 0
+    };
+}
+
 function moduleDestinationForSource(
     moduleName,
     sourcePath,
@@ -1222,5 +1280,6 @@ module.exports = {
     applyRollback,
     moduleDestinationForSource,
     resolveInstalledPath,
+    restoreMissingManagedFiles,
     createBackup
 };

@@ -6,7 +6,8 @@ Versioned source registry for the AiBit hybrid module system.
 
 - Advanced Authentication module `auth-advanced`
 - Salon complete business solution `salon`
-- Booking module remains development-only and is excluded from distributable builds
+- Universal Booking reusable module `universal-booking`
+- Legacy booking placeholder remains development-only and is excluded from distributable builds
 - Legacy Basic Authentication `auth` is no longer distributed
 
 Each module includes:

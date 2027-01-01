@@ -40,8 +40,20 @@ aibit feature disable salon reviews --apply
 aibit update salon --apply
 aibit repair salon --apply
 
+# Preview or install Universal Booking into an existing client
+aibit setup universal-booking --preset salon-spa
+aibit setup universal-booking --apply --preset salon-spa --accept-feature-defaults
+aibit setup universal-booking --apply --preset hotel-accommodation --features "payment-integration=false,staff-portal=false"
+aibit setup universal-booking --apply --preset salon-spa --backend-url https://api.example.com/api/v1/booking
+aibit migrate universal-booking --apply --table-prefix booking_
+aibit feature list universal-booking
+aibit feature enable universal-booking waiting-list --apply
+aibit feature disable universal-booking guest-booking --apply
+aibit update universal-booking --apply
+aibit repair universal-booking --apply
+
 # Apply multiple modules in one planned batch
-aibit setup auth-advanced booking --apply
+aibit setup auth-advanced universal-booking --apply --preset salon-spa
 
 # Approve a specific dependency resolution plan (CI / non-interactive)
 aibit setup auth-advanced --apply --approve-deps=<plan-id>
@@ -130,7 +142,7 @@ aibit setup auth-advanced --apply --accept-feature-defaults `
 --preview
 ```
 
-Default registry package version: `3.1.1`.
+Default registry package version: `3.2.0`.
 
 CAPTCHA-enabled auth-advanced installs prompt for Cloudflare Turnstile, Google
 reCAPTCHA, or the development-only test provider. Non-interactive installs can

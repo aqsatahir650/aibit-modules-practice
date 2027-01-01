@@ -89,6 +89,176 @@ async function ensureTrackingTable(query) {
     `);
 }
 
+// Verified Universal Booking 3.2.0 checksums for migration 020.
+// Original 020 always altered {{PREFIX}}packages and cannot be
+// restored without breaking selective installs that omitted that
+// table. The current file is the selective-safe correction.
+// Databases that already applied the original 020 keep their
+// stored checksum; migrate accepts it only after schema checks.
+const UNIVERSAL_BOOKING_020_ID =
+    '020_staff_eligibility_themes_presets_and_recipes';
+const UNIVERSAL_BOOKING_020_CURRENT_CHECKSUM =
+    'b1a13c079392e74520222fa83cf3ec7559f91c1963813f65b15baa4ccec14de6';
+const UNIVERSAL_BOOKING_020_HISTORICAL_CHECKSUMS = new Set([
+    '3ab9e5f6d54f994375ea75262fe15be4a2b1d39be6ab507324d2df7e1ebb5f70'
+]);
+
+const UNIVERSAL_BOOKING_020_REQUIRED_TABLES = [
+    'staff_profiles',
+    'business_presets',
+    'staff_category_specializations',
+    'staff_service_exclusions',
+    'themes',
+    'theme_versions',
+    'booking_item_material_refs'
+];
+
+const UNIVERSAL_BOOKING_020_REQUIRED_COLUMNS = [
+    ['staff_profiles', 'customer_visible'],
+    ['staff_profiles', 'experience_years'],
+    ['business_presets', 'status']
+];
+
+const UNIVERSAL_BOOKING_020_PACKAGE_COLUMNS = [
+    'package_type',
+    'policy_overrides_json',
+    'payment_methods_json',
+    'redemption_limit_per_visit'
+];
+
+async function bookingTableExists(query, tableName) {
+
+    const rows = await query(
+        `SELECT 1 AS present
+         FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE()
+           AND TABLE_NAME = ?
+         LIMIT 1`,
+        [tableName]
+    );
+
+    return Array.isArray(rows) && rows.length > 0;
+}
+
+async function bookingColumnExists(query, tableName, columnName) {
+
+    const rows = await query(
+        `SELECT 1 AS present
+         FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE()
+           AND TABLE_NAME = ?
+           AND COLUMN_NAME = ?
+         LIMIT 1`,
+        [tableName, columnName]
+    );
+
+    return Array.isArray(rows) && rows.length > 0;
+}
+
+async function validateHistoricalUniversalBooking020Schema(
+    query,
+    tablePrefix
+) {
+
+    const prefix = tablePrefix || '';
+    const missing = [];
+
+    for (const suffix of UNIVERSAL_BOOKING_020_REQUIRED_TABLES) {
+
+        const tableName = `${prefix}${suffix}`;
+
+        if (!(await bookingTableExists(query, tableName))) {
+            missing.push(tableName);
+        }
+    }
+
+    for (const [suffix, column] of UNIVERSAL_BOOKING_020_REQUIRED_COLUMNS) {
+
+        const tableName = `${prefix}${suffix}`;
+
+        if (!(await bookingColumnExists(query, tableName, column))) {
+            missing.push(`${tableName}.${column}`);
+        }
+    }
+
+    const packagesTable = `${prefix}packages`;
+
+    // Original 020 always altered packages, so a recorded original
+    // checksum is valid only when that package schema is present.
+    if (!(await bookingTableExists(query, packagesTable))) {
+        missing.push(packagesTable);
+    } else {
+
+        for (const column of UNIVERSAL_BOOKING_020_PACKAGE_COLUMNS) {
+
+            if (!(await bookingColumnExists(query, packagesTable, column))) {
+                missing.push(`${packagesTable}.${column}`);
+            }
+        }
+
+        const packageItems = `${prefix}package_items`;
+
+        if (!(await bookingTableExists(query, packageItems))) {
+            missing.push(packageItems);
+        }
+    }
+
+    return {
+        valid: missing.length === 0,
+        missing
+    };
+}
+
+async function acceptHistoricalMigrationChecksum({
+    query,
+    moduleName,
+    file,
+    previousChecksum,
+    tablePrefix
+}) {
+
+    if (moduleName !== 'universal-booking') {
+        return { accepted: false };
+    }
+
+    if (file.id !== UNIVERSAL_BOOKING_020_ID) {
+        return { accepted: false };
+    }
+
+    if (file.checksum !== UNIVERSAL_BOOKING_020_CURRENT_CHECKSUM) {
+        return { accepted: false };
+    }
+
+    if (!UNIVERSAL_BOOKING_020_HISTORICAL_CHECKSUMS.has(previousChecksum)) {
+        return { accepted: false };
+    }
+
+    const schema = await validateHistoricalUniversalBooking020Schema(
+        query,
+        tablePrefix
+    );
+
+    if (!schema.valid) {
+        return {
+            accepted: false,
+            reason:
+                `Checksum mismatch for ${file.name}. ` +
+                'Historical checksum was recognized, but the ' +
+                'affected schema is incomplete: ' +
+                schema.missing.join(', ') +
+                '. Refusing to modify an already applied migration.'
+        };
+    }
+
+    return {
+        accepted: true,
+        warning:
+            `Accepted verified historical checksum for ${file.name} ` +
+            'after schema validation. The stored migration checksum ' +
+            'was left unchanged.'
+    };
+}
+
 async function loadAppliedMigrations(query) {
 
     let rows;
@@ -118,12 +288,162 @@ async function loadAppliedMigrations(query) {
     return map;
 }
 
+/**
+ * Quote- and comment-aware SQL splitter. Semicolons inside strings
+ * or comments stay intact, including PREPARE/EXECUTE batches that
+ * Universal Booking migrations write on a single line.
+ */
 function splitSqlStatements(content) {
 
-    return content
-        .split(/;\s*(?:\r?\n|$)/)
-        .map(part => part.trim())
-        .filter(Boolean);
+    const statements = [];
+    let current = '';
+    let i = 0;
+    const sql = String(content || '');
+    const len = sql.length;
+    let inSingle = false;
+    let inDouble = false;
+    let inBacktick = false;
+    let inLineComment = false;
+    let inBlockComment = false;
+
+    while (i < len) {
+        const ch = sql[i];
+        const next = i + 1 < len ? sql[i + 1] : '';
+
+        if (inLineComment) {
+            if (ch === '\n') {
+                inLineComment = false;
+                current += '\n';
+            }
+            i += 1;
+            continue;
+        }
+
+        if (inBlockComment) {
+            if (ch === '*' && next === '/') {
+                inBlockComment = false;
+                i += 2;
+            } else {
+                i += 1;
+            }
+            continue;
+        }
+
+        if (inSingle) {
+            current += ch;
+            if (ch === '\\' && next) {
+                current += next;
+                i += 2;
+                continue;
+            }
+            if (ch === "'" && next === "'") {
+                current += next;
+                i += 2;
+                continue;
+            }
+            if (ch === "'") {
+                inSingle = false;
+            }
+            i += 1;
+            continue;
+        }
+
+        if (inDouble) {
+            current += ch;
+            if (ch === '\\' && next) {
+                current += next;
+                i += 2;
+                continue;
+            }
+            if (ch === '"' && next === '"') {
+                current += next;
+                i += 2;
+                continue;
+            }
+            if (ch === '"') {
+                inDouble = false;
+            }
+            i += 1;
+            continue;
+        }
+
+        if (inBacktick) {
+            current += ch;
+            if (ch === '`' && next === '`') {
+                current += next;
+                i += 2;
+                continue;
+            }
+            if (ch === '`') {
+                inBacktick = false;
+            }
+            i += 1;
+            continue;
+        }
+
+        if (
+            ch === '-' &&
+            next === '-' &&
+            (i + 2 >= len || /\s/.test(sql[i + 2]))
+        ) {
+            inLineComment = true;
+            i += 2;
+            continue;
+        }
+
+        if (ch === '#') {
+            inLineComment = true;
+            i += 1;
+            continue;
+        }
+
+        if (ch === '/' && next === '*') {
+            inBlockComment = true;
+            i += 2;
+            continue;
+        }
+
+        if (ch === "'") {
+            inSingle = true;
+            current += ch;
+            i += 1;
+            continue;
+        }
+
+        if (ch === '"') {
+            inDouble = true;
+            current += ch;
+            i += 1;
+            continue;
+        }
+
+        if (ch === '`') {
+            inBacktick = true;
+            current += ch;
+            i += 1;
+            continue;
+        }
+
+        if (ch === ';') {
+            const trimmed = current.trim();
+            if (trimmed.length > 0) {
+                statements.push(trimmed);
+            }
+            current = '';
+            i += 1;
+            continue;
+        }
+
+        current += ch;
+        i += 1;
+    }
+
+    const tail = current.trim();
+    if (tail.length > 0) {
+        statements.push(tail);
+    }
+
+    return statements;
 }
 
 async function inspectUsersCompatibility(query) {
@@ -178,27 +498,44 @@ const TABLE_PREFIX_PLACEHOLDER = '{{PREFIX}}';
 
 // Must match auth-advanced runtime validateConfig TABLE_PREFIX_REGEX.
 const TABLE_PREFIX_PATTERN = /^[A-Za-z0-9_]{0,20}$/;
+const BOOKING_TABLE_PREFIX_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,24}$/;
 
 const ADVANCED_SCHEMA_MODULES = new Set(['auth-advanced']);
+
+// Prefixed booking tables do not share or inspect host `users`.
+const INDEPENDENT_SCHEMA_MODULES = new Set(['universal-booking']);
 
 /**
  * Resolves the table prefix: explicit option, then
  * AUTH_TABLE_PREFIX, then an empty prefix.
  */
-function resolveTablePrefix(tablePrefix) {
+function prefixPatternForModule(moduleName) {
+    return INDEPENDENT_SCHEMA_MODULES.has(moduleName)
+        ? BOOKING_TABLE_PREFIX_PATTERN
+        : TABLE_PREFIX_PATTERN;
+}
+
+function resolveTablePrefix(tablePrefix, moduleName = null) {
 
     const value =
         tablePrefix != null
             ? tablePrefix
-            : (process.env.AUTH_TABLE_PREFIX ?? '');
+            : (
+                INDEPENDENT_SCHEMA_MODULES.has(moduleName)
+                    ? (process.env.BOOKING_TABLE_PREFIX ?? 'booking_')
+                    : (process.env.AUTH_TABLE_PREFIX ?? '')
+            );
+
+    const pattern = prefixPatternForModule(moduleName);
 
     if (
         typeof value !== 'string' ||
-        !TABLE_PREFIX_PATTERN.test(value)
+        !pattern.test(value)
     ) {
         throw new Error(
-            'Invalid table prefix. Use up to 32 letters, ' +
-            'digits, or underscores.'
+            INDEPENDENT_SCHEMA_MODULES.has(moduleName)
+                ? 'Invalid table prefix. Use 1-25 letters, digits, or underscores, starting with a letter.'
+                : 'Invalid table prefix. Use up to 32 letters, digits, or underscores.'
         );
     }
 
@@ -210,9 +547,9 @@ function resolveTablePrefix(tablePrefix) {
  * computed from the original file content; migration files are
  * never rewritten.
  */
-function applyTablePrefix(content, tablePrefix) {
+function applyTablePrefix(content, tablePrefix, moduleName = null) {
 
-    const prefix = resolveTablePrefix(tablePrefix);
+    const prefix = resolveTablePrefix(tablePrefix, moduleName);
 
     return content.split(TABLE_PREFIX_PLACEHOLDER).join(prefix);
 }
@@ -268,7 +605,16 @@ async function inspectSchemaCompatibility({
     tablePrefix = null
 } = {}) {
 
-    const prefix = resolveTablePrefix(tablePrefix);
+    const prefix = resolveTablePrefix(tablePrefix, moduleName);
+
+    if (INDEPENDENT_SCHEMA_MODULES.has(moduleName)) {
+        return {
+            compatible: true,
+            schemaFamily: 'independent',
+            tablePrefix: prefix,
+            warnings: []
+        };
+    }
 
     if (!isAdvancedSchemaModule(moduleName)) {
 
@@ -417,7 +763,7 @@ async function planMigrations({
 
     const query = createQuery(database);
 
-    const resolvedPrefix = resolveTablePrefix(tablePrefix);
+    const resolvedPrefix = resolveTablePrefix(tablePrefix, moduleName);
 
     // Modules that predate table prefixes keep the original
     // users-table check; named modules use the schema-aware one.
@@ -480,10 +826,28 @@ async function planMigrations({
 
         if (previous !== file.checksum) {
 
-            blockers.push(
-                `Checksum mismatch for ${file.name}. ` +
-                'Refusing to modify an already applied migration.'
-            );
+            const historical = await acceptHistoricalMigrationChecksum({
+                query,
+                moduleName,
+                file,
+                previousChecksum: previous,
+                tablePrefix: resolvedPrefix
+            });
+
+            if (!historical.accepted) {
+                blockers.push(
+                    historical.reason ||
+                    (
+                        `Checksum mismatch for ${file.name}. ` +
+                        'Refusing to modify an already applied migration.'
+                    )
+                );
+            } else if (historical.warning) {
+                if (!Array.isArray(compatibility.warnings)) {
+                    compatibility.warnings = [];
+                }
+                compatibility.warnings.push(historical.warning);
+            }
         }
 
         recorded.push({
@@ -559,7 +923,8 @@ async function applyMigrations({
         const statements = splitSqlStatements(
             applyTablePrefix(
                 migration.content,
-                plan.tablePrefix
+                plan.tablePrefix,
+                moduleName
             )
         );
 
@@ -639,6 +1004,10 @@ module.exports = {
     inspectSchemaCompatibility,
     resolveTablePrefix,
     applyTablePrefix,
+    splitSqlStatements,
     TABLE_PREFIX_PLACEHOLDER,
-    TRACKING_TABLE
+    TRACKING_TABLE,
+    UNIVERSAL_BOOKING_020_ID,
+    UNIVERSAL_BOOKING_020_CURRENT_CHECKSUM,
+    UNIVERSAL_BOOKING_020_HISTORICAL_CHECKSUMS
 };

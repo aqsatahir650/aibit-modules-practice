@@ -316,7 +316,7 @@ function checkModuleCompatibility(
 
         [
             project.backend.express,
-            requirements.express
+            project.skipBackend ? null : requirements.express
         ]
     ];
 
@@ -415,7 +415,8 @@ function checkModuleCompatibility(
     }
 
     if (
-        requirements.databases?.includes('mysql')
+        requirements.databases?.includes('mysql') &&
+        !project.skipBackend
     ) {
 
         const hasDriver = [

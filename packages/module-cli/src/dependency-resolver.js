@@ -138,6 +138,16 @@ function resolveDependencies(
 
     const backend = manifest.backend;
 
+    if (project.skipBackend) {
+        return {
+            frontendPackages,
+            backendPackages: [],
+            reused,
+            warnings,
+            blockers
+        };
+    }
+
     if (backend.distribution === 'source') {
 
         for (const [name, range] of Object.entries(

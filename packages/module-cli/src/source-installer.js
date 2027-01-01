@@ -92,7 +92,9 @@ function createSourcePlan(
         features = null,
         installAdmin = false,
         adminDirectory = null,
-        frontendCount = 1
+        frontendCount = 1,
+        preset = null,
+        targets = null
     } = {}
 ) {
 
@@ -122,9 +124,20 @@ function createSourcePlan(
         project.frontend.directory
     );
 
-    const backendRoot = fs.realpathSync(
-        project.backend.directory
+    const skipBackend = Boolean(
+        project.skipBackend ||
+        (
+            manifest.name === 'universal-booking' &&
+            Array.isArray(targets) &&
+            !targets.includes('server')
+        )
     );
+
+    const backendRoot = skipBackend
+        ? null
+        : fs.realpathSync(
+            project.backend.directory
+        );
 
     const expectedFrontend =
         `src/modules/${name}`;
@@ -156,7 +169,8 @@ function createSourcePlan(
     );
 
     const backendIsSource =
-        manifest.backend.distribution === 'source';
+        manifest.backend.distribution === 'source' &&
+        !skipBackend;
 
     let backendDir = null;
 
@@ -311,6 +325,18 @@ function createSourcePlan(
         });
     }
 
+    if (manifest.assets?.source) {
+
+        mappings.push({
+            prefix: `${manifest.assets.source}/`,
+            root: frontendRoot,
+            owner: 'frontend',
+            destination:
+                manifest.assets.destination ||
+                `public/${manifest.assets.source}`
+        });
+    }
+
     if (backendIsSource) {
 
         mappings.push({
@@ -453,9 +479,11 @@ function installSource(
     project,
     {
         features = null,
+        preset = null,
         installAdmin = false,
         adminDirectory = null,
-        frontendCount = 1
+        frontendCount = 1,
+        targets = null
     } = {}
 ) {
 
@@ -467,7 +495,9 @@ function installSource(
             features,
             installAdmin,
             adminDirectory,
-            frontendCount
+            frontendCount,
+            preset,
+            targets
         }
     );
 
@@ -575,7 +605,8 @@ function installSource(
             {
                 features,
                 installAdmin: plan.adminIncluded,
-                adminDestination: plan.adminDestination
+                adminDestination: plan.adminDestination,
+                preset
             }
         );
 

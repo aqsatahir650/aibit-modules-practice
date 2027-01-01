@@ -73,6 +73,10 @@ function mapFeatureSourceDestination(
             `aibit-integration/${moduleName}/` +
             sourcePath;
         destinationRoot = frontendRoot;
+    } else if (sourcePath.startsWith('assets/')) {
+        relative =
+            `public/${sourcePath}`;
+        destinationRoot = frontendRoot;
     } else {
         return null;
     }
