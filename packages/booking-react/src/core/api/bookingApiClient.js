@@ -6,6 +6,7 @@ export function createBookingApiClient({
   headers = {},
   timeout = 15000,
   getAuthHeaders = null,
+  withCredentials = false,
 } = {}) {
   if (!axiosInstance && !baseURL) {
     throw new Error(
@@ -17,6 +18,7 @@ export function createBookingApiClient({
     axios.create({
       baseURL: baseURL,
       timeout,
+      withCredentials,
       headers: {
         'Content-Type': 'application/json',
         ...headers,

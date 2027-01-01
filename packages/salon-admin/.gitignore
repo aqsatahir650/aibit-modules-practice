@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+coverage/
+.npm-cache/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.env.local
+*.zip
+*dump*.sql
+*credentials*.json
+uploads/**
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,6 @@
+{
+    "name": "universal-booking-backend-source",
+    "description": "Source module copied into host projects (modules/universal-booking). Not published as an npm package.",
+    "private": true,
+    "type": "module"
+}

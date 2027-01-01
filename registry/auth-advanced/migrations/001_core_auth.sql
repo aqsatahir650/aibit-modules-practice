@@ -1,0 +1,77 @@
+-- Migration 001: Core authentication users and user_profiles tables
+-- Supports configurable table prefix via {{PREFIX}} token validated by migrator.
+
+CREATE TABLE IF NOT EXISTS `{{PREFIX}}users` (
+  `id` CHAR(36) NOT NULL,
+  `email` VARCHAR(255) NULL,
+  `email_normalized` VARCHAR(255) NULL,
+  `email_verified_at` DATETIME(6) NULL,
+  `username` VARCHAR(64) NULL,
+  `username_normalized` VARCHAR(64) NULL,
+  `phone_e164` VARCHAR(24) NULL,
+  `phone_verified_at` DATETIME(6) NULL,
+  `password_hash` VARCHAR(512) NULL,
+  `password_algo` VARCHAR(32) NULL,
+  `password_updated_at` DATETIME(6) NULL,
+  `account_status` ENUM(
+    'pending_verification',
+    'pending_approval',
+    'active',
+    'locked',
+    'suspended',
+    'deactivated',
+    'deleted'
+  ) NOT NULL DEFAULT 'active',
+  `failed_login_attempts` INT UNSIGNED NOT NULL DEFAULT 0,
+  `locked_until` DATETIME(6) NULL,
+  `last_login_at` DATETIME(6) NULL,
+  `last_login_ip` VARCHAR(64) NULL,
+  `require_mfa` TINYINT(1) NOT NULL DEFAULT 0,
+  `mfa_enabled` TINYINT(1) NOT NULL DEFAULT 0,
+  `approved_at` DATETIME(6) NULL,
+  `approved_by` CHAR(36) NULL,
+  `suspended_at` DATETIME(6) NULL,
+  `suspended_reason` VARCHAR(500) NULL,
+  `deactivated_at` DATETIME(6) NULL,
+  `deleted_at` DATETIME(6) NULL,
+  `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_{{PREFIX}}users_email_norm` (`email_normalized`),
+  UNIQUE KEY `uq_{{PREFIX}}users_username_norm` (`username_normalized`),
+  UNIQUE KEY `uq_{{PREFIX}}users_phone_e164` (`phone_e164`),
+  KEY `idx_{{PREFIX}}users_status` (`account_status`),
+  KEY `idx_{{PREFIX}}users_created` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `{{PREFIX}}user_profiles` (
+  `user_id` CHAR(36) NOT NULL,
+  `first_name` VARCHAR(100) NULL,
+  `middle_name` VARCHAR(100) NULL,
+  `last_name` VARCHAR(100) NULL,
+  `full_name` VARCHAR(255) NULL,
+  `display_name` VARCHAR(120) NULL,
+  `country_dialing_code` VARCHAR(10) NULL,
+  `alternative_phone_e164` VARCHAR(24) NULL,
+  `date_of_birth` DATE NULL,
+  `gender` VARCHAR(40) NULL,
+  `avatar_url` VARCHAR(512) NULL,
+  `avatar_storage_key` VARCHAR(255) NULL,
+  `country` VARCHAR(100) NULL,
+  `state_province` VARCHAR(100) NULL,
+  `city` VARCHAR(100) NULL,
+  `postal_code` VARCHAR(32) NULL,
+  `address_line_1` VARCHAR(255) NULL,
+  `address_line_2` VARCHAR(255) NULL,
+  `company_name` VARCHAR(150) NULL,
+  `organization_name` VARCHAR(150) NULL,
+  `job_title` VARCHAR(120) NULL,
+  `department` VARCHAR(120) NULL,
+  `custom_attributes` JSON NULL,
+  `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`user_id`),
+  CONSTRAINT `fk_{{PREFIX}}profiles_user`
+    FOREIGN KEY (`user_id`) REFERENCES `{{PREFIX}}users` (`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

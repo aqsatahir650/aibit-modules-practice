@@ -1,0 +1,2898 @@
+{
+    "schemaVersion": 1,
+    "name": "universal-booking",
+    "title": "Universal Booking",
+    "version": "1.0.0",
+    "description": "Production-grade, feature-aware booking, scheduling, staff, resource, package, group, recurring, and overnight reservation engine compatible with Next.js App Router, React + Vite, Express, and MySQL 8+ (InnoDB).",
+    "distribution": "hybrid",
+    "kind": "reusable-module",
+    "features": {
+        "appointment-booking": {
+            "label": "Core Appointment Booking",
+            "description": "Core Appointment Booking",
+            "required": true,
+            "default": true,
+            "defaultEnabled": true,
+            "configurable": false,
+            "dependencies": [
+                "service-management"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "shared-core",
+            "admin": false,
+            "staff": false,
+            "environment": {
+                "BOOKING_GUEST_TOKEN_SECRET": {
+                    "required": false,
+                    "secret": true,
+                    "generate": "random-hex",
+                    "bytes": 32
+                },
+                "BOOKING_DEFAULT_TIMEZONE": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                },
+                "BOOKING_DEFAULT_CURRENCY": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                },
+                "BOOKING_RATE_LIMIT_WINDOW_MS": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                },
+                "BOOKING_RATE_LIMIT_MAX": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                },
+                "BOOKING_ALLOWED_ORIGINS": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                }
+            },
+            "integration": {
+                "routes": [
+                    "GET /config",
+                    "GET /config?branchId=",
+                    "GET /availability/slots",
+                    "GET /availability/diagnose",
+                    "GET /cart",
+                    "POST /cart/items",
+                    "PATCH /cart/items/:itemId",
+                    "DELETE /cart/items/:itemId",
+                    "DELETE /cart",
+                    "POST /cart/merge",
+                    "POST /cart/revalidate",
+                    "POST /pricing/quote",
+                    "POST /holds",
+                    "DELETE /holds/:holdToken",
+                    "POST /bookings",
+                    "GET /bookings/:id",
+                    "GET /bookings/:id/invoice",
+                    "GET /memberships",
+                    "GET /memberships/my"
+                ],
+                "permissions": [
+                    "booking:read_own",
+                    "booking:write_own"
+                ]
+            }
+        },
+        "service-management": {
+            "label": "Catalog, Categories & Add-ons",
+            "description": "Catalog, Categories & Add-ons",
+            "required": true,
+            "default": true,
+            "defaultEnabled": true,
+            "configurable": false,
+            "dependencies": [],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "shared-core",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /catalog",
+                    "GET /admin/catalog",
+                    "POST /admin/categories",
+                    "POST /admin/services",
+                    "DELETE /admin/services/:id"
+                ],
+                "permissions": [
+                    "booking:admin"
+                ]
+            }
+        },
+        "multi-branch": {
+            "label": "Multi-Location & Operating Hours",
+            "description": "Multi-Location & Operating Hours",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /branches",
+                    "GET /admin/branches",
+                    "POST /admin/branches",
+                    "POST /admin/holidays",
+                    "DELETE /admin/holidays/:id"
+                ],
+                "permissions": []
+            }
+        },
+        "staff-scheduling": {
+            "label": "Staff Shifts, Breaks & Time Off",
+            "description": "Staff Shifts, Breaks & Time Off",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /staff",
+                    "GET /admin/staff",
+                    "POST /admin/staff",
+                    "GET /admin/staff/:id/effective-services",
+                    "GET /admin/staff/:id/impact",
+                    "POST /admin/staff/:id/time-off"
+                ],
+                "permissions": []
+            }
+        },
+        "resource-management": {
+            "label": "Rooms, Suites & Equipment Capacity",
+            "description": "Rooms, Suites & Equipment Capacity",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /resources",
+                    "GET /admin/resources",
+                    "POST /admin/resources",
+                    "POST /admin/blocks",
+                    "DELETE /admin/blocks/:id"
+                ],
+                "permissions": []
+            }
+        },
+        "multi-service-booking": {
+            "label": "Sequential & Multi-Service Bookings",
+            "description": "Sequential & Multi-Service Bookings",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking",
+                "service-management"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [],
+                "permissions": []
+            }
+        },
+        "guest-booking": {
+            "label": "Guest Checkout & Token Verification",
+            "description": "Guest Checkout & Token Verification",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {
+                "BOOKING_GUEST_TOKEN_SECRET": {
+                    "required": false,
+                    "secret": true,
+                    "generate": "random-hex",
+                    "bytes": 32
+                }
+            },
+            "integration": {
+                "routes": [
+                    "POST /bookings/guest-verify"
+                ],
+                "permissions": []
+            }
+        },
+        "recurring-bookings": {
+            "label": "Recurring Appointment Series",
+            "description": "Recurring Appointment Series",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [
+                "backend/services/recurringService.js"
+            ],
+            "migrations": [
+                "migrations/007_recurring_bookings.sql"
+            ],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "physical-exclusion",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "POST /recurring",
+                    "GET /recurring/my",
+                    "POST /recurring/:ruleId/cancel"
+                ],
+                "permissions": []
+            }
+        },
+        "group-bookings": {
+            "label": "Group Classes & Session Capacity",
+            "description": "Group Classes & Session Capacity",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [
+                "backend/services/groupService.js"
+            ],
+            "migrations": [
+                "migrations/009_group_bookings.sql"
+            ],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "physical-exclusion",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /groups/sessions",
+                    "POST /admin/groups/sessions",
+                    "GET /admin/groups/sessions/:sessionId/participants",
+                    "POST /admin/groups/sessions/:sessionId/participants/:participantId/attendance"
+                ],
+                "permissions": []
+            }
+        },
+        "package-booking": {
+            "label": "Packages & Credit Ledger",
+            "description": "Packages & Credit Ledger",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [
+                "backend/services/packageService.js"
+            ],
+            "migrations": [
+                "migrations/008_package_booking.sql",
+                "migrations/022_package_booking_extensions.sql"
+            ],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "physical-exclusion",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /packages",
+                    "GET /packages/my",
+                    "POST /packages/purchase",
+                    "GET /admin/packages",
+                    "POST /admin/packages"
+                ],
+                "permissions": []
+            }
+        },
+        "overnight-reservations": {
+            "label": "Overnight & Multi-Day Date-Range Stays",
+            "description": "Overnight & Multi-Day Date-Range Stays",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking",
+                "resource-management"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /availability/overnight"
+                ],
+                "permissions": []
+            }
+        },
+        "online-consultations": {
+            "label": "Online & Hybrid Meeting Link Sessions",
+            "description": "Online & Hybrid Meeting Link Sessions",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [],
+                "permissions": []
+            }
+        },
+        "walk-in-booking": {
+            "label": "Front-Desk & Walk-In Creation",
+            "description": "Front-Desk & Walk-In Creation",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking",
+                "booking-admin"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "POST /admin/bookings"
+                ],
+                "permissions": []
+            }
+        },
+        "waiting-list": {
+            "label": "Waiting List & Claim Expiration",
+            "description": "Waiting List & Claim Expiration",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [
+                "backend/services/waitlistService.js"
+            ],
+            "migrations": [
+                "migrations/010_waiting_list.sql"
+            ],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "physical-exclusion",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "POST /waitlist",
+                    "GET /waitlist/my",
+                    "POST /waitlist/:id/claim",
+                    "GET /admin/waitlist",
+                    "POST /admin/waitlist/notify"
+                ],
+                "permissions": []
+            }
+        },
+        "booking-rescheduling": {
+            "label": "Atomic Self-Service Rescheduling",
+            "description": "Atomic Self-Service Rescheduling",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "POST /bookings/:id/reschedule"
+                ],
+                "permissions": []
+            }
+        },
+        "booking-cancellation": {
+            "label": "Policy-Aware Cancellation & Credit Restoration",
+            "description": "Policy-Aware Cancellation & Credit Restoration",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /bookings/:id/cancel-preview",
+                    "POST /bookings/:id/cancel"
+                ],
+                "permissions": []
+            }
+        },
+        "booking-discounts": {
+            "label": "Coupons & Dynamic Pricing Rules",
+            "description": "Coupons & Dynamic Pricing Rules",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /admin/coupons",
+                    "POST /admin/coupons",
+                    "GET /admin/pricing-rules",
+                    "POST /admin/pricing-rules",
+                    "DELETE /admin/pricing-rules/:id"
+                ],
+                "permissions": []
+            }
+        },
+        "payment-integration": {
+            "label": "Optional Payment Provider & Webhook Interface",
+            "description": "Optional Payment Provider & Webhook Interface",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [
+                "backend/providers/stripePaymentAdapter.js",
+                "backend/providers/testPaymentAdapter.js"
+            ],
+            "migrations": [
+                "migrations/012_payment_integration.sql"
+            ],
+            "npmDependencies": {
+                "stripe": "^17.7.0"
+            },
+            "npmDependenciesTarget": "backend",
+            "installationMode": "physical-exclusion",
+            "admin": false,
+            "staff": false,
+            "environment": {
+                "PAYMENT_PROVIDER": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                },
+                "STRIPE_SECRET_KEY": {
+                    "required": false,
+                    "secret": true,
+                    "generate": false
+                },
+                "STRIPE_WEBHOOK_SECRET": {
+                    "required": false,
+                    "secret": true,
+                    "generate": false
+                }
+            },
+            "integration": {
+                "routes": [
+                    "POST /payments/callback"
+                ],
+                "permissions": []
+            }
+        },
+        "booking-reminders": {
+            "label": "Notification Outbox & Reminder Worker",
+            "description": "Notification Outbox & Reminder Worker",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [
+                "backend/providers/smtpNotificationAdapter.js",
+                "backend/providers/testNotificationAdapter.js",
+                "backend/services/notificationOutboxService.js",
+                "backend/jobs/reminderWorker.js"
+            ],
+            "migrations": [
+                "migrations/013_booking_reminders.sql"
+            ],
+            "npmDependencies": {
+                "nodemailer": "^6.10.0"
+            },
+            "npmDependenciesTarget": "backend",
+            "installationMode": "physical-exclusion",
+            "admin": false,
+            "staff": false,
+            "environment": {
+                "NOTIFICATION_EMAIL_PROVIDER": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                },
+                "BOOKING_WORKER_BATCH_SIZE": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                },
+                "BOOKING_WORKER_INTERVAL_MS": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                },
+                "BOOKING_SMTP_HOST": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                },
+                "BOOKING_SMTP_PORT": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                },
+                "BOOKING_SMTP_USER": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                },
+                "BOOKING_SMTP_PASS": {
+                    "required": false,
+                    "secret": true,
+                    "generate": false
+                },
+                "BOOKING_SMTP_FROM": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                },
+                "SMTP_HOST": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                },
+                "SMTP_PORT": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                },
+                "SMTP_SECURE": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                },
+                "SMTP_USER": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                },
+                "SMTP_PASS": {
+                    "required": false,
+                    "secret": true,
+                    "generate": false
+                },
+                "SMTP_FROM": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                }
+            },
+            "integration": {
+                "routes": [
+                    "POST /admin/notification-templates"
+                ],
+                "permissions": []
+            }
+        },
+        "google-calendar": {
+            "label": "Optional Google Calendar One-Way Push Sync",
+            "description": "Optional Google Calendar One-Way Push Sync",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [
+                "backend/providers/googleCalendarAdapter.js",
+                "backend/services/calendarSyncService.js"
+            ],
+            "migrations": [
+                "migrations/014_google_calendar.sql"
+            ],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "physical-exclusion",
+            "admin": false,
+            "staff": false,
+            "environment": {
+                "GOOGLE_CLIENT_ID": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                },
+                "GOOGLE_CLIENT_SECRET": {
+                    "required": false,
+                    "secret": true,
+                    "generate": false
+                },
+                "GOOGLE_REFRESH_TOKEN": {
+                    "required": false,
+                    "secret": false,
+                    "generate": false
+                }
+            },
+            "integration": {
+                "routes": [
+                    "GET /calendar/status",
+                    "POST /calendar/connections",
+                    "DELETE /calendar/connections/:id",
+                    "POST /calendar/sync/:bookingId"
+                ],
+                "permissions": []
+            }
+        },
+        "customer-booking-history": {
+            "label": "Customer Self-Service Bookings Portal",
+            "description": "Customer Self-Service Bookings Portal",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /bookings/my"
+                ],
+                "permissions": []
+            }
+        },
+        "staff-portal": {
+            "label": "Staff Schedule, Status & Time-Off Portal",
+            "description": "Staff Schedule, Status & Time-Off Portal",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking",
+                "staff-scheduling"
+            ],
+            "conflicts": [],
+            "files": [
+                "backend/controllers/staffPortalController.js",
+                "frontend/booking-staff/index.js",
+                "frontend/booking-staff/components/StaffPortal.jsx",
+                "frontend/booking-staff/services/staffApiClient.js",
+                "frontend/booking-staff/styles/staff.module.css"
+            ],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "physical-exclusion",
+            "admin": false,
+            "staff": true,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /staff-portal/schedule",
+                    "POST /staff-portal/bookings/:bookingId/status",
+                    "POST /staff-portal/bookings/:bookingId/items/:itemId/status",
+                    "POST /staff-portal/bookings/:bookingId/items/:itemId/notes",
+                    "POST /staff-portal/time-off"
+                ],
+                "permissions": [
+                    "booking:staff"
+                ]
+            }
+        },
+        "booking-admin": {
+            "label": "Administrative Calendar, Catalog & Policy Console",
+            "description": "Administrative Calendar, Catalog & Policy Console",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking",
+                "service-management"
+            ],
+            "conflicts": [],
+            "files": [
+                "backend/controllers/adminController.js",
+                "frontend/booking-admin/index.js",
+                "frontend/booking-admin/components/AdminPanel.jsx",
+                "frontend/booking-admin/components/AdminDashboard.jsx",
+                "frontend/booking-admin/components/DashboardFilterBar.jsx",
+                "frontend/booking-admin/components/DashboardActionCenter.jsx",
+                "frontend/booking-admin/components/DashboardDrilldownDrawer.jsx",
+                "frontend/booking-admin/components/AdminCalendar.jsx",
+                "frontend/booking-admin/components/AdminBookings.jsx",
+                "frontend/booking-admin/components/AdminCatalogManager.jsx",
+                "frontend/booking-admin/components/AdminCustomers.jsx",
+                "frontend/booking-admin/components/AdminTaxFeeSettings.jsx",
+                "frontend/booking-admin/components/AdminPoliciesManager.jsx",
+                "frontend/booking-admin/components/AdminRbacManager.jsx",
+                "frontend/booking-admin/components/AdminDuesManager.jsx",
+                "frontend/booking-admin/components/AdminPosWorkspace.jsx",
+                "frontend/booking-admin/components/FrontDeskModals.jsx",
+                "frontend/booking-admin/components/AdminLedgerAndMemberships.jsx",
+                "frontend/booking-admin/components/AdminPricingAndReviews.jsx",
+                "frontend/booking-admin/components/AdminReadinessPanel.jsx",
+                "frontend/booking-admin/components/AdminStaffManager.jsx",
+                "frontend/booking-admin/components/AdminPresetBuilder.jsx",
+                "frontend/booking-admin/components/AdminThemeCustomizer.jsx",
+                "frontend/booking-admin/components/AdminPackagesManager.jsx",
+                "frontend/booking-admin/services/adminApiClient.js",
+                "frontend/booking-admin/styles/admin.module.css"
+            ],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "physical-exclusion",
+            "admin": true,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /admin/bookings",
+                    "POST /admin/bookings",
+                    "POST /admin/bookings/:id/status",
+                    "POST /admin/bookings/:id/items/:itemId/status",
+                    "POST /admin/bookings/:id/items/:itemId/refund",
+                    "POST /admin/bookings/:id/change-preview",
+                    "POST /admin/bookings/:id/change",
+                    "GET /admin/bookings/:id/history",
+                    "POST /admin/bookings/:id/payments",
+                    "GET /admin/bookings/:id/cancel-preview",
+                    "GET /admin/dues",
+                    "POST /admin/dues/:bookingId/waive",
+                    "GET /admin/ledger",
+                    "GET /admin/waivers",
+                    "GET /admin/memberships",
+                    "POST /admin/memberships",
+                    "GET /admin/memberships/customers",
+                    "POST /admin/memberships/customers",
+                    "GET /admin/rbac",
+                    "POST /admin/rbac",
+                    "DELETE /admin/rbac/:roleKey",
+                    "GET /admin/services/:id/impact",
+                    "DELETE /admin/branches/:id",
+                    "GET /admin/customers",
+                    "DELETE /admin/categories/:id",
+                    "GET /admin/settings",
+                    "POST /admin/settings",
+                    "POST /admin/settings/reset",
+                    "POST /admin/policies",
+                    "DELETE /admin/policies/:id",
+                    "POST /admin/custom-fields",
+                    "GET /admin/readiness",
+                    "GET /admin/themes",
+                    "POST /admin/themes",
+                    "POST /admin/themes/:id/rollback",
+                    "POST /admin/themes/reset"
+                ],
+                "permissions": [
+                    "booking:admin"
+                ]
+            }
+        },
+        "booking-reports": {
+            "label": "Booking Utilization Metrics & CSV Export",
+            "description": "Booking Utilization Metrics & CSV Export",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "booking-admin"
+            ],
+            "conflicts": [],
+            "files": [
+                "backend/services/reportService.js",
+                "backend/services/dashboardService.js",
+                "backend/utils/csv.js"
+            ],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "physical-exclusion",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /admin/dashboard/overview",
+                    "GET /admin/dashboard/drilldown",
+                    "GET /admin/reports",
+                    "GET /admin/reports/export"
+                ],
+                "permissions": [
+                    "booking:admin"
+                ]
+            }
+        },
+        "industry-presets": {
+            "label": "Configurable Industry & Custom Presets",
+            "description": "Configurable Industry & Custom Presets",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking",
+                "service-management"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /presets",
+                    "POST /admin/presets",
+                    "DELETE /admin/presets/:presetKey",
+                    "GET /admin/presets/:presetKey/export",
+                    "POST /admin/presets/apply"
+                ],
+                "permissions": [
+                    "booking:admin"
+                ]
+            }
+        },
+        "approval-bookings": {
+            "label": "Approval-Based Booking Requests",
+            "description": "Approval-Based Booking Requests",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "POST /admin/bookings/:id/approve",
+                    "POST /admin/bookings/:id/reject"
+                ],
+                "permissions": []
+            }
+        },
+        "on-demand-booking": {
+            "label": "On-Demand & Mobile Service Requests",
+            "description": "On-Demand & Mobile Service Requests",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [],
+                "permissions": []
+            }
+        },
+        "event-ticketing": {
+            "label": "Event & Ticket Reservations",
+            "description": "Event & Ticket Reservations",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking",
+                "group-bookings"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [],
+                "permissions": []
+            }
+        },
+        "in-app-notifications": {
+            "label": "In-App Notification Center",
+            "description": "In-App Notification Center",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /notifications/my",
+                    "POST /notifications/:id/read"
+                ],
+                "permissions": []
+            }
+        },
+        "calendar-export": {
+            "label": "RFC 5545 .ics Calendar Export",
+            "description": "RFC 5545 .ics Calendar Export",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /bookings/:id/ics",
+                    "GET /admin/calendar/export.ics"
+                ],
+                "permissions": []
+            }
+        },
+        "customer-favorites": {
+            "label": "Customer Favorites & Saved Providers",
+            "description": "Customer Favorites & Saved Providers",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /favorites/my",
+                    "POST /favorites",
+                    "DELETE /favorites/:targetType/:targetId"
+                ],
+                "permissions": []
+            }
+        },
+        "booking-reviews": {
+            "label": "Verified Completed-Booking Reviews & Moderation",
+            "description": "Verified Completed-Booking Reviews & Moderation",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /reviews",
+                    "GET /reviews/my",
+                    "POST /reviews",
+                    "GET /admin/reviews",
+                    "POST /admin/reviews/:id/moderate"
+                ],
+                "permissions": []
+            }
+        },
+        "realtime-updates": {
+            "label": "Authorized SSE Realtime Updates",
+            "description": "Authorized SSE Realtime Updates",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [
+                "backend/services/realtimeEventBus.js"
+            ],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "physical-exclusion",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /events/stream"
+                ],
+                "permissions": []
+            }
+        },
+        "integration-events": {
+            "label": "Durable Integration Event Outbox",
+            "description": "Durable Integration Event Outbox",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [
+                "backend/services/integrationEventService.js"
+            ],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "physical-exclusion",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /admin/integration-events"
+                ],
+                "permissions": []
+            }
+        },
+        "inventory-integration": {
+            "label": "Optional External Inventory Adapter Contract",
+            "description": "Optional External Inventory Adapter Contract",
+            "required": false,
+            "default": false,
+            "defaultEnabled": false,
+            "configurable": true,
+            "dependencies": [
+                "appointment-booking"
+            ],
+            "conflicts": [],
+            "files": [],
+            "migrations": [],
+            "npmDependencies": {},
+            "npmDependenciesTarget": "backend",
+            "installationMode": "runtime-only",
+            "admin": false,
+            "staff": false,
+            "environment": {},
+            "integration": {
+                "routes": [
+                    "GET /admin/inventory/status",
+                    "GET /admin/services/:id/recipe",
+                    "POST /admin/bookings/:id/items/:itemId/complete-with-materials"
+                ],
+                "permissions": [
+                    "booking:admin"
+                ]
+            }
+        }
+    },
+    "presets": {
+        "required": true,
+        "default": null,
+        "configurations": [
+            "custom",
+            "multi-domain"
+        ],
+        "catalog": {
+            "salon-spa": {
+                "name": "Salon & Spa",
+                "description": "Appointments for hair, beauty, wellness, and multi-service treatments with specialist selection.",
+                "terminology": {
+                    "serviceSingular": "Treatment",
+                    "servicePlural": "Treatments",
+                    "staffSingular": "Stylist",
+                    "staffPlural": "Stylists",
+                    "resourceSingular": "Suite",
+                    "resourcePlural": "Suites",
+                    "branchSingular": "Salon",
+                    "branchPlural": "Salons",
+                    "bookingSingular": "Appointment",
+                    "bookingPlural": "Appointments"
+                },
+                "bookingModels": {
+                    "appointment": true,
+                    "staffBased": true,
+                    "resourceBased": true,
+                    "multiService": true,
+                    "recurring": true,
+                    "packageCredits": true,
+                    "groupCapacity": false,
+                    "overnight": false,
+                    "eventTicketing": false,
+                    "onDemand": false,
+                    "approvalRequired": false,
+                    "guestBooking": true,
+                    "walkIn": true,
+                    "hybrid": true,
+                    "onlineConsultation": false
+                },
+                "bookingSteps": [
+                    "branch",
+                    "service",
+                    "addons",
+                    "staff",
+                    "schedule",
+                    "customer",
+                    "review"
+                ],
+                "reservationUnit": "appointment",
+                "theme": {
+                    "primaryColor": "#0f172a",
+                    "accentColor": "#0d9488"
+                },
+                "defaultFeatures": {
+                    "appointment-booking": true,
+                    "service-management": true,
+                    "guest-booking": true,
+                    "customer-booking-history": true,
+                    "booking-rescheduling": true,
+                    "booking-cancellation": true,
+                    "booking-admin": true,
+                    "industry-presets": true,
+                    "calendar-export": true,
+                    "in-app-notifications": true,
+                    "multi-branch": true,
+                    "staff-scheduling": true,
+                    "staff-portal": true,
+                    "resource-management": true,
+                    "multi-service-booking": true,
+                    "recurring-bookings": true,
+                    "package-booking": true,
+                    "group-bookings": false,
+                    "overnight-reservations": false,
+                    "event-ticketing": false,
+                    "on-demand-booking": false,
+                    "approval-bookings": false,
+                    "walk-in-booking": true,
+                    "online-consultations": false,
+                    "waiting-list": false,
+                    "booking-discounts": false,
+                    "payment-integration": false,
+                    "booking-reminders": false,
+                    "google-calendar": false,
+                    "booking-reports": true,
+                    "customer-favorites": false,
+                    "booking-reviews": false,
+                    "realtime-updates": false,
+                    "integration-events": false,
+                    "inventory-integration": false
+                }
+            },
+            "hospital-clinic": {
+                "name": "Hospital & Clinic",
+                "description": "Patient appointment scheduling with specialist assignment, consultation rooms, and approval option.",
+                "terminology": {
+                    "serviceSingular": "Consultation",
+                    "servicePlural": "Consultations",
+                    "staffSingular": "Practitioner",
+                    "staffPlural": "Practitioners",
+                    "resourceSingular": "Room",
+                    "resourcePlural": "Rooms",
+                    "branchSingular": "Clinic",
+                    "branchPlural": "Clinics",
+                    "bookingSingular": "Visit",
+                    "bookingPlural": "Visits"
+                },
+                "bookingModels": {
+                    "appointment": true,
+                    "staffBased": true,
+                    "resourceBased": true,
+                    "multiService": false,
+                    "recurring": true,
+                    "packageCredits": false,
+                    "groupCapacity": false,
+                    "overnight": false,
+                    "eventTicketing": false,
+                    "onDemand": false,
+                    "approvalRequired": true,
+                    "guestBooking": true,
+                    "walkIn": true,
+                    "hybrid": true,
+                    "onlineConsultation": true
+                },
+                "bookingSteps": [
+                    "branch",
+                    "service",
+                    "staff",
+                    "schedule",
+                    "customer",
+                    "review"
+                ],
+                "reservationUnit": "appointment",
+                "theme": {
+                    "primaryColor": "#0f172a",
+                    "accentColor": "#0284c7"
+                },
+                "defaultFeatures": {
+                    "appointment-booking": true,
+                    "service-management": true,
+                    "guest-booking": true,
+                    "customer-booking-history": true,
+                    "booking-rescheduling": true,
+                    "booking-cancellation": true,
+                    "booking-admin": true,
+                    "industry-presets": true,
+                    "calendar-export": true,
+                    "in-app-notifications": true,
+                    "multi-branch": true,
+                    "staff-scheduling": true,
+                    "staff-portal": true,
+                    "resource-management": true,
+                    "multi-service-booking": false,
+                    "recurring-bookings": true,
+                    "package-booking": false,
+                    "group-bookings": false,
+                    "overnight-reservations": false,
+                    "event-ticketing": false,
+                    "on-demand-booking": false,
+                    "approval-bookings": true,
+                    "walk-in-booking": true,
+                    "online-consultations": true,
+                    "waiting-list": false,
+                    "booking-discounts": false,
+                    "payment-integration": false,
+                    "booking-reminders": false,
+                    "google-calendar": false,
+                    "booking-reports": true,
+                    "customer-favorites": false,
+                    "booking-reviews": false,
+                    "realtime-updates": false,
+                    "integration-events": false,
+                    "inventory-integration": false
+                }
+            },
+            "dental-clinic": {
+                "name": "Dental Clinic",
+                "description": "Dental chairs, hygienists, dentists, recurring checkups, and treatment reminders.",
+                "terminology": {
+                    "serviceSingular": "Procedure",
+                    "servicePlural": "Procedures",
+                    "staffSingular": "Dentist",
+                    "staffPlural": "Dentists",
+                    "resourceSingular": "Chair",
+                    "resourcePlural": "Chairs",
+                    "branchSingular": "Clinic",
+                    "branchPlural": "Clinics",
+                    "bookingSingular": "Appointment",
+                    "bookingPlural": "Appointments"
+                },
+                "bookingModels": {
+                    "appointment": true,
+                    "staffBased": true,
+                    "resourceBased": true,
+                    "multiService": true,
+                    "recurring": true,
+                    "packageCredits": true,
+                    "groupCapacity": false,
+                    "overnight": false,
+                    "eventTicketing": false,
+                    "onDemand": false,
+                    "approvalRequired": false,
+                    "guestBooking": true,
+                    "walkIn": true,
+                    "hybrid": true,
+                    "onlineConsultation": false
+                },
+                "bookingSteps": [
+                    "branch",
+                    "service",
+                    "staff",
+                    "schedule",
+                    "customer",
+                    "review"
+                ],
+                "reservationUnit": "appointment",
+                "theme": {
+                    "primaryColor": "#0f172a",
+                    "accentColor": "#0891b2"
+                },
+                "defaultFeatures": {
+                    "appointment-booking": true,
+                    "service-management": true,
+                    "guest-booking": true,
+                    "customer-booking-history": true,
+                    "booking-rescheduling": true,
+                    "booking-cancellation": true,
+                    "booking-admin": true,
+                    "industry-presets": true,
+                    "calendar-export": true,
+                    "in-app-notifications": true,
+                    "multi-branch": true,
+                    "staff-scheduling": true,
+                    "staff-portal": true,
+                    "resource-management": true,
+                    "multi-service-booking": true,
+                    "recurring-bookings": true,
+                    "package-booking": true,
+                    "group-bookings": false,
+                    "overnight-reservations": false,
+                    "event-ticketing": false,
+                    "on-demand-booking": false,
+                    "approval-bookings": false,
+                    "walk-in-booking": true,
+                    "online-consultations": false,
+                    "waiting-list": false,
+                    "booking-discounts": false,
+                    "payment-integration": false,
+                    "booking-reminders": false,
+                    "google-calendar": false,
+                    "booking-reports": true,
+                    "customer-favorites": false,
+                    "booking-reviews": false,
+                    "realtime-updates": false,
+                    "integration-events": false,
+                    "inventory-integration": false
+                }
+            },
+            "consultation-professional": {
+                "name": "Consultation & Professional Services",
+                "description": "Advisory, legal, accounting, and coaching sessions in-person or via online video meeting.",
+                "terminology": {
+                    "serviceSingular": "Session",
+                    "servicePlural": "Sessions",
+                    "staffSingular": "Advisor",
+                    "staffPlural": "Advisors",
+                    "resourceSingular": "Meeting Room",
+                    "resourcePlural": "Meeting Rooms",
+                    "branchSingular": "Office",
+                    "branchPlural": "Offices",
+                    "bookingSingular": "Booking",
+                    "bookingPlural": "Bookings"
+                },
+                "bookingModels": {
+                    "appointment": true,
+                    "staffBased": true,
+                    "resourceBased": true,
+                    "multiService": false,
+                    "recurring": true,
+                    "packageCredits": true,
+                    "groupCapacity": false,
+                    "overnight": false,
+                    "eventTicketing": false,
+                    "onDemand": false,
+                    "approvalRequired": false,
+                    "guestBooking": true,
+                    "walkIn": false,
+                    "hybrid": false,
+                    "onlineConsultation": true
+                },
+                "bookingSteps": [
+                    "branch",
+                    "service",
+                    "staff",
+                    "schedule",
+                    "customer",
+                    "review"
+                ],
+                "reservationUnit": "session",
+                "theme": {
+                    "primaryColor": "#0f172a",
+                    "accentColor": "#4f46e5"
+                },
+                "defaultFeatures": {
+                    "appointment-booking": true,
+                    "service-management": true,
+                    "guest-booking": true,
+                    "customer-booking-history": true,
+                    "booking-rescheduling": true,
+                    "booking-cancellation": true,
+                    "booking-admin": true,
+                    "industry-presets": true,
+                    "calendar-export": true,
+                    "in-app-notifications": true,
+                    "multi-branch": true,
+                    "staff-scheduling": true,
+                    "staff-portal": true,
+                    "resource-management": true,
+                    "multi-service-booking": false,
+                    "recurring-bookings": true,
+                    "package-booking": true,
+                    "group-bookings": false,
+                    "overnight-reservations": false,
+                    "event-ticketing": false,
+                    "on-demand-booking": false,
+                    "approval-bookings": false,
+                    "walk-in-booking": false,
+                    "online-consultations": true,
+                    "waiting-list": false,
+                    "booking-discounts": false,
+                    "payment-integration": false,
+                    "booking-reminders": false,
+                    "google-calendar": false,
+                    "booking-reports": true,
+                    "customer-favorites": false,
+                    "booking-reviews": false,
+                    "realtime-updates": false,
+                    "integration-events": false,
+                    "inventory-integration": false
+                }
+            },
+            "gym-fitness": {
+                "name": "Gym & Fitness Center",
+                "description": "Group classes, personal training, class capacity limits, credits packages, and waitlists.",
+                "terminology": {
+                    "serviceSingular": "Class / Session",
+                    "servicePlural": "Classes & Training",
+                    "staffSingular": "Coach",
+                    "staffPlural": "Coaches",
+                    "resourceSingular": "Studio",
+                    "resourcePlural": "Studios",
+                    "branchSingular": "Club",
+                    "branchPlural": "Clubs",
+                    "bookingSingular": "Reservation",
+                    "bookingPlural": "Reservations"
+                },
+                "bookingModels": {
+                    "appointment": true,
+                    "staffBased": true,
+                    "resourceBased": true,
+                    "multiService": false,
+                    "recurring": true,
+                    "packageCredits": true,
+                    "groupCapacity": true,
+                    "overnight": false,
+                    "eventTicketing": true,
+                    "onDemand": false,
+                    "approvalRequired": false,
+                    "guestBooking": true,
+                    "walkIn": true,
+                    "hybrid": true,
+                    "onlineConsultation": true
+                },
+                "bookingSteps": [
+                    "service",
+                    "staff",
+                    "schedule",
+                    "customer",
+                    "review"
+                ],
+                "reservationUnit": "session",
+                "theme": {
+                    "primaryColor": "#0f172a",
+                    "accentColor": "#059669"
+                },
+                "defaultFeatures": {
+                    "appointment-booking": true,
+                    "service-management": true,
+                    "guest-booking": true,
+                    "customer-booking-history": true,
+                    "booking-rescheduling": true,
+                    "booking-cancellation": true,
+                    "booking-admin": true,
+                    "industry-presets": true,
+                    "calendar-export": true,
+                    "in-app-notifications": true,
+                    "multi-branch": true,
+                    "staff-scheduling": true,
+                    "staff-portal": true,
+                    "resource-management": true,
+                    "multi-service-booking": false,
+                    "recurring-bookings": true,
+                    "package-booking": true,
+                    "group-bookings": true,
+                    "overnight-reservations": false,
+                    "event-ticketing": true,
+                    "on-demand-booking": false,
+                    "approval-bookings": false,
+                    "walk-in-booking": true,
+                    "online-consultations": true,
+                    "waiting-list": false,
+                    "booking-discounts": false,
+                    "payment-integration": false,
+                    "booking-reminders": false,
+                    "google-calendar": false,
+                    "booking-reports": true,
+                    "customer-favorites": false,
+                    "booking-reviews": false,
+                    "realtime-updates": false,
+                    "integration-events": false,
+                    "inventory-integration": false
+                }
+            },
+            "hotel-accommodation": {
+                "name": "Hotel & Accommodation",
+                "description": "Date-range overnight reservations, room capacity, add-on packages, and check-in/out policies.",
+                "terminology": {
+                    "serviceSingular": "Room Type",
+                    "servicePlural": "Room Types",
+                    "staffSingular": "Concierge",
+                    "staffPlural": "Concierge Team",
+                    "resourceSingular": "Room",
+                    "resourcePlural": "Rooms",
+                    "branchSingular": "Property",
+                    "branchPlural": "Properties",
+                    "bookingSingular": "Stay",
+                    "bookingPlural": "Stays"
+                },
+                "bookingModels": {
+                    "appointment": false,
+                    "staffBased": false,
+                    "resourceBased": true,
+                    "multiService": false,
+                    "recurring": false,
+                    "packageCredits": false,
+                    "groupCapacity": true,
+                    "overnight": true,
+                    "eventTicketing": false,
+                    "onDemand": false,
+                    "approvalRequired": false,
+                    "guestBooking": true,
+                    "walkIn": true,
+                    "hybrid": false,
+                    "onlineConsultation": false
+                },
+                "bookingSteps": [
+                    "schedule",
+                    "service",
+                    "addons",
+                    "customer",
+                    "review"
+                ],
+                "reservationUnit": "night",
+                "theme": {
+                    "primaryColor": "#0f172a",
+                    "accentColor": "#b45309"
+                },
+                "defaultFeatures": {
+                    "appointment-booking": true,
+                    "service-management": true,
+                    "guest-booking": true,
+                    "customer-booking-history": true,
+                    "booking-rescheduling": true,
+                    "booking-cancellation": true,
+                    "booking-admin": true,
+                    "industry-presets": true,
+                    "calendar-export": true,
+                    "in-app-notifications": true,
+                    "multi-branch": true,
+                    "staff-scheduling": false,
+                    "staff-portal": false,
+                    "resource-management": true,
+                    "multi-service-booking": false,
+                    "recurring-bookings": false,
+                    "package-booking": false,
+                    "group-bookings": true,
+                    "overnight-reservations": true,
+                    "event-ticketing": false,
+                    "on-demand-booking": false,
+                    "approval-bookings": false,
+                    "walk-in-booking": true,
+                    "online-consultations": false,
+                    "waiting-list": false,
+                    "booking-discounts": false,
+                    "payment-integration": false,
+                    "booking-reminders": false,
+                    "google-calendar": false,
+                    "booking-reports": true,
+                    "customer-favorites": false,
+                    "booking-reviews": false,
+                    "realtime-updates": false,
+                    "integration-events": false,
+                    "inventory-integration": false
+                }
+            },
+            "car-wash-detailing": {
+                "name": "Car Wash & Detailing",
+                "description": "Wash bays, vehicle-type pricing & duration overrides, detailing packages, queue workflow, walk-ins, and mobile service.",
+                "terminology": {
+                    "serviceSingular": "Wash Package",
+                    "servicePlural": "Wash Packages",
+                    "staffSingular": "Detailer",
+                    "staffPlural": "Wash Crew",
+                    "resourceSingular": "Wash Bay",
+                    "resourcePlural": "Wash Bays",
+                    "branchSingular": "Station",
+                    "branchPlural": "Stations",
+                    "bookingSingular": "Wash Ticket",
+                    "bookingPlural": "Wash Queue"
+                },
+                "bookingModels": {
+                    "appointment": true,
+                    "staffBased": true,
+                    "resourceBased": true,
+                    "multiService": true,
+                    "recurring": true,
+                    "packageCredits": true,
+                    "groupCapacity": false,
+                    "overnight": false,
+                    "eventTicketing": false,
+                    "onDemand": true,
+                    "approvalRequired": false,
+                    "guestBooking": true,
+                    "walkIn": true,
+                    "hybrid": true,
+                    "onlineConsultation": false
+                },
+                "bookingSteps": [
+                    "mode",
+                    "variant",
+                    "service",
+                    "addons",
+                    "schedule",
+                    "customer",
+                    "review"
+                ],
+                "reservationUnit": "appointment",
+                "theme": {
+                    "primaryColor": "#0f172a",
+                    "accentColor": "#0284c7"
+                },
+                "defaultFeatures": {
+                    "appointment-booking": true,
+                    "service-management": true,
+                    "guest-booking": true,
+                    "customer-booking-history": true,
+                    "booking-rescheduling": true,
+                    "booking-cancellation": true,
+                    "booking-admin": true,
+                    "industry-presets": true,
+                    "calendar-export": true,
+                    "in-app-notifications": true,
+                    "multi-branch": true,
+                    "staff-scheduling": true,
+                    "staff-portal": true,
+                    "resource-management": true,
+                    "multi-service-booking": true,
+                    "recurring-bookings": true,
+                    "package-booking": true,
+                    "group-bookings": false,
+                    "overnight-reservations": false,
+                    "event-ticketing": false,
+                    "on-demand-booking": true,
+                    "approval-bookings": false,
+                    "walk-in-booking": true,
+                    "online-consultations": false,
+                    "waiting-list": false,
+                    "booking-discounts": false,
+                    "payment-integration": false,
+                    "booking-reminders": false,
+                    "google-calendar": false,
+                    "booking-reports": true,
+                    "customer-favorites": false,
+                    "booking-reviews": false,
+                    "realtime-updates": false,
+                    "integration-events": false,
+                    "inventory-integration": false
+                }
+            },
+            "auto-workshop": {
+                "name": "Auto Workshop",
+                "description": "Service bays, technicians, vehicle registration fields, diagnostics, and approval workflow.",
+                "terminology": {
+                    "serviceSingular": "Repair Service",
+                    "servicePlural": "Repair Services",
+                    "staffSingular": "Technician",
+                    "staffPlural": "Technicians",
+                    "resourceSingular": "Service Bay",
+                    "resourcePlural": "Service Bays",
+                    "branchSingular": "Workshop",
+                    "branchPlural": "Workshops",
+                    "bookingSingular": "Work Order",
+                    "bookingPlural": "Work Orders"
+                },
+                "bookingModels": {
+                    "appointment": true,
+                    "staffBased": true,
+                    "resourceBased": true,
+                    "multiService": true,
+                    "recurring": false,
+                    "packageCredits": false,
+                    "groupCapacity": false,
+                    "overnight": true,
+                    "eventTicketing": false,
+                    "onDemand": false,
+                    "approvalRequired": true,
+                    "guestBooking": true,
+                    "walkIn": true,
+                    "hybrid": true,
+                    "onlineConsultation": false
+                },
+                "bookingSteps": [
+                    "branch",
+                    "service",
+                    "variant",
+                    "schedule",
+                    "customer",
+                    "review"
+                ],
+                "reservationUnit": "appointment",
+                "theme": {
+                    "primaryColor": "#0f172a",
+                    "accentColor": "#ea580c"
+                },
+                "defaultFeatures": {
+                    "appointment-booking": true,
+                    "service-management": true,
+                    "guest-booking": true,
+                    "customer-booking-history": true,
+                    "booking-rescheduling": true,
+                    "booking-cancellation": true,
+                    "booking-admin": true,
+                    "industry-presets": true,
+                    "calendar-export": true,
+                    "in-app-notifications": true,
+                    "multi-branch": true,
+                    "staff-scheduling": true,
+                    "staff-portal": true,
+                    "resource-management": true,
+                    "multi-service-booking": true,
+                    "recurring-bookings": false,
+                    "package-booking": false,
+                    "group-bookings": false,
+                    "overnight-reservations": true,
+                    "event-ticketing": false,
+                    "on-demand-booking": false,
+                    "approval-bookings": true,
+                    "walk-in-booking": true,
+                    "online-consultations": false,
+                    "waiting-list": false,
+                    "booking-discounts": false,
+                    "payment-integration": false,
+                    "booking-reminders": false,
+                    "google-calendar": false,
+                    "booking-reports": true,
+                    "customer-favorites": false,
+                    "booking-reviews": false,
+                    "realtime-updates": false,
+                    "integration-events": false,
+                    "inventory-integration": false
+                }
+            },
+            "car-vehicle-rental": {
+                "name": "Car & Vehicle Rental",
+                "description": "Date-range and hourly vehicle reservations with branch pickup, return buffers, and deposits.",
+                "terminology": {
+                    "serviceSingular": "Vehicle Class",
+                    "servicePlural": "Vehicle Classes",
+                    "staffSingular": "Agent",
+                    "staffPlural": "Agents",
+                    "resourceSingular": "Vehicle",
+                    "resourcePlural": "Vehicles",
+                    "branchSingular": "Pickup Location",
+                    "branchPlural": "Pickup Locations",
+                    "bookingSingular": "Rental",
+                    "bookingPlural": "Rentals"
+                },
+                "bookingModels": {
+                    "appointment": false,
+                    "staffBased": false,
+                    "resourceBased": true,
+                    "multiService": false,
+                    "recurring": false,
+                    "packageCredits": false,
+                    "groupCapacity": false,
+                    "overnight": true,
+                    "eventTicketing": false,
+                    "onDemand": false,
+                    "approvalRequired": true,
+                    "guestBooking": true,
+                    "walkIn": true,
+                    "hybrid": false,
+                    "onlineConsultation": false
+                },
+                "bookingSteps": [
+                    "schedule",
+                    "branch",
+                    "service",
+                    "addons",
+                    "customer",
+                    "review"
+                ],
+                "reservationUnit": "day",
+                "theme": {
+                    "primaryColor": "#0f172a",
+                    "accentColor": "#2563eb"
+                },
+                "defaultFeatures": {
+                    "appointment-booking": true,
+                    "service-management": true,
+                    "guest-booking": true,
+                    "customer-booking-history": true,
+                    "booking-rescheduling": true,
+                    "booking-cancellation": true,
+                    "booking-admin": true,
+                    "industry-presets": true,
+                    "calendar-export": true,
+                    "in-app-notifications": true,
+                    "multi-branch": true,
+                    "staff-scheduling": false,
+                    "staff-portal": false,
+                    "resource-management": true,
+                    "multi-service-booking": false,
+                    "recurring-bookings": false,
+                    "package-booking": false,
+                    "group-bookings": false,
+                    "overnight-reservations": true,
+                    "event-ticketing": false,
+                    "on-demand-booking": false,
+                    "approval-bookings": true,
+                    "walk-in-booking": true,
+                    "online-consultations": false,
+                    "waiting-list": false,
+                    "booking-discounts": false,
+                    "payment-integration": false,
+                    "booking-reminders": false,
+                    "google-calendar": false,
+                    "booking-reports": true,
+                    "customer-favorites": false,
+                    "booking-reviews": false,
+                    "realtime-updates": false,
+                    "integration-events": false,
+                    "inventory-integration": false
+                }
+            },
+            "equipment-rental": {
+                "name": "Equipment Rental",
+                "description": "Inventory-aware quantity booking for tools, cameras, audio gear, and rental kits.",
+                "terminology": {
+                    "serviceSingular": "Item / Kit",
+                    "servicePlural": "Items & Kits",
+                    "staffSingular": "Coordinator",
+                    "staffPlural": "Coordinators",
+                    "resourceSingular": "Unit",
+                    "resourcePlural": "Units",
+                    "branchSingular": "Depot",
+                    "branchPlural": "Depots",
+                    "bookingSingular": "Rental",
+                    "bookingPlural": "Rentals"
+                },
+                "bookingModels": {
+                    "appointment": false,
+                    "staffBased": false,
+                    "resourceBased": true,
+                    "multiService": true,
+                    "recurring": false,
+                    "packageCredits": false,
+                    "groupCapacity": true,
+                    "overnight": true,
+                    "eventTicketing": false,
+                    "onDemand": false,
+                    "approvalRequired": false,
+                    "guestBooking": true,
+                    "walkIn": true,
+                    "hybrid": false,
+                    "onlineConsultation": false
+                },
+                "bookingSteps": [
+                    "service",
+                    "schedule",
+                    "resource",
+                    "customer",
+                    "review"
+                ],
+                "reservationUnit": "day",
+                "theme": {
+                    "primaryColor": "#0f172a",
+                    "accentColor": "#7c3aed"
+                },
+                "defaultFeatures": {
+                    "appointment-booking": true,
+                    "service-management": true,
+                    "guest-booking": true,
+                    "customer-booking-history": true,
+                    "booking-rescheduling": true,
+                    "booking-cancellation": true,
+                    "booking-admin": true,
+                    "industry-presets": true,
+                    "calendar-export": true,
+                    "in-app-notifications": true,
+                    "multi-branch": true,
+                    "staff-scheduling": false,
+                    "staff-portal": false,
+                    "resource-management": true,
+                    "multi-service-booking": true,
+                    "recurring-bookings": false,
+                    "package-booking": false,
+                    "group-bookings": true,
+                    "overnight-reservations": true,
+                    "event-ticketing": false,
+                    "on-demand-booking": false,
+                    "approval-bookings": false,
+                    "walk-in-booking": true,
+                    "online-consultations": false,
+                    "waiting-list": false,
+                    "booking-discounts": false,
+                    "payment-integration": false,
+                    "booking-reminders": false,
+                    "google-calendar": false,
+                    "booking-reports": true,
+                    "customer-favorites": false,
+                    "booking-reviews": false,
+                    "realtime-updates": false,
+                    "integration-events": false,
+                    "inventory-integration": false
+                }
+            },
+            "restaurant-reservations": {
+                "name": "Restaurant Reservations",
+                "description": "Table capacity, party size validation, waiting list, walk-ins, and turn-time buffers.",
+                "terminology": {
+                    "serviceSingular": "Dining Option",
+                    "servicePlural": "Dining Options",
+                    "staffSingular": "Host",
+                    "staffPlural": "Hosts",
+                    "resourceSingular": "Table",
+                    "resourcePlural": "Tables",
+                    "branchSingular": "Restaurant",
+                    "branchPlural": "Restaurants",
+                    "bookingSingular": "Reservation",
+                    "bookingPlural": "Reservations"
+                },
+                "bookingModels": {
+                    "appointment": true,
+                    "staffBased": false,
+                    "resourceBased": true,
+                    "multiService": false,
+                    "recurring": false,
+                    "packageCredits": false,
+                    "groupCapacity": true,
+                    "overnight": false,
+                    "eventTicketing": false,
+                    "onDemand": false,
+                    "approvalRequired": false,
+                    "guestBooking": true,
+                    "walkIn": true,
+                    "hybrid": false,
+                    "onlineConsultation": false
+                },
+                "bookingSteps": [
+                    "branch",
+                    "schedule",
+                    "resource",
+                    "customer",
+                    "review"
+                ],
+                "reservationUnit": "appointment",
+                "theme": {
+                    "primaryColor": "#0f172a",
+                    "accentColor": "#be123c"
+                },
+                "defaultFeatures": {
+                    "appointment-booking": true,
+                    "service-management": true,
+                    "guest-booking": true,
+                    "customer-booking-history": true,
+                    "booking-rescheduling": true,
+                    "booking-cancellation": true,
+                    "booking-admin": true,
+                    "industry-presets": true,
+                    "calendar-export": true,
+                    "in-app-notifications": true,
+                    "multi-branch": true,
+                    "staff-scheduling": false,
+                    "staff-portal": false,
+                    "resource-management": true,
+                    "multi-service-booking": false,
+                    "recurring-bookings": false,
+                    "package-booking": false,
+                    "group-bookings": true,
+                    "overnight-reservations": false,
+                    "event-ticketing": false,
+                    "on-demand-booking": false,
+                    "approval-bookings": false,
+                    "walk-in-booking": true,
+                    "online-consultations": false,
+                    "waiting-list": false,
+                    "booking-discounts": false,
+                    "payment-integration": false,
+                    "booking-reminders": false,
+                    "google-calendar": false,
+                    "booking-reports": true,
+                    "customer-favorites": false,
+                    "booking-reviews": false,
+                    "realtime-updates": false,
+                    "integration-events": false,
+                    "inventory-integration": false
+                }
+            },
+            "meeting-rooms-coworking": {
+                "name": "Meeting Rooms & Coworking",
+                "description": "Hourly room reservations, hot desks, recurring team syncs, and optional approval rules.",
+                "terminology": {
+                    "serviceSingular": "Workspace",
+                    "servicePlural": "Workspaces",
+                    "staffSingular": "Host",
+                    "staffPlural": "Hosts",
+                    "resourceSingular": "Room / Desk",
+                    "resourcePlural": "Rooms & Desks",
+                    "branchSingular": "Hub",
+                    "branchPlural": "Hubs",
+                    "bookingSingular": "Reservation",
+                    "bookingPlural": "Reservations"
+                },
+                "bookingModels": {
+                    "appointment": true,
+                    "staffBased": false,
+                    "resourceBased": true,
+                    "multiService": true,
+                    "recurring": true,
+                    "packageCredits": true,
+                    "groupCapacity": true,
+                    "overnight": false,
+                    "eventTicketing": false,
+                    "onDemand": false,
+                    "approvalRequired": false,
+                    "guestBooking": true,
+                    "walkIn": true,
+                    "hybrid": false,
+                    "onlineConsultation": false
+                },
+                "bookingSteps": [
+                    "service",
+                    "schedule",
+                    "resource",
+                    "customer",
+                    "review"
+                ],
+                "reservationUnit": "hour",
+                "theme": {
+                    "primaryColor": "#0f172a",
+                    "accentColor": "#0f766e"
+                },
+                "defaultFeatures": {
+                    "appointment-booking": true,
+                    "service-management": true,
+                    "guest-booking": true,
+                    "customer-booking-history": true,
+                    "booking-rescheduling": true,
+                    "booking-cancellation": true,
+                    "booking-admin": true,
+                    "industry-presets": true,
+                    "calendar-export": true,
+                    "in-app-notifications": true,
+                    "multi-branch": true,
+                    "staff-scheduling": false,
+                    "staff-portal": false,
+                    "resource-management": true,
+                    "multi-service-booking": true,
+                    "recurring-bookings": true,
+                    "package-booking": true,
+                    "group-bookings": true,
+                    "overnight-reservations": false,
+                    "event-ticketing": false,
+                    "on-demand-booking": false,
+                    "approval-bookings": false,
+                    "walk-in-booking": true,
+                    "online-consultations": false,
+                    "waiting-list": false,
+                    "booking-discounts": false,
+                    "payment-integration": false,
+                    "booking-reminders": false,
+                    "google-calendar": false,
+                    "booking-reports": true,
+                    "customer-favorites": false,
+                    "booking-reviews": false,
+                    "realtime-updates": false,
+                    "integration-events": false,
+                    "inventory-integration": false
+                }
+            },
+            "sports-facilities": {
+                "name": "Sports Facilities",
+                "description": "Court and field bookings, equipment add-ons, group sessions, and peak/off-peak rates.",
+                "terminology": {
+                    "serviceSingular": "Court / Activity",
+                    "servicePlural": "Courts & Activities",
+                    "staffSingular": "Coach",
+                    "staffPlural": "Coaches",
+                    "resourceSingular": "Court / Field",
+                    "resourcePlural": "Courts & Fields",
+                    "branchSingular": "Complex",
+                    "branchPlural": "Complexes",
+                    "bookingSingular": "Booking",
+                    "bookingPlural": "Bookings"
+                },
+                "bookingModels": {
+                    "appointment": true,
+                    "staffBased": true,
+                    "resourceBased": true,
+                    "multiService": true,
+                    "recurring": true,
+                    "packageCredits": true,
+                    "groupCapacity": true,
+                    "overnight": false,
+                    "eventTicketing": true,
+                    "onDemand": false,
+                    "approvalRequired": false,
+                    "guestBooking": true,
+                    "walkIn": true,
+                    "hybrid": true,
+                    "onlineConsultation": false
+                },
+                "bookingSteps": [
+                    "service",
+                    "schedule",
+                    "resource",
+                    "customer",
+                    "review"
+                ],
+                "reservationUnit": "hour",
+                "theme": {
+                    "primaryColor": "#0f172a",
+                    "accentColor": "#16a34a"
+                },
+                "defaultFeatures": {
+                    "appointment-booking": true,
+                    "service-management": true,
+                    "guest-booking": true,
+                    "customer-booking-history": true,
+                    "booking-rescheduling": true,
+                    "booking-cancellation": true,
+                    "booking-admin": true,
+                    "industry-presets": true,
+                    "calendar-export": true,
+                    "in-app-notifications": true,
+                    "multi-branch": true,
+                    "staff-scheduling": true,
+                    "staff-portal": true,
+                    "resource-management": true,
+                    "multi-service-booking": true,
+                    "recurring-bookings": true,
+                    "package-booking": true,
+                    "group-bookings": true,
+                    "overnight-reservations": false,
+                    "event-ticketing": true,
+                    "on-demand-booking": false,
+                    "approval-bookings": false,
+                    "walk-in-booking": true,
+                    "online-consultations": false,
+                    "waiting-list": false,
+                    "booking-discounts": false,
+                    "payment-integration": false,
+                    "booking-reminders": false,
+                    "google-calendar": false,
+                    "booking-reports": true,
+                    "customer-favorites": false,
+                    "booking-reviews": false,
+                    "realtime-updates": false,
+                    "integration-events": false,
+                    "inventory-integration": false
+                }
+            },
+            "events-workshops": {
+                "name": "Events & Workshops",
+                "description": "Seat/ticket capacity reservations, attendee check-in, waitlists, and calendar exports.",
+                "terminology": {
+                    "serviceSingular": "Event",
+                    "servicePlural": "Events",
+                    "staffSingular": "Speaker",
+                    "staffPlural": "Speakers",
+                    "resourceSingular": "Venue Hall",
+                    "resourcePlural": "Venue Halls",
+                    "branchSingular": "Venue",
+                    "branchPlural": "Venues",
+                    "bookingSingular": "Ticket",
+                    "bookingPlural": "Tickets"
+                },
+                "bookingModels": {
+                    "appointment": false,
+                    "staffBased": false,
+                    "resourceBased": true,
+                    "multiService": false,
+                    "recurring": false,
+                    "packageCredits": false,
+                    "groupCapacity": true,
+                    "overnight": false,
+                    "eventTicketing": true,
+                    "onDemand": false,
+                    "approvalRequired": false,
+                    "guestBooking": true,
+                    "walkIn": true,
+                    "hybrid": false,
+                    "onlineConsultation": true
+                },
+                "bookingSteps": [
+                    "service",
+                    "schedule",
+                    "customer",
+                    "review"
+                ],
+                "reservationUnit": "ticket",
+                "theme": {
+                    "primaryColor": "#0f172a",
+                    "accentColor": "#9333ea"
+                },
+                "defaultFeatures": {
+                    "appointment-booking": true,
+                    "service-management": true,
+                    "guest-booking": true,
+                    "customer-booking-history": true,
+                    "booking-rescheduling": true,
+                    "booking-cancellation": true,
+                    "booking-admin": true,
+                    "industry-presets": true,
+                    "calendar-export": true,
+                    "in-app-notifications": true,
+                    "multi-branch": true,
+                    "staff-scheduling": false,
+                    "staff-portal": false,
+                    "resource-management": true,
+                    "multi-service-booking": false,
+                    "recurring-bookings": false,
+                    "package-booking": false,
+                    "group-bookings": true,
+                    "overnight-reservations": false,
+                    "event-ticketing": true,
+                    "on-demand-booking": false,
+                    "approval-bookings": false,
+                    "walk-in-booking": true,
+                    "online-consultations": true,
+                    "waiting-list": false,
+                    "booking-discounts": false,
+                    "payment-integration": false,
+                    "booking-reminders": false,
+                    "google-calendar": false,
+                    "booking-reports": true,
+                    "customer-favorites": false,
+                    "booking-reviews": false,
+                    "realtime-updates": false,
+                    "integration-events": false,
+                    "inventory-integration": false
+                }
+            },
+            "home-services": {
+                "name": "Home Services",
+                "description": "On-demand and scheduled technician visits to customer addresses with travel buffers.",
+                "terminology": {
+                    "serviceSingular": "Service",
+                    "servicePlural": "Services",
+                    "staffSingular": "Technician",
+                    "staffPlural": "Technicians",
+                    "resourceSingular": "Service Van",
+                    "resourcePlural": "Service Vans",
+                    "branchSingular": "Service Zone",
+                    "branchPlural": "Service Zones",
+                    "bookingSingular": "Dispatch",
+                    "bookingPlural": "Dispatches"
+                },
+                "bookingModels": {
+                    "appointment": true,
+                    "staffBased": true,
+                    "resourceBased": true,
+                    "multiService": true,
+                    "recurring": true,
+                    "packageCredits": true,
+                    "groupCapacity": false,
+                    "overnight": false,
+                    "eventTicketing": false,
+                    "onDemand": true,
+                    "approvalRequired": false,
+                    "guestBooking": true,
+                    "walkIn": false,
+                    "hybrid": true,
+                    "onlineConsultation": false
+                },
+                "bookingSteps": [
+                    "service",
+                    "mode",
+                    "schedule",
+                    "staff",
+                    "customer",
+                    "review"
+                ],
+                "reservationUnit": "appointment",
+                "theme": {
+                    "primaryColor": "#0f172a",
+                    "accentColor": "#0d9488"
+                },
+                "defaultFeatures": {
+                    "appointment-booking": true,
+                    "service-management": true,
+                    "guest-booking": true,
+                    "customer-booking-history": true,
+                    "booking-rescheduling": true,
+                    "booking-cancellation": true,
+                    "booking-admin": true,
+                    "industry-presets": true,
+                    "calendar-export": true,
+                    "in-app-notifications": true,
+                    "multi-branch": true,
+                    "staff-scheduling": true,
+                    "staff-portal": true,
+                    "resource-management": true,
+                    "multi-service-booking": true,
+                    "recurring-bookings": true,
+                    "package-booking": true,
+                    "group-bookings": false,
+                    "overnight-reservations": false,
+                    "event-ticketing": false,
+                    "on-demand-booking": true,
+                    "approval-bookings": false,
+                    "walk-in-booking": false,
+                    "online-consultations": false,
+                    "waiting-list": false,
+                    "booking-discounts": false,
+                    "payment-integration": false,
+                    "booking-reminders": false,
+                    "google-calendar": false,
+                    "booking-reports": true,
+                    "customer-favorites": false,
+                    "booking-reviews": false,
+                    "realtime-updates": false,
+                    "integration-events": false,
+                    "inventory-integration": false
+                }
+            },
+            "educational-appointments": {
+                "name": "Educational Appointments",
+                "description": "Tutoring, advising, office hours, recurring lessons, and online classroom bookings.",
+                "terminology": {
+                    "serviceSingular": "Lesson",
+                    "servicePlural": "Lessons",
+                    "staffSingular": "Instructor",
+                    "staffPlural": "Instructors",
+                    "resourceSingular": "Classroom",
+                    "resourcePlural": "Classrooms",
+                    "branchSingular": "Campus",
+                    "branchPlural": "Campuses",
+                    "bookingSingular": "Session",
+                    "bookingPlural": "Sessions"
+                },
+                "bookingModels": {
+                    "appointment": true,
+                    "staffBased": true,
+                    "resourceBased": true,
+                    "multiService": false,
+                    "recurring": true,
+                    "packageCredits": true,
+                    "groupCapacity": true,
+                    "overnight": false,
+                    "eventTicketing": false,
+                    "onDemand": false,
+                    "approvalRequired": false,
+                    "guestBooking": true,
+                    "walkIn": false,
+                    "hybrid": true,
+                    "onlineConsultation": true
+                },
+                "bookingSteps": [
+                    "branch",
+                    "service",
+                    "staff",
+                    "schedule",
+                    "customer",
+                    "review"
+                ],
+                "reservationUnit": "session",
+                "theme": {
+                    "primaryColor": "#0f172a",
+                    "accentColor": "#1d4ed8"
+                },
+                "defaultFeatures": {
+                    "appointment-booking": true,
+                    "service-management": true,
+                    "guest-booking": true,
+                    "customer-booking-history": true,
+                    "booking-rescheduling": true,
+                    "booking-cancellation": true,
+                    "booking-admin": true,
+                    "industry-presets": true,
+                    "calendar-export": true,
+                    "in-app-notifications": true,
+                    "multi-branch": true,
+                    "staff-scheduling": true,
+                    "staff-portal": true,
+                    "resource-management": true,
+                    "multi-service-booking": false,
+                    "recurring-bookings": true,
+                    "package-booking": true,
+                    "group-bookings": true,
+                    "overnight-reservations": false,
+                    "event-ticketing": false,
+                    "on-demand-booking": false,
+                    "approval-bookings": false,
+                    "walk-in-booking": false,
+                    "online-consultations": true,
+                    "waiting-list": false,
+                    "booking-discounts": false,
+                    "payment-integration": false,
+                    "booking-reminders": false,
+                    "google-calendar": false,
+                    "booking-reports": true,
+                    "customer-favorites": false,
+                    "booking-reviews": false,
+                    "realtime-updates": false,
+                    "integration-events": false,
+                    "inventory-integration": false
+                }
+            },
+            "custom": {
+                "name": "Custom",
+                "description": "Host-defined booking configuration.",
+                "terminology": null,
+                "bookingModels": null,
+                "defaultFeatures": {
+                    "appointment-booking": true,
+                    "service-management": true,
+                    "guest-booking": true,
+                    "customer-booking-history": true,
+                    "booking-rescheduling": true,
+                    "booking-cancellation": true,
+                    "booking-admin": true,
+                    "industry-presets": true,
+                    "calendar-export": true,
+                    "in-app-notifications": true,
+                    "multi-branch": true,
+                    "staff-scheduling": true,
+                    "staff-portal": true,
+                    "resource-management": true,
+                    "multi-service-booking": true,
+                    "recurring-bookings": false,
+                    "package-booking": false,
+                    "group-bookings": false,
+                    "overnight-reservations": false,
+                    "event-ticketing": false,
+                    "on-demand-booking": false,
+                    "approval-bookings": false,
+                    "walk-in-booking": false,
+                    "online-consultations": false,
+                    "waiting-list": false,
+                    "booking-discounts": false,
+                    "payment-integration": false,
+                    "booking-reminders": false,
+                    "google-calendar": false,
+                    "booking-reports": true,
+                    "customer-favorites": false,
+                    "booking-reviews": false,
+                    "realtime-updates": false,
+                    "integration-events": false,
+                    "inventory-integration": false
+                }
+            },
+            "multi-domain": {
+                "name": "Multi-domain",
+                "description": "Shared booking models across multiple industries.",
+                "terminology": null,
+                "bookingModels": null,
+                "defaultFeatures": {
+                    "appointment-booking": true,
+                    "service-management": true,
+                    "guest-booking": true,
+                    "customer-booking-history": true,
+                    "booking-rescheduling": true,
+                    "booking-cancellation": true,
+                    "booking-admin": true,
+                    "industry-presets": true,
+                    "calendar-export": true,
+                    "in-app-notifications": true,
+                    "multi-branch": true,
+                    "staff-scheduling": true,
+                    "staff-portal": true,
+                    "resource-management": true,
+                    "multi-service-booking": true,
+                    "recurring-bookings": false,
+                    "package-booking": false,
+                    "group-bookings": false,
+                    "overnight-reservations": false,
+                    "event-ticketing": false,
+                    "on-demand-booking": false,
+                    "approval-bookings": false,
+                    "walk-in-booking": false,
+                    "online-consultations": false,
+                    "waiting-list": false,
+                    "booking-discounts": false,
+                    "payment-integration": false,
+                    "booking-reminders": false,
+                    "google-calendar": false,
+                    "booking-reports": true,
+                    "customer-favorites": false,
+                    "booking-reviews": false,
+                    "realtime-updates": false,
+                    "integration-events": false,
+                    "inventory-integration": false
+                }
+            }
+        }
+    },
+    "applicationTargets": [
+        {
+            "id": "customer",
+            "name": "Customer booking frontend",
+            "required": false,
+            "default": true
+        },
+        {
+            "id": "admin",
+            "name": "Admin console",
+            "feature": "booking-admin",
+            "required": false,
+            "default": true
+        },
+        {
+            "id": "staff",
+            "name": "Staff portal",
+            "feature": "staff-portal",
+            "required": false,
+            "default": false
+        },
+        {
+            "id": "server",
+            "name": "Express backend",
+            "required": false,
+            "default": true
+        }
+    ],
+    "compatibility": {
+        "node": "^22.0.0 || ^24.0.0 || ^26.0.0",
+        "react": "^19.0.1",
+        "reactDom": "^19.0.1",
+        "express": "^4.21.2",
+        "frameworks": [
+            "vite",
+            "nextjs"
+        ],
+        "languages": [
+            "javascript"
+        ],
+        "databases": [
+            "mysql"
+        ]
+    },
+    "backend": {
+        "distribution": "source",
+        "source": "backend",
+        "destination": "modules/universal-booking",
+        "type": "module",
+        "dependencies": {
+            "cors": "^2.8.5",
+            "dotenv": "^17.2.3",
+            "express": "^4.21.2",
+            "mysql2": "^3.14.0"
+        },
+        "optionalDependencies": {
+            "nodemailer": "^6.10.0",
+            "stripe": "^17.7.0"
+        }
+    },
+    "frontend": {
+        "distribution": "source",
+        "source": "frontend",
+        "destination": "src/modules/universal-booking",
+        "dependencies": {
+            "lucide-react": "^0.546.0"
+        }
+    },
+    "styling": {
+        "strategy": "css-modules",
+        "defaultMode": "original",
+        "supportedModes": [
+            "original",
+            "client-theme",
+            "custom"
+        ],
+        "globalStyles": false
+    },
+    "migrations": {
+        "source": "migrations",
+        "automatic": false,
+        "tablePrefix": {
+            "placeholder": "{{PREFIX}}",
+            "envVar": "BOOKING_TABLE_PREFIX",
+            "default": "booking_",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,24}$"
+        }
+    },
+    "environment": {
+        "backend": {
+            "MYSQL_HOST": {
+                "required": true,
+                "secret": false,
+                "generate": false,
+                "detect": [
+                    "MYSQL_HOST",
+                    "DB_HOST"
+                ]
+            },
+            "MYSQL_PORT": {
+                "required": false,
+                "secret": false,
+                "generate": false,
+                "default": "3306",
+                "detect": [
+                    "MYSQL_PORT",
+                    "DB_PORT"
+                ]
+            },
+            "MYSQL_USER": {
+                "required": true,
+                "secret": false,
+                "generate": false,
+                "detect": [
+                    "MYSQL_USER",
+                    "DB_USER"
+                ]
+            },
+            "MYSQL_PASSWORD": {
+                "required": false,
+                "secret": true,
+                "generate": false,
+                "detect": [
+                    "MYSQL_PASSWORD",
+                    "DB_PASSWORD"
+                ]
+            },
+            "MYSQL_DATABASE": {
+                "required": true,
+                "secret": false,
+                "generate": false,
+                "detect": [
+                    "MYSQL_DATABASE",
+                    "DB_NAME"
+                ]
+            },
+            "BOOKING_TABLE_PREFIX": {
+                "required": false,
+                "secret": false,
+                "generate": false,
+                "default": "booking_"
+            },
+            "BOOKING_DEFAULT_TIMEZONE": {
+                "required": false,
+                "secret": false,
+                "generate": false,
+                "default": "UTC"
+            },
+            "BOOKING_DEFAULT_CURRENCY": {
+                "required": false,
+                "secret": false,
+                "generate": false,
+                "default": "USD"
+            },
+            "BOOKING_GUEST_TOKEN_SECRET": {
+                "required": true,
+                "secret": true,
+                "generate": "random-hex",
+                "bytes": 32
+            },
+            "BOOKING_API_PREFIX": {
+                "required": false,
+                "secret": false,
+                "generate": false,
+                "default": "/api/v1/booking"
+            },
+            "BOOKING_ALLOWED_ORIGINS": {
+                "required": false,
+                "secret": false,
+                "generate": false
+            },
+            "NEXT_PUBLIC_BOOKING_API_URL": {
+                "required": false,
+                "secret": false,
+                "generate": false
+            },
+            "VITE_BOOKING_API_URL": {
+                "required": false,
+                "secret": false,
+                "generate": false
+            }
+        }
+    },
+    "assets": {
+        "source": "assets/booking",
+        "destination": "public/assets/booking"
+    },
+    "configuration": {
+        "file": "booking.config.json"
+    },
+    "integration": {
+        "templates": "templates",
+        "adapters": [
+            "vite-react",
+            "nextjs-app",
+            "express-mysql"
+        ]
+    },
+    "hybridInstallation": {
+        "ownershipMetadata": "feature-ownership.json",
+        "optionalLoader": "server/src/modules/booking/optionalLoaders.js",
+        "dependencyResolver": "server/src/modules/booking/utils/featureResolver.js",
+        "contractDoc": "docs/HYBRID_INSTALLATION_CONTRACT.md",
+        "supportedModes": [
+            "shared-core",
+            "physical-exclusion",
+            "runtime-only"
+        ],
+        "preserveDataOnDisable": true,
+        "preserveAppliedMigrations": true
+    },
+    "sourceManifest": "module.manifest.json",
+    "featureOwnership": "feature-ownership.json"
+}

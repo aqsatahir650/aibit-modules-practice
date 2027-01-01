@@ -1,0 +1,11 @@
+import { createBookingModule } from './modules/universal-booking/index.js';
+
+const booking = createBookingModule({
+  pool,
+  tablePrefix: process.env.BOOKING_TABLE_PREFIX || 'booking_',
+  presetKey: process.env.BOOKING_PRESET_KEY,
+  features: resolvedFeatureFlags,
+  authAdapter: hostAuthAdapter
+});
+
+app.use('/api/v1/booking', booking.router);

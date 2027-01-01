@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+.env.local
+*.zip
+*dump*.sql
+*credentials*.json
+uploads/**
+*.log
+.DS_Store
+Thumbs.db

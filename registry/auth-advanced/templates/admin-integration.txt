@@ -1,0 +1,31 @@
+// Optional admin panel (installed to src/modules/auth-admin).
+// Requires the admin features on the backend (admin-user-management, role-management, ...).
+// src/app/admin/layout.jsx
+
+'use client';
+
+import { AuthAdminProvider, AdminGuard } from '@/modules/auth-admin';
+
+export default function AdminLayout({ children }) {
+    return (
+        <AuthAdminProvider
+            config={{
+                adminApiBaseUrl: process.env.NEXT_PUBLIC_AUTH_ADMIN_API_URL ||
+                    process.env.NEXT_PUBLIC_AUTH_API_URL
+            }}
+        >
+            <AdminGuard>{children}</AdminGuard>
+        </AuthAdminProvider>
+    );
+}
+
+// Admin pages (only for the admin features you enabled):
+//   /admin/users        -> <AdminUserManagement />
+//   /admin/roles        -> <AdminRoleManagement />
+//   /admin/permissions  -> <AdminPermissionManagement />
+//   /admin/invitations  -> <AdminInvitationManagement />
+//   /admin/audit-logs   -> <AdminAuditLogViewer />
+//   /admin/settings     -> <AdminAuthSettingsPanel />
+
+// Backend: use auth.adminRouter (or the unified auth.router) and provision an
+// administrator account with the role/permissions defined by migration 006.

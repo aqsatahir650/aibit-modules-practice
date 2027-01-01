@@ -1,0 +1,16 @@
+# Netlify redirect rules — hard 404 for sensitive project files.
+# The trailing "!" forces the rule even when the file physically exists.
+
+/package.json         /404   404!
+/package-lock.json    /404   404!
+/tsconfig.json        /404   404!
+/.env                 /404   404!
+/.env.local           /404   404!
+/.env.production      /404   404!
+/.gitignore           /404   404!
+
+
+
+
+
+

@@ -1,0 +1,78 @@
+.ubRoot {
+  --ub-font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --ub-font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --ub-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --ub-bg: #f5f7fb;
+  --ub-surface: #ffffff;
+  --ub-surface-subtle: #f1f4f9;
+  --ub-border: #e6ebf2;
+  --ub-border-strong: #d0d8e4;
+
+  --ub-text: #0f172a;
+  --ub-text-muted: #526074;
+  --ub-text-subtle: #6e7d92;
+
+  --ub-primary: #0f172a;
+  --ub-primary-contrast: #ffffff;
+  --ub-accent: #2563eb;
+  --ub-accent-soft: #eff4ff;
+  --ub-accent-contrast: #ffffff;
+
+  --ub-success: #059669;
+  --ub-success-soft: #ecfdf5;
+  --ub-warning: #d97706;
+  --ub-warning-soft: #fffbeb;
+  --ub-danger: #dc2626;
+  --ub-danger-soft: #fef2f2;
+  --ub-purple: #7c3aed;
+  --ub-purple-soft: #f5f3ff;
+
+  --ub-radius-sm: 8px;
+  --ub-radius-md: 12px;
+  --ub-radius-lg: 16px;
+  --ub-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --ub-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+
+  font-family: var(--ub-font-body);
+  color: var(--ub-text);
+  background-color: var(--ub-bg);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.ubRoot[data-ub-theme='dark'] {
+  --ub-bg: #0b1120;
+  --ub-surface: #111827;
+  --ub-surface-subtle: #1b2434;
+  --ub-border: #1e293b;
+  --ub-border-strong: #334155;
+
+  --ub-text: #f1f5f9;
+  --ub-text-muted: #cbd5e1;
+  --ub-text-subtle: #94a3b8;
+
+  --ub-primary: #f8fafc;
+  --ub-primary-contrast: #0f172a;
+  --ub-accent: #3b82f6;
+  --ub-accent-soft: rgba(59, 130, 246, 0.16);
+  --ub-accent-contrast: #ffffff;
+
+  --ub-success: #10b981;
+  --ub-success-soft: rgba(16, 185, 129, 0.14);
+  --ub-warning: #f59e0b;
+  --ub-warning-soft: rgba(245, 158, 11, 0.14);
+  --ub-danger: #ef4444;
+  --ub-danger-soft: rgba(239, 68, 68, 0.14);
+  --ub-purple: #a78bfa;
+  --ub-purple-soft: rgba(139, 92, 246, 0.16);
+
+  --ub-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --ub-shadow-md: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.ubRoot *,
+.ubRoot *::before,
+.ubRoot *::after {
+  box-sizing: border-box;
+}

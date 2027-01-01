@@ -1,0 +1,11 @@
+create appointment for walk in customers, 
+the qa are asking for let admin book the appointment for more days 
+there have to be 2 ways either wants to create appointmetn with 2 days or more OR there have to be a way when admin select more appointments then todays available time it should let the admin select the day 2 and confirm the booking (all the checks should be handled then let the admin confirm the booking alright?)
+and also handle its dislpay properly, in appointment and dasboard page and in the payment page.+-
+
+ 
+in an appointment there can be many services right the client says that he wants the system to behave in a way that the appointment can be update it services wise, means can be canceled or rescheduled a single service in that appointment 
+admin have the previlage to do so
+
+
+in app notification for admin/manager panel (critical do it now or when?)

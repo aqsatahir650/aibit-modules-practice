@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "name": "AiBit Modules",
+  "version": "3.2.0",
+  "description": "Central registry for reusable hybrid modules and complete business solutions",
+  "solutions": [
+    {
+      "name": "salon",
+      "title": "Salon Business Solution",
+      "manifest": "salon/solution.json",
+      "status": "ready",
+      "kind": "complete-business-solution"
+    }
+  ],
+  "modules": [
+    {
+      "name": "auth-advanced",
+      "title": "Advanced Authentication",
+      "manifest": "auth-advanced/module.json",
+      "status": "ready"
+    },
+    {
+      "name": "universal-booking",
+      "title": "Universal Booking",
+      "manifest": "universal-booking/module.json",
+      "status": "ready"
+    },
+    {
+      "name": "booking",
+      "title": "Booking Management",
+      "manifest": "booking/module.json",
+      "status": "development"
+    }
+  ]
+}

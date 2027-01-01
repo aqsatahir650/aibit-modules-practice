@@ -1,0 +1,42 @@
+Options -MultiViews -Indexes
+
+# Block source, secrets, and install artifacts from the public web.
+RedirectMatch 404 (?i)^/(?:\.env|\.env\..*|\.git|src|node_modules|scripts|public|package(?:-lock)?\.json|vite\.config\.(?:js|ts)|postcss\.config\.js|tailwind\.config\.js|website\.zip|README\.md)(?:/|$)
+RedirectMatch 404 (?i)\.(?:map|jsx|tsx|ts)$
+
+RewriteEngine On
+
+# Allow Let's Encrypt and other well-known paths through
+RewriteRule ^\.well-known/ - [L]
+
+# Serve the production build from /dist without exposing the Vite source tree.
+RewriteCond %{REQUEST_URI} !^/dist/
+RewriteCond %{DOCUMENT_ROOT}/dist%{REQUEST_URI} -f [OR]
+RewriteCond %{DOCUMENT_ROOT}/dist%{REQUEST_URI} -d
+RewriteRule ^(.*)$ dist/$1 [L]
+
+# SPA fallback for client-side routes
+RewriteCond %{REQUEST_URI} !^/\.well-known/
+RewriteCond %{REQUEST_URI} !^/dist/
+RewriteRule ^ dist/index.html [L]
+
+# BEGIN cPanel-generated php ini directives, do not edit
+# Manual editing of this file may result in unexpected behavior.
+# To make changes to this file, use the cPanel MultiPHP INI Editor (Home >> Software >> MultiPHP INI Editor)
+# For more information, read our documentation (https://go.cpanel.net/EA4ModifyINI)
+<IfModule php8_module>
+   php_value error_log "/home/aibit/logs/php.error.log"
+   php_flag log_errors On
+</IfModule>
+<IfModule lsapi_module>
+   php_value error_log "/home/aibit/logs/php.error.log"
+   php_flag log_errors On
+</IfModule>
+# END cPanel-generated php ini directives, do not edit
+
+# php -- BEGIN cPanel-generated handler, do not edit
+# Set the “ea-php82” package as the default “PHP” programming language.
+<IfModule mime_module>
+  AddHandler application/x-httpd-ea-php82 .php .php8 .phtml
+</IfModule>
+# php -- END cPanel-generated handler, do not edit

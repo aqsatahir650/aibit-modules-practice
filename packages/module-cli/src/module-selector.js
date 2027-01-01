@@ -1,6 +1,8 @@
 
 const {
-    resolveFeatures
+    resolveFeatures,
+    selectableFeatures,
+    normalizeFeatureDefinitions
 } = require('./feature-resolver');
 
 async function selectModules(catalog, statuses) {
@@ -8,14 +10,27 @@ async function selectModules(catalog, statuses) {
     const { checkbox } =
         await import('@inquirer/prompts');
 
+    const entries = Array.isArray(catalog)
+        ? catalog.map(item => [
+            item.name || item.id,
+            item
+        ])
+        : Object.entries(catalog);
+
     return checkbox({
 
         message: 'Select modules to install or configure:',
 
-        choices: Object.entries(catalog).map(
+        choices: entries.map(
             ([id, module]) => ({
 
-                name: `${module.name} [${statuses[id].status}]`,
+                name:
+                    `${module.title || module.name || id}` +
+                    (
+                        statuses?.[id]?.status
+                            ? ` [${statuses[id].status}]`
+                            : ''
+                    ),
 
                 value: id,
 
@@ -37,34 +52,39 @@ async function selectFeatures(
     existingFeatures = {}
 ) {
 
+    const normalized = normalizeFeatureDefinitions(
+        definitions
+    );
+
+    const optional = selectableFeatures(normalized);
+
+    if (optional.length === 0) {
+        return resolveFeatures(
+            normalized,
+            existingFeatures
+        ).features;
+    }
+
     const { checkbox } =
         await import('@inquirer/prompts');
 
-    const choices = Object.entries(definitions).map(
-        ([id, definition]) => ({
+    const choices = optional.map(definition => ({
 
-            name: definition.required
-                ? `${definition.label} (Required)`
-                : definition.label,
+        name: definition.description
+            ? `${definition.label} — ${definition.description}`
+            : definition.label,
 
-            value: id,
+        value: definition.id,
 
-            checked:
-                Boolean(definition.required) ||
-                Boolean(
-                    existingFeatures[id] ??
-                    definition.defaultEnabled
-                ),
-
-            disabled: definition.required
-                ? 'Required'
-                : false
-        })
-    );
+        checked: Boolean(
+            existingFeatures[definition.id] ??
+            definition.defaultEnabled
+        )
+    }));
 
     const selected = await checkbox({
 
-        message: `Select ${moduleName} features:`,
+        message: `Select optional ${moduleName} features:`,
 
         choices,
 
@@ -73,15 +93,28 @@ async function selectFeatures(
 
     const featureFlags = {};
 
-    for (const [id, definition] of Object.entries(definitions)) {
+    for (const [id, definition] of Object.entries(
+        normalized
+    )) {
 
-        featureFlags[id] =
-            Boolean(definition.required) ||
-            selected.includes(id);
+        if (definition.required) {
+            featureFlags[id] = true;
+            continue;
+        }
+
+        if (!definition.configurable) {
+            featureFlags[id] = Boolean(
+                existingFeatures[id] ??
+                definition.defaultEnabled
+            );
+            continue;
+        }
+
+        featureFlags[id] = selected.includes(id);
     }
 
     const result = resolveFeatures(
-        definitions,
+        normalized,
         featureFlags
     );
 
@@ -91,7 +124,7 @@ async function selectFeatures(
 
         for (const id of result.automaticallyEnabled) {
 
-            console.log(`- ${definitions[id].label}`);
+            console.log(`- ${normalized[id].label}`);
         }
     }
 

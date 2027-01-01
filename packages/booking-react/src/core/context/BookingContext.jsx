@@ -6,6 +6,8 @@ import { createBookingApiClient } from '../api/bookingApiClient.js';
 import { deepMergeTheme, themeToCssVariables } from '../theme/themeEngine.js';
 
 const BookingContext = createContext(null);
+const EMPTY_OBJECT = Object.freeze({});
+const EMPTY_ARRAY = Object.freeze([]);
 
 function deepMergeConfig(base, override) {
   if (!override || typeof override !== 'object' || Array.isArray(override)) return base;
@@ -25,14 +27,14 @@ export function BookingProvider({
   children,
   apiClient: injectedApiClient = null,
   apiBaseUrl = null,
-  config: propConfig = {},
+  config: propConfig = EMPTY_OBJECT,
   features: propFeatures = null,
   theme: propTheme = null,
   labels: propLabels = null,
-  components: propComponents = {},
-  permissions = [],
+  components: propComponents = EMPTY_OBJECT,
+  permissions = EMPTY_ARRAY,
   className = '',
-  style = {},
+  style = EMPTY_OBJECT,
 }) {
   const apiClient = useMemo(() => {
     if (injectedApiClient) {

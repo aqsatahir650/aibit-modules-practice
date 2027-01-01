@@ -1,0 +1,65 @@
+.uaRoot {
+  --ua-primary: #0f172a;
+  --ua-secondary: #334155;
+  --ua-accent: #2563eb;
+  --ua-bg: #f8fafc;
+  --ua-card-bg: #ffffff;
+  --ua-surface-subtle: #f1f5f9;
+  --ua-text: #0f172a;
+  --ua-muted-text: #64748b;
+  --ua-error: #dc2626;
+  --ua-error-bg: #fef2f2;
+  --ua-success: #16a34a;
+  --ua-success-bg: #f0fdf4;
+  --ua-warning: #d97706;
+  --ua-border: #e2e8f0;
+  --ua-input-bg: #ffffff;
+  --ua-button-bg: #0f172a;
+  --ua-button-text: #ffffff;
+  --ua-button-hover: #1e293b;
+  --ua-focus-ring: rgba(37, 99, 235, 0.35);
+  --ua-font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --ua-font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --ua-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --ua-font-size: 15px;
+  --ua-radius: 8px;
+  --ua-input-height: 44px;
+  --ua-button-height: 44px;
+  --ua-spacing: 16px;
+  --ua-form-width: 460px;
+  --ua-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+
+  font-family: var(--ua-font-body);
+  font-size: var(--ua-font-size);
+  color: var(--ua-text);
+  line-height: 1.5;
+  box-sizing: border-box;
+}
+
+.uaRoot *,
+.uaRoot *::before,
+.uaRoot *::after {
+  box-sizing: border-box;
+}
+
+.uaRoot[data-ua-theme='dark'] {
+  --ua-primary: #f8fafc;
+  --ua-secondary: #cbd5e1;
+  --ua-accent: #3b82f6;
+  --ua-bg: #0b1120;
+  --ua-card-bg: #111827;
+  --ua-surface-subtle: #1e293b;
+  --ua-text: #f8fafc;
+  --ua-muted-text: #94a3b8;
+  --ua-error: #f87171;
+  --ua-error-bg: rgba(220, 38, 38, 0.14);
+  --ua-success: #4ade80;
+  --ua-success-bg: rgba(22, 163, 74, 0.14);
+  --ua-border: #1e293b;
+  --ua-input-bg: #0f172a;
+  --ua-button-bg: #2563eb;
+  --ua-button-text: #ffffff;
+  --ua-button-hover: #1d4ed8;
+  --ua-focus-ring: rgba(59, 130, 246, 0.45);
+  --ua-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}

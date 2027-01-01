@@ -6,6 +6,10 @@ const path = require('node:path');
 const catalog = require('../src/catalog');
 
 const {
+    discontinuedModuleMessage
+} = require('../src/legacy-modules');
+
+const {
     validateProject,
     installPackages
 } = require('../src/installer');
@@ -81,11 +85,7 @@ async function main() {
 
         console.log('aibit-practice setup');
 
-        console.log('aibit-practice setup auth');
-
         console.log('aibit-practice setup booking');
-
-        console.log('aibit-practice setup auth booking');
 
         process.exitCode = 1;
 
@@ -93,6 +93,12 @@ async function main() {
     }
 
     for (const id of requestedModules) {
+
+        const discontinued = discontinuedModuleMessage(id);
+
+        if (discontinued) {
+            throw new Error(discontinued);
+        }
 
         if (!Object.hasOwn(catalog, id)) {
 

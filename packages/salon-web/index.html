@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" type="image/png" href="/fav-icon3.png?v=20261217" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/fav-icon-light.png?v=20261217" media="(prefers-color-scheme: light)" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/fav-icon-dark.png?v=20261217" media="(prefers-color-scheme: dark)" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20261217" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+  <meta name="description" content="__SALON_DESCRIPTION__">
+  <meta name="keywords" content="salon, beauty salon, hair salon, spa, nail salon, book appointment, beauty services, hair styling, salon booking">
+  <meta name="author" content="__SALON_SITE_NAME__">
+  <meta property="og:title" content="__SALON_TITLE__">
+  <meta property="og:description" content="__SALON_DESCRIPTION__">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="__SALON_SITE_NAME__">
+  <meta property="og:url" content="__SALON_CANONICAL__">
+  <meta property="og:image" content="__SALON_OG_IMAGE__">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="1200">
+  <meta property="og:image:alt" content="__SALON_SITE_NAME__">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="__SALON_TITLE__">
+  <meta name="twitter:description" content="__SALON_DESCRIPTION__">
+  <meta name="twitter:image" content="__SALON_OG_IMAGE__">
+  <link rel="canonical" href="__SALON_CANONICAL__">
+  <title>__SALON_TITLE__</title>
+  <!-- Preconnect to CDNs for faster resource loading -->
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11.2.4/swiper-bundle.min.css">
+  <!-- Add font-display: swap for Font Awesome fonts -->
+  <style>
+    @font-face {
+      font-family: 'Font Awesome 6 Brands';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/webfonts/fa-brands-400.woff2') format('woff2');
+    }
+    @font-face {
+      font-family: 'Font Awesome 6 Free';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/webfonts/fa-regular-400.woff2') format('woff2');
+    }
+    @font-face {
+      font-family: 'Font Awesome 6 Free';
+      font-style: normal;
+      font-weight: 900;
+      font-display: swap;
+      src: url('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/webfonts/fa-solid-900.woff2') format('woff2');
+    }
+  </style>
+  <!-- Google Identity Services (GIS) for instant Google OAuth popup -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
+  <script>
+    // Disable browser scroll restoration to prevent automatic scroll on refresh
+    if ('scrollRestoration' in history) {
+      history.scrollRestoration = 'manual';
+    }
+    
+    // Redirect to home on page refresh - runs before React loads
+    // Only redirect if this is a page refresh (not a React Router navigation)
+    (function() {
+      const path = window.location.pathname;
+      const hash = window.location.hash;
+      const search = window.location.search;
+      const navFlag = sessionStorage.getItem('_react_router_nav');
+
+      // Send password-reset tokens to the reset page if Supabase lands on the wrong path
+      const isResetPath = path === '/reset-password' || path === '/resetpassword';
+      const isVerifyResetPath = path === '/verify-reset-code';
+      const isAppResetBridge = path === '/app-reset-password' || path.startsWith('/app-reset-password/');
+      const isAuthCallbackPath = path === '/auth/callback';
+      if (!isResetPath && !isVerifyResetPath && !isAuthCallbackPath && !isAppResetBridge) {
+        if (search.includes('code=') || search.includes('token_hash=') || (hash && hash.includes('type=recovery'))) {
+          window.location.replace('/reset-password' + search + hash);
+          return;
+        }
+      }
+      
+      // Check if hash contains OAuth tokens (Supabase OAuth callback)
+      const isOAuthCallback = hash && (
+        hash.includes('access_token=') || 
+        hash.includes('type=recovery') ||
+        hash.includes('error=')
+      );
+      
+      // Force scroll to top immediately on any refresh (before React loads)
+      // BUT preserve OAuth callbacks - don't scroll if it's an OAuth callback
+      if (!isOAuthCallback) {
+        window.scrollTo(0, 0);
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+      }
+      
+      const hasAuthCode = window.location.search.includes('code=');
+      const isPreservedPath = isAuthCallbackPath || isResetPath || isVerifyResetPath || isAppResetBridge || isOAuthCallback || hasAuthCode;
+      
+      if (navFlag) {
+        sessionStorage.removeItem('_react_router_nav');
+      } else {
+        sessionStorage.setItem('_scroll_to_top', 'true');
+      }
+    })();
+  </script>
+</body>
+</html>
